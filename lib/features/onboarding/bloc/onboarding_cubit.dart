@@ -34,8 +34,36 @@ final class OnboardingCubit extends Cubit<OnboardingState> {
     );
   }
 
-  /// Persist the "seen" flag so the router never shows onboarding again.
-  Future<void> complete() => _store.setOnboardingDone();
+  /// Persist the "seen" flag (and which slide set was seen) so the router
+  /// skips onboarding on later launches until the dashboard publishes a new
+  /// set.
+  Future<void> complete() async {
+    await _store.setOnboardingSlidesSig(slidesSignature(state.slides));
+    await _store.setOnboardingDone();
+  }
+
+  /// Identity of a slide set: ids + media, in order.
+  static String slidesSignature(List<OnboardingSlide> slides) =>
+      slides.map((s) => '${s.id}:${s.mediaUrl ?? ''}').join('|');
+
+  /// Launch check (fire-and-forget): when the dashboard's slide set differs
+  /// from the one the user saw, clear the "seen" flag so the NEXT cold
+  /// launch shows onboarding again. Offline / fallback sets never reset it.
+  static Future<void> checkForNewSlides(
+    OnboardingRepository repo,
+    LocalStore store, {
+    required String brandKey,
+  }) async {
+    if (!store.onboardingDone) return;
+    final slides = await repo.fetch(brandKey);
+    if (identical(slides, kDefaultSlides)) return;
+    final sig = slidesSignature(slides);
+    if (sig.isEmpty) return;
+    final seen = store.onboardingSlidesSig;
+    // Seen before this check existed: adopt the current set as seen.
+    if (seen == null) return store.setOnboardingSlidesSig(sig);
+    if (sig != seen) await store.resetOnboardingDone();
+  }
 
   @override
   Future<void> close() {

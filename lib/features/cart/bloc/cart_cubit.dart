@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/platform/haptics.dart';
+
 import '../../../core/network/api_client.dart';
 import '../../../core/storage/local_store.dart';
 import '../../auth/bloc/auth_bloc.dart';
@@ -47,8 +49,17 @@ final class CartCubit extends Cubit<List<CartItem>> {
   bool contains(String slug) => state.any((i) => i.slug == slug);
 
   Future<void> add(CartItem item) async {
+    Haptics.selection(); // MOTION_V49 #17: add to cart = selection.
+    await _insert(item, state.length);
+  }
+
+  /// Undo of [remove]: the car goes back where it was ([index]) and, when
+  /// signed in, back into the account copy (the same add call).
+  Future<void> restore(CartItem item, int index) => _insert(item, index);
+
+  Future<void> _insert(CartItem item, int index) async {
     if (contains(item.slug)) return;
-    final next = [...state, item];
+    final next = [...state]..insert(index.clamp(0, state.length), item);
     _persist(next);
     emit(next);
     final uid = _userId;
@@ -76,6 +87,25 @@ final class CartCubit extends Cubit<List<CartItem>> {
         'colorId': item.colorId,
       });
     }
+  }
+
+  /// Today's prices for cars whose price moved since they were added
+  /// (see recheckCart); the order and everything else stay as they are.
+  void updatePrices(Map<String, double> bySlug) {
+    if (bySlug.isEmpty) return;
+    final next = [
+      for (final i in state)
+        bySlug.containsKey(i.slug) ? i.withPrice(bySlug[i.slug]) : i,
+    ];
+    _persist(next);
+    emit(next);
+  }
+
+  /// Sign-out: empty this phone's copy only (the account copy stays).
+  void resetLocal() {
+    _lastMergedUser = null;
+    _persist(const []);
+    emit(const []);
   }
 
   Future<void> clear() async {

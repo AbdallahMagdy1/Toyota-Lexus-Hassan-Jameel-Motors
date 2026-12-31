@@ -17,6 +17,7 @@ final class VehicleTrim extends Equatable {
     this.seatsNumber,
     this.petrol,
     this.hybrid = false,
+    this.image,
   });
 
   final String? slug;
@@ -29,6 +30,9 @@ final class VehicleTrim extends Equatable {
   final int? seatsNumber;
   final String? petrol;
   final bool hybrid;
+
+  /// The trim's car photo (the website's trim-card image).
+  final String? image;
 
   String name(String lang) =>
       (trimName?.trim().isNotEmpty == true
@@ -47,6 +51,7 @@ final class VehicleTrim extends Equatable {
         seatsNumber: _i(j['seatsNumber']),
         petrol: _s(j['petrol']),
         hybrid: j['hybird'] == true,
+        image: _s(j['image']),
       );
 
   @override
@@ -72,6 +77,22 @@ final class VehicleColor extends Equatable {
   final String? interiorImage; // interior trim swatch
 
   String name(String lang) => (lang == 'ar' ? nameAr : nameEn) ?? nameEn ?? nameAr ?? '';
+
+  /// The exterior colour alone: the ERP name is «exterior/interior»
+  /// («WHITE PEARL/BLACK»), and the app shows one tile per exterior.
+  /// «White Pearl» / «ابيض لؤلؤي».
+  String exteriorName(String lang) {
+    final n = name(lang).trim();
+    final i = n.indexOf('/');
+    final ext = (i > 0 ? n.substring(0, i) : n).trim();
+    if (ext != ext.toUpperCase() || !RegExp(r'[A-Z]').hasMatch(ext)) {
+      return ext;
+    }
+    return ext
+        .split(RegExp(r'\s+'))
+        .map((w) => w.isEmpty ? w : '${w[0]}${w.substring(1).toLowerCase()}')
+        .join(' ');
+  }
 
   factory VehicleColor.fromJson(Map<String, dynamic> j) => VehicleColor(
         colorId: _s(j['colorId']) ?? '',

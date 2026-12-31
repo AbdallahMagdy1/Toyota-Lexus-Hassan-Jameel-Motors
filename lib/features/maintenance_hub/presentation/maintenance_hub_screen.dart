@@ -1,33 +1,48 @@
-﻿import 'package:flutter/material.dart';
+import '../../../shared/layout/text_lines.dart';
+import '../../../core/utils/motion.dart';
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/di/injector.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../../shared/widgets/app_header.dart';
+import '../../../shared/widgets/back_header.dart';
 import '../../../shared/widgets/app_states.dart';
-import '../../../shared/widgets/page_dots.dart';
 import '../../account/bloc/active_car_cubit.dart';
 import '../../account/data/account_repository.dart';
 import '../../account/domain/account_models.dart';
+import '../../account/domain/order_presentation.dart';
 import '../../account/presentation/garage_sheets.dart' show showAddCarSheet;
 import '../../account/presentation/maintenance_booking_sheet.dart';
+import '../../../shared/layout/wide_split.dart';
 import '../../auth/bloc/auth_bloc.dart';
 import '../../home/presentation/widgets/home_bits.dart';
+import '../../offers/domain/offer_time.dart' show OfferDayBuilder;
 import '../../offers/bloc/offers_cubit.dart';
 import '../../offers/data/offers_repository.dart';
 import '../../offers/presentation/offers_screen.dart' show OfferCard;
+import '../../offers/presentation/offer_thumb.dart' show offerHeroTags;
 import '../../settings/bloc/locale_cubit.dart';
 import '../../settings/bloc/theme_cubit.dart';
 import '../bloc/maintenance_hub_cubit.dart';
 import '../data/maintenance_hub_repository.dart';
 import '../domain/maintenance_hub_models.dart';
+import 'maintenance_next_hero.dart';
+import 'periodic_interval_widgets.dart';
 
-/// The website's WhatsApp advisor line (wa.me on /maintenance).
-const _kWhatsAppUrl = 'https://wa.me/966920018996';
+export 'maintenance_next_hero.dart' show MaintenanceCarHeader, HubServiceHistory;
+import '../../maintenance_packages/domain/package_models.dart'
+    show ItemAction, groupKm;
+import '../../account/presentation/garage_sheets.dart' show showMeterSheet;
+import '../../account/presentation/pm_schedule_sheet.dart' show showPmScheduleSheet;
+import '../../maintenance_packages/presentation/maintenance_packages_screen.dart';
+import '../../workshop/presentation/live_tracking_screen.dart';
+import '../../../shared/navigation/shell_nav.dart';
+import '../../../core/design/tokens.dart';
+
 
 /// خدمات الصيانة — the mobile mirror of toyotahj.com/maintenance (and its
 /// /maintenance/periodic sub-page): hero + stats, the 4-step journey,
@@ -42,7 +57,8 @@ final class MaintenanceHubScreen extends StatelessWidget {
       providers: [
         BlocProvider(
             create: (_) => MaintenanceHubCubit(
-                MaintenanceHubRepository(sl<ApiClient>()))),
+                MaintenanceHubRepository(sl<ApiClient>()),
+                brandKey: sl<ThemeCubit>().state.brandKey)),
         BlocProvider(
             create: (_) => OffersCubit(OffersRepository(sl<ApiClient>()))),
       ],
@@ -53,7 +69,11 @@ final class MaintenanceHubScreen extends StatelessWidget {
 
 /// Opens the existing 3-step booking sheet for the user's ACTIVE car; empty
 /// garage → the add-car sheet; guests → the sheet's own manual car cascade.
-Future<void> _book(BuildContext context) async {
+Future<void> _book(BuildContext context) => openMaintenanceBooking(context);
+
+/// Public entry (store «احجز موعد صيانة» row) — same flow as the hub's
+/// own book button.
+Future<void> openMaintenanceBooking(BuildContext context) async {
   final user = sl<AuthBloc>().state.user;
   if (user == null) {
     showMaintenanceBookingSheet(context);
@@ -83,263 +103,164 @@ final class _HubView extends StatefulWidget {
 final class _HubViewState extends State<_HubView> {
   final _periodicKey = GlobalKey();
 
-  void _jumpToPeriodic() {
-    final ctx = _periodicKey.currentContext;
-    if (ctx == null) return;
-    Scrollable.ensureVisible(
-      ctx,
-      duration: const Duration(milliseconds: 500),
-      curve: Curves.easeOutCubic,
-      alignment: 0.04,
-    );
+  @override
+  void initState() {
+    super.initState();
+    // The active car's model + mileage → model tabs for that model only
+    // and the schedule opened on its next due interval.
+    _home.then(_applyHome).catchError((Object _) {});
+  }
+
+  void _applyHome(HomeState? h) {
+    if (!mounted) return;
+    final car = h?.car;
+    context.read<MaintenanceHubCubit>().applyCar(
+          model: car?.modelEn ?? car?.modelAr,
+          nextPmKm: h?.nextPm?.nextPmkm ?? car?.nextPmKm,
+          odometer: h?.nextPm?.currentOdometer ?? car?.meterReading,
+          lastServiceKm: h?.nextPm?.lastPmkm,
+          carKnown: car != null,
+        );
+  }
+
+  /// No odometer → the existing meter sheet; after saving, the fresh home
+  /// snapshot re-finds the next due interval.
+  Future<void> _addReading() async {
+    final car = (await _home)?.car;
+    if (car == null || !mounted) return;
+    showMeterSheet(context, car: car, onSaved: () {
+      final user = sl<AuthBloc>().state.user;
+      if (user == null) return;
+      AccountRepository(sl<ApiClient>())
+          .homeState(
+              userId: user.userId, custId: user.custId, phone: user.phone)
+          .then(_applyHome)
+          .catchError((Object _) {});
+    });
+  }
+
+  /// The registered home snapshot (active car + NextPM + live work order),
+  /// read from the same cache Home fills — no extra request when warm.
+  late final Future<HomeState?> _home = _loadHome();
+
+  /// Service history per VIN, fetched once (see the header / history).
+  final _visits = <String, Future<List<ServiceVisit>?>>{};
+
+  Future<List<ServiceVisit>?> _visitsFor(GarageCar car) {
+    final vin = (car.vin ?? '').trim();
+    return _visits[vin] ??= () async {
+      final userId = sl<AuthBloc>().state.user?.userId;
+      if (vin.isEmpty || userId == null) return const <ServiceVisit>[];
+      return AccountRepository(
+        sl<ApiClient>(),
+      ).serviceHistory(vin: vin, userId: userId);
+    }();
+  }
+
+  static Future<HomeState?> _loadHome() async {
+    final user = sl<AuthBloc>().state.user;
+    if (user == null) return null;
+    final repo = AccountRepository(sl<ApiClient>());
+    // Warm cache first (Home already filled it); cold start → the same
+    // home-state request Home makes.
+    return await repo.cachedHomeDisk(user.userId) ??
+        await repo.homeState(
+            userId: user.userId, custId: user.custId, phone: user.phone);
   }
 
   @override
   Widget build(BuildContext context) {
+    final isLexus =
+        context.select((ThemeCubit c) => c.state.brandKey) == 'lexus';
     return Column(children: [
-      const AppHeader(),
+      SafeArea(bottom: false, child: BackHeader(title: AppLocalizations.of(context).storeSvcMaintenance)),
       Expanded(
-        child: ListView(
-          padding: EdgeInsets.only(bottom: context.rs(140)),
-          children: [
-            _Hero(onPeriodic: _jumpToPeriodic),
-            const _Stats(),
-            const _Journey(),
-            const _HubOffers(),
-            const _WhyUs(),
-            const _Feedback(),
-            _PeriodicSchedule(key: _periodicKey),
-            const _BottomCta(),
+        // Pull-to-refresh: the hub's schedule / services from the server.
+        child: RefreshIndicator(
+        onRefresh: context.read<MaintenanceHubCubit>().load,
+        // Wide windows: the car, its services and the journey at the
+        // start; the offers and the periodic schedule beside them.
+        child: WideSplit(
+          padding: EdgeInsets.only(
+            bottom: ShellNav.barClearance(context),
+          ),
+          // Owner hierarchy: the server's NextPM summary first, then the
+          // schedule (intervals + collapsible details), then the services,
+          // offers and the journey (collapsed). Wide windows put the summary
+          // and schedule on the start pane, the rest beside them.
+          start: [
+            FutureBuilder<HomeState?>(
+              future: _home,
+              builder: (context, snap) {
+                final home = snap.data;
+                final car = home?.car;
+                // One service-history request per car, shared by the
+                // header (empty-history wording) and «سجل الصيانة».
+                final visits = car == null ? null : _visitsFor(car);
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Board AS_Hub: the car and its next service first.
+                    MaintenanceCarHeader(
+                      home: home,
+                      visits: visits,
+                      onChangeCar: () => showAddCarSheet(context),
+                      onUpdateReading: _addReading,
+                      onBook: () => _book(context),
+                      // Mockup: the due-package row opens باقات الصيانة.
+                      onPackage: () =>
+                          context.push(MaintenancePackagesScreen.path),
+                      onSchedule: car == null
+                          ? null
+                          : () => showPmScheduleSheet(context, car: car),
+                    ),
+                    // Board AS_Hub / AS_Hub_NoPM: «سجل الصيانة».
+                    if (car != null)
+                      HubServiceHistory(
+                        key: ValueKey(car.vin),
+                        car: car,
+                        load: () => visits!,
+                      ),
+                    // Guests (no car): the general periodic schedule
+                    // leads (Toyota only, owner decision).
+                    if (car == null &&
+                        snap.connectionState == ConnectionState.done &&
+                        !isLexus)
+                      _PeriodicSchedule(
+                          key: _periodicKey, onAddReading: _addReading),
+                  ],
+                );
+              },
+            ),
           ],
+          end: [
+            FutureBuilder<HomeState?>(
+              future: _home,
+              builder: (context, snap) =>
+                  MaintenanceServiceList(workOrder: snap.data?.workOrder),
+            ),
+            // Registered: the general schedule follows the car's own
+            // record (Toyota only).
+            FutureBuilder<HomeState?>(
+              future: _home,
+              builder: (context, snap) => snap.data?.car != null && !isLexus
+                  ? _PeriodicSchedule(
+                      key: _periodicKey, onAddReading: _addReading)
+                  : const SizedBox.shrink(),
+            ),
+            const _HubOffers(),
+            const _Journey(),
+          ],
+        ),
         ),
       ),
     ]);
   }
 }
 
-/* ───────────────────────────── Hero ───────────────────────────── */
+/* ─────────────────── Service journey (mockup) ─────────────────── */
 
-final class _Hero extends StatelessWidget {
-  const _Hero({required this.onPeriodic});
-
-  final VoidCallback onPeriodic;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-
-    Widget chip(IconData icon, String label) => Container(
-          padding: EdgeInsets.symmetric(
-              horizontal: context.rs(10), vertical: context.rs(6)),
-          decoration: BoxDecoration(
-            color: scheme.primary.withValues(alpha: 0.06),
-            borderRadius: BorderRadius.circular(999),
-            border:
-                Border.all(color: scheme.primary.withValues(alpha: 0.3)),
-          ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 12, color: scheme.primary),
-            SizedBox(width: context.rs(5)),
-            Text(label,
-                style: TextStyle(
-                    fontSize: context.rf(9.5),
-                    fontWeight: FontWeight.w800,
-                    color: scheme.onSurface.withValues(alpha: 0.75))),
-          ]),
-        );
-
-    // Floating maintenance icon chips — the website hero's signature motion,
-    // scaled down: three soft roundels drifting gently behind the copy.
-    Widget floatChip(IconData icon, double size, double delayMs) =>
-        RepaintBoundary(
-          child: Container(
-            width: context.rs(size),
-            height: context.rs(size),
-            decoration: BoxDecoration(
-              color: scheme.primary.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(context.rs(size) * 0.3),
-              border:
-                  Border.all(color: scheme.primary.withValues(alpha: 0.25)),
-            ),
-            child:
-                Icon(icon, size: context.rs(size) * 0.42, color: scheme.primary),
-          )
-              .animate(
-                  onPlay: (c) => c.repeat(reverse: true),
-                  delay: delayMs.ms)
-              .moveY(
-                  begin: -context.rs(5),
-                  end: context.rs(5),
-                  duration: 2800.ms,
-                  curve: Curves.easeInOut),
-        );
-
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-          context.rs(20), context.rs(16), context.rs(20), 0),
-      child: Stack(children: [
-        PositionedDirectional(
-            end: context.rs(2), top: context.rs(6), child: floatChip(Icons.build_rounded, 52, 0)),
-        PositionedDirectional(
-            end: context.rs(52),
-            top: context.rs(88),
-            child: floatChip(Icons.settings_rounded, 38, 400)),
-        PositionedDirectional(
-            end: context.rs(10),
-            top: context.rs(150),
-            child: floatChip(Icons.speed_rounded, 30, 800)),
-        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          chip(Icons.verified_user_outlined, t.mhHeroBadge)
-              .animate()
-              .fadeIn(duration: 260.ms),
-          SizedBox(height: context.rs(14)),
-          // Two-tone oversized title, like the website's "احجز صيانتك / في 10 ثوانٍ".
-          Text.rich(
-            TextSpan(children: [
-              TextSpan(text: '${t.mhHeroTitle}\n'),
-              TextSpan(
-                  text: t.mhHeroAccent,
-                  style: TextStyle(color: scheme.primary)),
-            ]),
-            style: TextStyle(
-              fontSize: context.rf(34),
-              height: 1.22,
-              fontWeight: FontWeight.w900,
-              letterSpacing: -0.5,
-            ),
-          ).animate().fadeIn(duration: 320.ms).slideY(begin: 0.08, end: 0),
-          SizedBox(height: context.rs(10)),
-          Text(
-            t.mhHeroSub,
-            style: TextStyle(
-                fontSize: context.rf(12.5),
-                height: 1.6,
-                color: scheme.onSurface.withValues(alpha: 0.6)),
-          ).animate(delay: 90.ms).fadeIn(duration: 300.ms),
-          SizedBox(height: context.rs(18)),
-          Row(children: [
-            Expanded(
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(44),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16)),
-                  textStyle: TextStyle(
-                      fontSize: context.rf(13.5),
-                      fontWeight: FontWeight.w800),
-                ),
-                onPressed: () => _book(context),
-                icon: const Icon(Icons.auto_awesome_rounded, size: 17),
-                label: Text(t.mhReserveNow),
-              ),
-            ),
-            SizedBox(width: context.rs(10)),
-            Expanded(
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(44),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16)),
-                  side: BorderSide(
-                      color: scheme.primary.withValues(alpha: 0.6)),
-                  foregroundColor: scheme.primary,
-                  textStyle: TextStyle(
-                      fontSize: context.rf(13),
-                      fontWeight: FontWeight.w800),
-                ),
-                onPressed: onPeriodic,
-                icon: const Icon(Icons.build_circle_outlined, size: 17),
-                label: Text(t.mhPeriodic),
-              ),
-            ),
-          ]).animate(delay: 150.ms).fadeIn(duration: 300.ms),
-          SizedBox(height: context.rs(14)),
-          Wrap(spacing: context.rs(8), runSpacing: context.rs(8), children: [
-            chip(Icons.workspace_premium_outlined, t.mhBadgeCertified),
-            chip(Icons.check_circle_outline_rounded, t.mhBadgeSaso),
-          ]).animate(delay: 200.ms).fadeIn(duration: 300.ms),
-        ]),
-      ]),
-    );
-  }
-}
-
-/* ─────────────────────────── Stats 2×2 ─────────────────────────── */
-
-final class _Stats extends StatelessWidget {
-  const _Stats();
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-
-    // The website hero's tiles: 60+ years / 400K+ cars / 95%+ / 2 branches.
-    final stats = <(IconData, String, String)>[
-      (Icons.workspace_premium_outlined, '+60', t.mhYears),
-      (Icons.directions_car_filled_outlined, '+400K', t.mhCars),
-      (Icons.star_border_rounded, '%95+', t.mhSatisfaction),
-      (Icons.location_on_outlined, '2', t.mhBranches),
-    ];
-
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-          context.rs(20), context.rs(22), context.rs(20), 0),
-      child: GridView.count(
-        crossAxisCount: 2,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        mainAxisSpacing: context.rs(10),
-        crossAxisSpacing: context.rs(10),
-        childAspectRatio: 1.55,
-        children: [
-          for (final (i, (icon, value, label)) in stats.indexed)
-            RepaintBoundary(
-              child: Container(
-                padding: EdgeInsets.all(context.rs(13)),
-                decoration: softCardDecoration(context, radius: 18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: context.rs(30),
-                      height: context.rs(30),
-                      decoration: BoxDecoration(
-                        color: scheme.primary.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Icon(icon, size: 15, color: scheme.primary),
-                    ),
-                    const Spacer(),
-                    Text(value,
-                        textDirection: TextDirection.ltr,
-                        style: TextStyle(
-                            fontSize: context.rf(20),
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: -0.4)),
-                    Text(label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            fontSize: context.rf(9.5),
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.4,
-                            color:
-                                scheme.onSurface.withValues(alpha: 0.55))),
-                  ],
-                ),
-              ).animate(delay: (60 * i).ms).fadeIn(duration: 280.ms).slideY(
-                  begin: 0.06, end: 0, curve: Curves.easeOut),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/* ─────────────────────── Journey (4 steps) ─────────────────────── */
-
+/// "رحلة صيانتك" — four numbered steps on a vertical rail.
 final class _Journey extends StatelessWidget {
   const _Journey();
 
@@ -347,88 +268,116 @@ final class _Journey extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-
-    final steps = <(String, String)>[
-      (t.mhStep1, t.mhStep1Sub),
-      (t.mhStep2, t.mhStep2Sub),
-      (t.mhStep3, t.mhStep3Sub),
-      (t.mhStep4, t.mhStep4Sub),
+    final steps = [
+      (t.mhJourney1, t.mhJourney1Sub),
+      (t.mhJourney2, t.mhJourney2Sub),
+      (t.mhJourney3, t.mhJourney3Sub),
+      (t.mhJourney4, t.mhJourney4Sub),
     ];
-
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      SectionHeader(title: t.mhJourney, subtitle: t.mhJourneySub),
-      Padding(
-        padding: EdgeInsets.symmetric(horizontal: context.rs(20)),
+    // Background info, not a task: collapsed under its title.
+    return _Collapsible(
+      title: t.mhJourneyTitle,
+      child: Container(
+        padding: EdgeInsets.all(context.rs(16)),
+        decoration: BoxDecoration(
+          color: scheme.surface,
+          borderRadius: Corners.card,
+        ),
         child: Column(children: [
           for (final (i, (title, sub)) in steps.indexed)
-            RepaintBoundary(
-              child: Padding(
-                padding: EdgeInsets.only(
-                    bottom: i == steps.length - 1 ? 0 : context.rs(10)),
-                child: IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Number bubble + connector (vertical timeline).
-                      Column(children: [
-                        Container(
-                          width: context.rs(34),
-                          height: context.rs(34),
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: scheme.primary,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text('${i + 1}',
-                              style: TextStyle(
-                                  fontSize: context.rf(14),
-                                  fontWeight: FontWeight.w900,
-                                  color: scheme.onPrimary)),
-                        ),
-                        if (i != steps.length - 1)
-                          Expanded(
-                            child: Container(
-                              width: 1.4,
-                              margin: EdgeInsets.symmetric(
-                                  vertical: context.rs(4)),
-                              color:
-                                  scheme.primary.withValues(alpha: 0.25),
-                            ),
-                          ),
-                      ]),
-                      SizedBox(width: context.rs(12)),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Column(children: [
+                    Container(
+                      width: 32,
+                      height: 32,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                          color: scheme.onSurface, shape: BoxShape.circle),
+                      child: Text('${i + 1}',
+                          style: TextStyle(
+                              fontSize: context.rf(TypeScale.body),
+                              fontWeight: FontWeight.w800,
+                              color: scheme.surface)),
+                    ),
+                    if (i < steps.length - 1)
                       Expanded(
                         child: Container(
-                          padding: EdgeInsets.all(context.rs(13)),
-                          decoration:
-                              softCardDecoration(context, radius: 16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(title,
-                                  style: TextStyle(
-                                      fontSize: context.rf(13.5),
-                                      fontWeight: FontWeight.w800)),
-                              SizedBox(height: context.rs(3)),
-                              Text(sub,
-                                  style: TextStyle(
-                                      fontSize: context.rf(11),
-                                      height: 1.5,
-                                      color: scheme.onSurface
-                                          .withValues(alpha: 0.6))),
-                            ],
-                          ),
-                        ),
+                            width: 2, color: scheme.outlineVariant),
                       ),
-                    ],
+                  ]),
+                  SizedBox(width: context.rs(12)),
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                          top: 4,
+                          bottom: i < steps.length - 1 ? context.rs(18) : 0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(title,
+                              style: TextStyle(
+                                  fontSize: context.rf(TypeScale.bodyLarge),
+                                  fontWeight: FontWeight.w700)),
+                          const SizedBox(height: 2),
+                          Text(sub,
+                              style: TextStyle(
+                                  fontSize: context.rf(12.5),
+                                  color: scheme.onSurfaceVariant)),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
-              ).animate(delay: (70 * i).ms).fadeIn(duration: 280.ms).slideX(
-                  begin: 0.04, end: 0, curve: Curves.easeOut),
+                ],
+              ),
             ),
         ]),
       ),
-    ]);
+    );
+  }
+}
+
+/// A quiet, collapsed-by-default section: title row + chevron, the body
+/// on tap. Keeps secondary information off the first screen.
+final class _Collapsible extends StatelessWidget {
+  const _Collapsible({
+    required this.title,
+    required this.child,
+    this.inset = true,
+  });
+
+  final String title;
+  final Widget child;
+
+  /// Page-level sections keep the 16pt gutter; nested ones (inside the
+  /// already padded schedule) don't add another.
+  final bool inset;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: EdgeInsets.symmetric(
+          horizontal: inset ? context.rs(16) : 0, vertical: context.rs(6)),
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          tilePadding: EdgeInsets.symmetric(horizontal: context.rs(4)),
+          childrenPadding: EdgeInsets.only(bottom: context.rs(8)),
+          minTileHeight: 48,
+          shape: const Border(),
+          collapsedShape: const Border(),
+          iconColor: scheme.onSurfaceVariant,
+          collapsedIconColor: scheme.onSurfaceVariant,
+          title: Text(title,
+              style: TextStyle(
+                  fontSize: context.rf(TypeScale.bodyLarge), fontWeight: FontWeight.w700)),
+          children: [child],
+        ),
+      ),
+    );
   }
 }
 
@@ -441,17 +390,52 @@ final class _HubOffers extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final lang = context.watch<LocaleCubit>().state.languageCode;
-    final state = context.watch<OffersCubit>().state;
+    final state = context.select((OffersCubit c) => c.state);
     final brandDbId = context
         .select((ThemeCubit c) => c.state.brandKey == 'lexus' ? '2' : '1');
+    return OfferDayBuilder(
+        builder: (context, now) =>
+            _rail(context, t, lang, state, brandDbId, now));
+  }
 
-    final offers = state.offers
+  Widget _rail(BuildContext context, AppLocalizations t, String lang,
+      OffersState state, String brandDbId, DateTime now) {
+    // Live offers only (expired / not-yet-started dropped).
+    final offers = state
+        .liveOffers(now)
         .where((o) => o.typeId == 3 && o.visibleForBrand(brandDbId))
         .toList();
     if (offers.isEmpty) return const SizedBox.shrink();
+    final tags = offerHeroTags('maintenance-hub', offers.map((o) => o.slug));
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       SectionHeader(title: t.mhOffers),
+      // Large text (≥ 1.3×): the cards grow with their text (unlimited
+      // lines), so the rail takes their own height instead of a fixed 330
+      // (it overflowed by ~150 pt at 2×).
+      if (context.largeText)
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: EdgeInsets.symmetric(horizontal: context.rs(16)),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final (i, o) in offers.indexed) ...[
+                if (i > 0) SizedBox(width: context.rs(Space.m)),
+                SizedBox(
+                  width: context.rs(310),
+                  child: OfferCard(
+                    offer: o,
+                    lang: lang,
+                    now: now,
+                    heroTag: tags[i],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        )
+      else
       CardRail(
         height: context.rs(330),
         itemWidth: context.rs(310),
@@ -459,264 +443,11 @@ final class _HubOffers extends StatelessWidget {
         itemBuilder: (context, i) => OfferCard(
           offer: offers[i],
           lang: lang,
-          now: state.now ?? DateTime.now(),
+          now: now,
           expand: true,
+          heroTag: tags[i],
         ),
       ),
-    ]);
-  }
-}
-
-/* ───────────── Why us: comparison table (us ✓ / others ✗) ───────────── */
-
-final class _WhyUs extends StatelessWidget {
-  const _WhyUs();
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    // (feature, us, others) — the website's exact comparison rows.
-    final rows = <(String, bool, bool)>[
-      (t.mhRowParts, true, false),
-      (t.mhRowDiag, true, false),
-      (t.mhRowTeam, true, true),
-      (t.mhRowReport, true, false),
-      (t.mhRowTech, true, false),
-    ];
-
-    Widget mark(bool on) => Container(
-          width: context.rs(24),
-          height: context.rs(24),
-          decoration: BoxDecoration(
-            color: on
-                ? scheme.primary.withValues(alpha: 0.12)
-                : const Color(0xFFEF4444).withValues(alpha: 0.1),
-            shape: BoxShape.circle,
-          ),
-          child: Icon(
-            on ? Icons.check_rounded : Icons.close_rounded,
-            size: 14,
-            color: on
-                ? scheme.primary
-                : const Color(0xFFEF4444).withValues(alpha: 0.8),
-          ),
-        );
-
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      SectionHeader(title: t.mhWhyTitle, subtitle: t.mhWhySub),
-      Padding(
-        padding: EdgeInsets.symmetric(horizontal: context.rs(20)),
-        child: Container(
-          clipBehavior: Clip.antiAlias,
-          decoration: softCardDecoration(context, radius: 18),
-          child: Column(children: [
-            // Header row: المزايا | نحن | غيرنا
-            Container(
-              padding: EdgeInsets.symmetric(
-                  horizontal: context.rs(14), vertical: context.rs(11)),
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.03)
-                  : scheme.onSurface.withValues(alpha: 0.03),
-              child: Row(children: [
-                Expanded(
-                  child: Text(t.mhFeatures,
-                      style: TextStyle(
-                          fontSize: context.rf(10),
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.6,
-                          color: scheme.onSurface
-                              .withValues(alpha: 0.55))),
-                ),
-                SizedBox(
-                  width: context.rs(52),
-                  child: Text(t.mhUs,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                          fontSize: context.rf(10),
-                          fontWeight: FontWeight.w900,
-                          color: scheme.primary)),
-                ),
-                SizedBox(
-                  width: context.rs(52),
-                  child: Text(t.mhOthers,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                          fontSize: context.rf(10),
-                          fontWeight: FontWeight.w800,
-                          color: scheme.onSurface
-                              .withValues(alpha: 0.55))),
-                ),
-              ]),
-            ),
-            for (final (i, (label, us, them)) in rows.indexed) ...[
-              if (i > 0)
-                Divider(
-                    height: 1,
-                    thickness: 1,
-                    color: scheme.outline.withValues(alpha: 0.25)),
-              Padding(
-                padding: EdgeInsets.symmetric(
-                    horizontal: context.rs(14), vertical: context.rs(11)),
-                child: Row(children: [
-                  Expanded(
-                    child: Text(label,
-                        style: TextStyle(
-                            fontSize: context.rf(11.5),
-                            fontWeight: FontWeight.w700)),
-                  ),
-                  SizedBox(
-                      width: context.rs(52),
-                      child: Center(child: mark(us))),
-                  SizedBox(
-                      width: context.rs(52),
-                      child: Center(child: mark(them))),
-                ]),
-              ),
-            ],
-          ]),
-        ).animate().fadeIn(duration: 300.ms).slideY(
-            begin: 0.05, end: 0, curve: Curves.easeOut),
-      ),
-    ]);
-  }
-}
-
-/* ─────────────── Guest feedback (swipeable PageView) ─────────────── */
-
-final class _Feedback extends StatefulWidget {
-  const _Feedback();
-
-  @override
-  State<_Feedback> createState() => _FeedbackState();
-}
-
-final class _FeedbackState extends State<_Feedback> {
-  final _controller = PageController(viewportFraction: 0.92);
-  int _page = 0;
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    final lang = context.watch<LocaleCubit>().state.languageCode;
-    final reviews =
-        context.select((MaintenanceHubCubit c) => c.state.testimonials);
-    if (reviews.isEmpty) return const SizedBox.shrink();
-
-    const palette = [Color(0xFF23CC4F), Color(0xFFF59E0B), Color(0xFF3B82F6)];
-
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      SectionHeader(title: t.mhFeedback),
-      SizedBox(
-        height: context.rs(150),
-        child: PageView.builder(
-          controller: _controller,
-          itemCount: reviews.length,
-          onPageChanged: (i) => setState(() => _page = i),
-          itemBuilder: (context, i) {
-            final r = reviews[i];
-            final name = r.name(lang);
-            final initial = name.isEmpty ? '؟' : name.characters.first;
-            return Padding(
-              padding: EdgeInsets.symmetric(horizontal: context.rs(5)),
-              child: RepaintBoundary(
-                child: Container(
-                  padding: EdgeInsets.all(context.rs(14)),
-                  decoration: softCardDecoration(context, radius: 18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(children: [
-                        CircleAvatar(
-                          radius: context.rs(17),
-                          backgroundColor:
-                              palette[i % palette.length].withValues(alpha: 0.9),
-                          child: Text(initial,
-                              style: TextStyle(
-                                  fontSize: context.rf(13),
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white)),
-                        ),
-                        SizedBox(width: context.rs(9)),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                      fontSize: context.rf(12.5),
-                                      fontWeight: FontWeight.w800)),
-                              Row(children: [
-                                for (var s = 0; s < 5; s++)
-                                  Icon(Icons.star_rounded,
-                                      size: 13,
-                                      color: const Color(0xFFF59E0B)),
-                              ]),
-                            ],
-                          ),
-                        ),
-                        Container(
-                          padding: EdgeInsets.symmetric(
-                              horizontal: context.rs(8),
-                              vertical: context.rs(4)),
-                          decoration: BoxDecoration(
-                            color: scheme.primary.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            Icon(Icons.check_rounded,
-                                size: 11, color: scheme.primary),
-                            SizedBox(width: context.rs(3)),
-                            Text(t.mhVerified,
-                                style: TextStyle(
-                                    fontSize: context.rf(9),
-                                    fontWeight: FontWeight.w800,
-                                    color: scheme.primary)),
-                          ]),
-                        ),
-                      ]),
-                      SizedBox(height: context.rs(10)),
-                      Expanded(
-                        child: Text(
-                          r.content(lang),
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              fontSize: context.rf(11.5),
-                              height: 1.55,
-                              color: scheme.onSurface
-                                  .withValues(alpha: 0.65)),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        ),
-      ),
-      if (reviews.length > 1) ...[
-        SizedBox(height: context.rs(9)),
-        Center(
-          child: PageDots(
-            count: reviews.length.clamp(0, 10),
-            index: _page.clamp(0, 9),
-            activeColor: scheme.primary,
-          ),
-        ),
-      ],
     ]);
   }
 }
@@ -724,7 +455,9 @@ final class _FeedbackState extends State<_Feedback> {
 /* ───────────────── Periodic schedule (km tabs + panels) ───────────────── */
 
 final class _PeriodicSchedule extends StatelessWidget {
-  const _PeriodicSchedule({super.key});
+  const _PeriodicSchedule({super.key, this.onAddReading});
+
+  final VoidCallback? onAddReading;
 
   @override
   Widget build(BuildContext context) {
@@ -749,18 +482,20 @@ final class _PeriodicSchedule extends StatelessWidget {
             child: Center(
               child: Text(t.mhPeriodicEmpty,
                   style: TextStyle(
-                      fontSize: context.rf(12),
-                      color: scheme.onSurface.withValues(alpha: 0.55))),
+                      fontSize: context.rf(TypeScale.small),
+                      color: scheme.onSurfaceVariant)),
             ),
           ),
-        PeriodicStatus.ready => const _PeriodicBody(),
+        PeriodicStatus.ready => _PeriodicBody(onAddReading: onAddReading),
       },
     ]);
   }
 }
 
 final class _PeriodicBody extends StatelessWidget {
-  const _PeriodicBody();
+  const _PeriodicBody({this.onAddReading});
+
+  final VoidCallback? onAddReading;
 
   @override
   Widget build(BuildContext context) {
@@ -777,10 +512,13 @@ final class _PeriodicBody extends StatelessWidget {
     final subTitle = active.subTitle(lang);
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      // km filter chips from the endpoint data.
-      FilterChipsRow(
-        labels: [for (final d in state.details) d.tab(lang)],
+      // Intervals ascending (owner-manual order): passed de-emphasised,
+      // the car's next due one highlighted and scrolled into view.
+      PeriodicIntervalStrip(
+        rows: state.details,
+        lang: lang,
         selectedIndex: state.tabIndex,
+        statusOf: state.statusOf,
         onSelected: cubit.selectTab,
       ),
       SizedBox(height: context.rs(12)),
@@ -790,18 +528,55 @@ final class _PeriodicBody extends StatelessWidget {
           key: ValueKey('periodic-tab-${active.id}'),
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (title.isNotEmpty)
-              Text(title,
+            if (state.carKnown && !state.mileageKnown) ...[
+              AddReadingHint(onAdd: onAddReading),
+              SizedBox(height: context.rs(12)),
+            ],
+            Row(children: [
+              Expanded(
+                child: Text(
+                    title.isNotEmpty
+                        ? title
+                        : intervalLabel(context, active, lang),
+                    style: TextStyle(
+                        fontSize: context.rf(TypeScale.bodyLarge),
+                        fontWeight: FontWeight.w700)),
+              ),
+              if (state.statusOf(state.tabIndex) == IntervalStatus.due)
+                Text(AppLocalizations.of(context).pkgDueForCar,
+                    style: TextStyle(
+                        fontSize: context.rf(TypeScale.small),
+                        fontWeight: FontWeight.w700,
+                        color: scheme.primary)),
+            ]),
+            if (intervalWhicheverFirst(context, active) case final limit?) ...[
+              SizedBox(height: context.rs(3)),
+              Text(limit,
                   style: TextStyle(
-                      fontSize: context.rf(15),
-                      fontWeight: FontWeight.w800)),
+                      fontSize: context.rf(11.5),
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onSurface)),
+            ],
+            // Mileage tabs are the brand's general schedule (the payload
+            // has no per-model rows for them) — say so, never another brand.
+            if (periodicKm(active) != null) ...[
+              SizedBox(height: context.rs(2)),
+              Text(
+                  AppLocalizations.of(context).schedGeneric(
+                      context.read<MaintenanceHubCubit>().brandKey == 'lexus'
+                          ? AppLocalizations.of(context).brandLexus
+                          : AppLocalizations.of(context).brandToyota),
+                  style: TextStyle(
+                      fontSize: context.rf(10.5),
+                      color: scheme.onSurfaceVariant)),
+            ],
             if (subTitle.isNotEmpty) ...[
               SizedBox(height: context.rs(3)),
               Text(subTitle,
                   style: TextStyle(
-                      fontSize: context.rf(11),
+                      fontSize: context.rf(TypeScale.caption),
                       height: 1.55,
-                      color: scheme.onSurface.withValues(alpha: 0.6))),
+                      color: scheme.onSurfaceVariant)),
             ],
             SizedBox(height: context.rs(12)),
             for (final (i, sec) in sections.indexed)
@@ -812,8 +587,37 @@ final class _PeriodicBody extends StatelessWidget {
                 onToggle: () => cubit.toggleSection(i),
                 index: i,
               ),
-            // The four footnote blocks under the accordion (website parity).
-            for (final n in state.notes) _NoteBlock(note: n, lang: lang),
+            // «باقة» CTA: book this interval's package.
+            if (periodicKm(active) case final km?) ...[
+              SizedBox(height: context.rs(4)),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(44, 48)),
+                  icon: const Icon(Icons.inventory_2_outlined, size: 18),
+                  label: Text(
+                      AppLocalizations.of(context).schedBookInterval(groupKm(km))),
+                  onPressed: () =>
+                      context.push(MaintenancePackagesScreen.path),
+                ),
+              ),
+              SizedBox(height: context.rs(12)),
+            ],
+            // The footnote blocks (website parity) — reference text, so
+            // they sit collapsed under one row instead of filling the page.
+            if (state.notes.any((n) => n.content(lang).isNotEmpty))
+              _Collapsible(
+                inset: false,
+                title: AppLocalizations.of(context).mhNotesTitle,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final n in state.notes)
+                      _NoteBlock(note: n, lang: lang),
+                  ],
+                ),
+              ),
           ],
         ).animate().fadeIn(duration: 240.ms),
       ),
@@ -841,18 +645,35 @@ final class _SectionPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
 
-    Widget bullet(String text) => Padding(
+    // Owner-manual tag per line: replace (↻) vs inspect (🔍), with the
+    // word for screen readers; untagged lines keep the dot.
+    Widget bullet(String text) {
+      final action = actionOfItem(text);
+      final t = AppLocalizations.of(context);
+      return Padding(
           padding: EdgeInsets.only(bottom: context.rs(7)),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Padding(
               padding: EdgeInsetsDirectional.only(
-                  top: context.rs(6), end: context.rs(8)),
-              child: Container(
-                width: 5,
-                height: 5,
-                decoration: BoxDecoration(
-                    color: scheme.primary, shape: BoxShape.circle),
-              ),
+                  top: context.rs(action == ItemAction.none ? 6 : 1),
+                  end: context.rs(8)),
+              child: action == ItemAction.none
+                  ? Container(
+                      width: 5,
+                      height: 5,
+                      decoration: BoxDecoration(
+                          color: scheme.primary, shape: BoxShape.circle),
+                    )
+                  : Icon(
+                      action == ItemAction.replace
+                          ? Icons.autorenew_rounded
+                          : Icons.manage_search_rounded,
+                      size: 15,
+                      color: scheme.primary,
+                      semanticLabel: action == ItemAction.replace
+                          ? t.pkgReplace
+                          : t.pkgInspect,
+                    ),
             ),
             Expanded(
               child: Text(text,
@@ -863,6 +684,7 @@ final class _SectionPanel extends StatelessWidget {
             ),
           ]),
         );
+    }
 
     return RepaintBoundary(
       child: Container(
@@ -889,38 +711,38 @@ final class _SectionPanel extends StatelessWidget {
                     color: open
                         ? scheme.primary
                         : scheme.primary.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: Corners.thumb,
                   ),
                   child: Icon(Icons.checklist_rounded,
-                      size: 16,
+                      size: IconSizes.s,
                       color: open ? scheme.onPrimary : scheme.primary),
                 ),
                 SizedBox(width: context.rs(10)),
                 Expanded(
                   child: Text(
                     section.title.isEmpty ? '${index + 1}' : section.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
+                    maxLines: context.lines(2),
+                    overflow: context.clip,
                     style: TextStyle(
                       fontSize: context.rf(12.5),
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       color: open ? scheme.primary : scheme.onSurface,
                     ),
                   ),
                 ),
                 AnimatedRotation(
                   turns: open ? 0.5 : 0,
-                  duration: const Duration(milliseconds: 220),
+                  duration: context.motion(const Duration(milliseconds: 220)),
                   child: Icon(Icons.keyboard_arrow_down_rounded,
-                      size: 20,
-                      color: scheme.onSurface.withValues(alpha: 0.45)),
+                      size: IconSizes.m,
+                      color: scheme.onSurfaceVariant),
                 ),
               ]),
             ),
           ),
           // Expanding body — AnimatedSize keeps it cheap and smooth.
           AnimatedSize(
-            duration: const Duration(milliseconds: 260),
+            duration: context.motion(const Duration(milliseconds: 260)),
             curve: Curves.easeOutCubic,
             alignment: Alignment.topCenter,
             child: !open
@@ -943,8 +765,8 @@ final class _SectionPanel extends StatelessWidget {
                                 child: Text(sg.title,
                                     style: TextStyle(
                                         fontSize: context.rf(10.5),
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: 0.4,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: 0,
                                         color: scheme.primary)),
                               ),
                             ],
@@ -987,7 +809,7 @@ final class _NoteBlock extends StatelessWidget {
               height: context.rs(30),
               decoration: BoxDecoration(
                 color: scheme.primary.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: Corners.thumb,
               ),
               child:
                   Icon(Icons.info_outline_rounded, size: 15, color: scheme.primary),
@@ -997,7 +819,7 @@ final class _NoteBlock extends StatelessWidget {
               child: Text(title,
                   style: TextStyle(
                       fontSize: context.rf(13.5),
-                      fontWeight: FontWeight.w800)),
+                      fontWeight: FontWeight.w700)),
             ),
           ]),
         );
@@ -1024,8 +846,8 @@ final class _NoteBlock extends StatelessWidget {
                   children: [
                     Text(rowTitle,
                         style: TextStyle(
-                            fontSize: context.rf(12),
-                            fontWeight: FontWeight.w800)),
+                            fontSize: context.rf(TypeScale.small),
+                            fontWeight: FontWeight.w700)),
                     SizedBox(height: context.rs(6)),
                     for (final d in details)
                       Padding(
@@ -1035,12 +857,12 @@ final class _NoteBlock extends StatelessWidget {
                             children: [
                               Text('—  ',
                                   style: TextStyle(
-                                      fontSize: context.rf(11),
+                                      fontSize: context.rf(TypeScale.caption),
                                       color: scheme.primary)),
                               Expanded(
                                 child: Text(d,
                                     style: TextStyle(
-                                        fontSize: context.rf(11),
+                                        fontSize: context.rf(TypeScale.caption),
                                         height: 1.5,
                                         color: scheme.onSurface
                                             .withValues(alpha: 0.65))),
@@ -1106,15 +928,15 @@ final class _NoteBlock extends StatelessWidget {
           Text(t.mhImportant,
               style: TextStyle(
                   fontSize: context.rf(9.5),
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 1.2,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0,
                   color: scheme.primary)),
           SizedBox(height: context.rs(5)),
           if (title.isNotEmpty)
             Text(title,
                 style: TextStyle(
                     fontSize: context.rf(13.5),
-                    fontWeight: FontWeight.w800)),
+                    fontWeight: FontWeight.w700)),
           SizedBox(height: context.rs(6)),
           Text(content,
               style: TextStyle(
@@ -1129,125 +951,97 @@ final class _NoteBlock extends StatelessWidget {
   }
 }
 
-/* ───────────────────────── Bottom CTA ───────────────────────── */
+/// Mockup: the hub's services as one white grouped list — title + caption
+/// rows with a chevron. «زيارتك الحالية» only while a work order is live.
+@visibleForTesting
+final class MaintenanceServiceList extends StatelessWidget {
+  const MaintenanceServiceList({
+    super.key,this.workOrder});
 
-final class _BottomCta extends StatelessWidget {
-  const _BottomCta();
+  final WorkOrder? workOrder;
 
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final onBrand = scheme.onPrimary;
-
+    final lang = context.watch<LocaleCubit>().state.languageCode;
+    final wo = workOrder;
+    final rows = <(String, String, VoidCallback)>[
+      (
+        t.mhRowPeriodic,
+        context.select((ThemeCubit c) => c.state.brandKey) == 'lexus'
+            ? t.mhRowPeriodicSubLexus
+            : t.mhRowPeriodicSub,
+        () => _book(context),
+      ),
+      (t.mhRowRepair, t.mhRowRepairSub, () => _book(context)),
+      (t.mhRowPickup, t.mhRowPickupSub, () => _book(context)),
+      if (wo != null)
+        (
+          t.mhRowCurrentVisit,
+          // Awaiting payment: say so (the tracking page carries the pay).
+          [
+            if (OrderPresenter.workOrder(wo).awaitingPayment) t.wdReadyToPay,
+            wo.description(lang).trim(),
+          ].where((s) => s.isNotEmpty).join(' · '),
+          // Mockup: «زيارتك الحالية» opens the live tracking page.
+          () => context.push(
+              LiveTrackingScreen.location(wo.guid ?? wo.orderId ?? '')),
+        ),
+    ];
     return Padding(
       padding: EdgeInsets.fromLTRB(
-          context.rs(20), context.rs(26), context.rs(20), 0),
-      child: Container(
-        padding: EdgeInsets.all(context.rs(18)),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(22),
-          gradient: LinearGradient(
-            begin: AlignmentDirectional.topStart,
-            end: AlignmentDirectional.bottomEnd,
-            colors: [
-              scheme.primary,
-              Color.lerp(scheme.primary, Colors.black, 0.3)!,
-            ],
-          ),
-        ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(
-            padding: EdgeInsets.symmetric(
-                horizontal: context.rs(9), vertical: context.rs(4)),
-            decoration: BoxDecoration(
-              color: onBrand.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.bolt_rounded, size: 12, color: onBrand),
-              SizedBox(width: context.rs(4)),
-              Text(t.mhHeroAccent,
-                  style: TextStyle(
-                      fontSize: context.rf(9.5),
-                      fontWeight: FontWeight.w800,
-                      color: onBrand)),
-            ]),
-          ),
-          SizedBox(height: context.rs(10)),
-          Text(t.mhReady,
-              style: TextStyle(
-                  fontSize: context.rf(21),
-                  fontWeight: FontWeight.w900,
-                  color: onBrand)),
-          SizedBox(height: context.rs(5)),
-          Text(t.mhReadySub,
-              style: TextStyle(
-                  fontSize: context.rf(11.5),
-                  height: 1.55,
-                  color: onBrand.withValues(alpha: 0.85))),
-          SizedBox(height: context.rs(12)),
-          // The website CTA's four ✓ bullets.
-          for (final b in [t.mhRowParts, t.mhRowDiag, t.mhRowTech, t.mhRowReport])
-            Padding(
-              padding: EdgeInsets.only(bottom: context.rs(6)),
-              child: Row(children: [
-                Icon(Icons.check_circle_outline_rounded,
-                    size: 14, color: onBrand.withValues(alpha: 0.9)),
-                SizedBox(width: context.rs(7)),
-                Expanded(
-                  child: Text(b,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontSize: context.rf(11),
-                          fontWeight: FontWeight.w600,
-                          color: onBrand.withValues(alpha: 0.92))),
+          context.rs(16), context.rs(14), context.rs(16), 0),
+      child: Material(
+        color: scheme.surface,
+        borderRadius: Corners.card,
+        clipBehavior: Clip.antiAlias,
+        child: Column(children: [
+          for (final (i, (title, sub, onTap)) in rows.indexed) ...[
+            if (i > 0)
+              Divider(
+                  height: 1,
+                  indent: 16,
+                  endIndent: 16,
+                  color: scheme.outlineVariant),
+            Semantics(
+              button: true,
+              child: InkWell(
+                onTap: onTap,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 52),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 4),
+                    child: Row(children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(title,
+                                style: TextStyle(
+                                    fontSize: context.rf(TypeScale.bodyLarge),
+                                    height: 1.65,
+                                    fontWeight: FontWeight.w700)),
+                            if (sub.isNotEmpty)
+                              Text(sub,
+                                  style: TextStyle(
+                                      fontSize: context.rf(TypeScale.small),
+                                      height: 1.5,
+                                      color: scheme.onSurfaceVariant)),
+                          ],
+                        ),
+                      ),
+                      Icon(Icons.chevron_right_rounded,
+                          color: scheme.onSurfaceVariant),
+                    ]),
+                  ),
                 ),
-              ]),
-            ),
-          SizedBox(height: context.rs(12)),
-          Row(children: [
-            Expanded(
-              child: FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: onBrand,
-                  foregroundColor: scheme.primary,
-                  minimumSize: const Size.fromHeight(44),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14)),
-                  textStyle: TextStyle(
-                      fontSize: context.rf(13),
-                      fontWeight: FontWeight.w800),
-                ),
-                onPressed: () => _book(context),
-                child: Text(t.mhBookService),
               ),
             ),
-            SizedBox(width: context.rs(9)),
-            Expanded(
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(44),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14)),
-                  side: BorderSide(
-                      color: onBrand.withValues(alpha: 0.6)),
-                  foregroundColor: onBrand,
-                  textStyle: TextStyle(
-                      fontSize: context.rf(12),
-                      fontWeight: FontWeight.w800),
-                ),
-                onPressed: () => launchUrl(Uri.parse(_kWhatsAppUrl),
-                    mode: LaunchMode.externalApplication),
-                icon: const Icon(Icons.chat_outlined, size: 16),
-                label: Text(t.mhWhatsApp),
-              ),
-            ),
-          ]),
+          ],
         ]),
-      ).animate().fadeIn(duration: 320.ms).slideY(
-          begin: 0.05, end: 0, curve: Curves.easeOut),
+      ),
     );
   }
 }

@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_brand.dart';
 import '../../core/utils/media_url.dart';
+import 'app_media.dart';
+import 'stage_ink.dart';
 
 /// Full-bleed dark backdrop: optional dashboard image/video poster with a
-/// legibility gradient, else a premium dark gradient with a soft brand glow.
+/// legibility gradient, else the board's flat near-black stage.
 /// RepaintBoundary + const gradients keep it cheap.
 final class BrandBackdrop extends StatelessWidget {
   const BrandBackdrop({
@@ -20,64 +22,33 @@ final class BrandBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final glow = brand.colorFor(Brightness.dark);
+    final ink = StageInk.of(context);
     return RepaintBoundary(
       child: Stack(
         fit: StackFit.expand,
         children: [
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0xFF15171C), Color(0xFF0A0B0D)],
-              ),
-            ),
-          ),
-          // Soft brand-tinted glow, top-right — gives each brand its identity
-          // even before any dashboard media loads.
-          Positioned(
-            top: -120,
-            right: -100,
-            child: IgnorePointer(
-              child: Container(
-                width: 360,
-                height: 360,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [glow.withValues(alpha: 0.28), glow.withValues(alpha: 0.0)],
-                  ),
-                ),
-              ),
-            ),
-          ),
+          // Board Onboarding: a flat stage — no brand glow (it read as a
+          // red smear behind the header). Owner rule 2026-10-31: the page
+          // surface in the light theme, near-black (#0B0C0D) in dark.
+          ColoredBox(color: ink.bg),
           if (optimizedImageUrl(imageUrl) != null)
-            Image.network(
-              optimizedImageUrl(
-                imageUrl,
-                width: (MediaQuery.sizeOf(context).width *
-                        MediaQuery.devicePixelRatioOf(context))
-                    .round(),
-              )!,
-              fit: BoxFit.cover,
-              gaplessPlayback: true,
-              errorBuilder: (_, _, _) => const SizedBox.shrink(),
-              frameBuilder: (context, child, frame, wasSync) => AnimatedOpacity(
-                opacity: frame == null ? 0 : 1,
-                duration: const Duration(milliseconds: 350),
-                curve: Curves.easeOut,
-                child: child,
-              ),
+            AppMedia(
+              kind: MediaKind.backdrop,
+              url: imageUrl,
+              decodeWidth: MediaQuery.sizeOf(context).width,
             ),
           if (overlay)
-            const DecoratedBox(
+            DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   stops: [0.0, 0.45, 1.0],
-                  colors: [Color(0x66000000), Color(0x33000000), Color(0xE6000000)],
+                  colors: [
+                    ink.scrim.withValues(alpha: 0.4),
+                    ink.scrim.withValues(alpha: 0.2),
+                    ink.scrim.withValues(alpha: 0.9),
+                  ],
                 ),
               ),
             ),

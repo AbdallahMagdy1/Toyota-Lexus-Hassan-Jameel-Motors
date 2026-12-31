@@ -9,22 +9,29 @@ String formatMaskedPhone(String? raw) {
   final s = (raw ?? '').trim();
   if (s.isEmpty) return '';
 
-  // Keep only digits, in order (drops '+', '*', spaces).
-  var digits = s.replaceAll(RegExp(r'[^0-9]'), '');
-  if (digits.startsWith('00966')) {
-    digits = digits.substring(5);
-  } else if (digits.startsWith('966')) {
-    digits = digits.substring(3);
+  // Mockup Otp: «+966 55 ••• 4567» — country code, the head digits the
+  // server kept (up to 2), dots, then every trailing digit it kept.
+  final star = s.indexOf(RegExp(r'[*•]'));
+  String headRaw = star < 0 ? s : s.substring(0, star);
+  final tailRaw = star < 0 ? '' : s.substring(s.lastIndexOf(RegExp(r'[*•]')) + 1);
+  var head = headRaw.replaceAll(RegExp(r'[^0-9]'), '');
+  final tail = tailRaw.replaceAll(RegExp(r'[^0-9]'), '');
+  if (head.startsWith('00966')) {
+    head = head.substring(5);
+  } else if (head.startsWith('966')) {
+    head = head.substring(3);
   }
-  if (digits.startsWith('0')) digits = digits.substring(1);
-
-  // digits is now what remains of the local number, e.g. "565567" (the
-  // server mask keeps a head + last 3). Show first digit + stars + last 3.
+  if (head.startsWith('0')) head = head.substring(1);
   final String masked;
-  if (digits.length >= 4) {
-    masked = '+966 ${digits[0]}*****${digits.substring(digits.length - 3)}';
-  } else if (digits.isNotEmpty) {
-    masked = '+966 ${digits[0]}*****';
+  if (star < 0) {
+    // Unmasked number: keep the same shape.
+    final d = head;
+    masked = d.length >= 6
+        ? '+966 ${d.substring(0, 2)} ••• ${d.substring(d.length - 4)}'
+        : s;
+  } else if (head.isNotEmpty || tail.isNotEmpty) {
+    final h = head.length > 2 ? head.substring(0, 2) : head;
+    masked = '+966 ${h.isEmpty ? '' : '$h '}•••${tail.isEmpty ? '' : ' $tail'}';
   } else {
     masked = s; // nothing recognizable — show as-is (still LTR-isolated)
   }

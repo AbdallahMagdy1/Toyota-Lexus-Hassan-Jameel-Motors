@@ -79,6 +79,12 @@ final class SignUpFlowCubit extends Cubit<SignUpFlowState> {
   final birthdate = TextEditingController(); // YYYY-MM
   final otp = TextEditingController();
 
+  /// Mockup «الاسم الكامل». Collected only behind
+  /// [FeatureFlags.signUpFullName]; NOT sent — the Absher register payload
+  /// has no name field (the name comes from Absher). See
+  /// docs/integration/account_auth.md.
+  final fullName = TextEditingController();
+
   void setLang(String lang) => emit(state.copyWith(lang: lang));
 
   /// Step 1 — validations identical to the website's handleRegister.
@@ -143,7 +149,7 @@ final class SignUpFlowCubit extends Cubit<SignUpFlowState> {
 
   @override
   Future<void> close() {
-    for (final c in [identity, mobile, birthdate, otp]) {
+    for (final c in [identity, mobile, birthdate, otp, fullName]) {
       c.dispose();
     }
     return super.close();

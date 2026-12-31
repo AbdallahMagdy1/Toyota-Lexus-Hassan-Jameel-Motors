@@ -1,81 +1,304 @@
-﻿import 'package:flutter/material.dart';
+import '../../vehicles/presentation/widgets/car_page.dart'
+    show CarStageBox, heroCarBand;
+import '../../usage/presentation/usage_screens.dart' show SeasonSlot;
+import '../../../shared/layout/text_lines.dart';
+import '../../../core/theme/app_palette.dart'
+    show
+        AppPalette,
+        HeroOnImage,
+        MediaInk,
+        heroInk,
+        heroIsLight,
+        heroTextShadows;
+import 'dart:async' show unawaited;
+import '../../../core/theme/brand_states.dart';
+import '../../../core/utils/bidi.dart' show bidiJoin;
+import '../../../core/utils/car_name_join.dart';
+import 'widgets/home_no_car.dart';
+import '../../online_store/presentation/widgets/online_store_states.dart';
+import 'widgets/home_loading_skeleton.dart';
+import 'widgets/home_tile_details.dart';
+import '../../parts/domain/parts_kit.dart' show PartsMaintenanceKit;
+import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
+
+import 'package:flutter/foundation.dart' show ValueListenable;
+import '../../../core/utils/motion.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_animate/flutter_animate.dart';
+import '../../../core/theme/theme_factory.dart'
+    show hairlineOf, kAppFontFamily, kDarkHeroFoot;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart' show DateFormat, NumberFormat;
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/router/routes.dart';
 import '../../../core/di/injector.dart';
-import '../../../core/utils/media_url.dart' show isVideoUrl;
-import '../../../shared/widgets/slide_media.dart';
+import '../../../shared/widgets/sedan_illustration.dart';
+import '../../../shared/widgets/copyable_value.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/responsive.dart';
+import '../../../core/utils/digits.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../../shared/navigation/sheet_routes.dart'
-    show SheetHandle, showAppModalSheet;
+import '../../../shared/layout/fold_layout.dart';
+import '../../../shared/layout/fold_posture.dart';
 import '../../../shared/widgets/app_header.dart';
+import '../../../shared/remote/remote_slots.dart';
 import '../../../shared/widgets/app_states.dart';
-import '../../../shared/widgets/user_avatar.dart';
-import '../../../shared/widgets/brand_logo.dart';
+import '../../../shared/widgets/card_text_scale.dart';
+import '../../../shared/widgets/offline_state.dart';
+import '../../../core/network/connectivity_status.dart';
+import '../../../core/network/data_freshness.dart';
+import '../../../shared/widgets/skeleton.dart';
 import '../../../shared/widgets/keep_alive_section.dart';
-import '../../../shared/widgets/pressable.dart';
 import '../../../shared/widgets/quick_links_panel.dart';
 import '../../auth/bloc/auth_bloc.dart';
+import '../../auth/domain/app_user.dart';
 import '../../home/presentation/widgets/home_bits.dart';
 import '../../../shared/widgets/page_dots.dart';
-import '../../home/data/home_repository.dart';
-import '../../home/domain/home_models.dart' show SliderVehicle;
-import '../../onboarding/data/onboarding_repository.dart';
-import '../../onboarding/domain/onboarding_slide.dart';
-import '../../../shared/navigation/side_menu.dart' show MenuCubit;
+import '../../../shared/navigation/shell_nav.dart';
 import '../../content/contact_screen.dart' show showBranchesSheet;
 import '../../coupons/presentation/coupon_banner_carousel.dart';
+import '../../coupons/presentation/dash_active_coupon_card.dart';
 import '../../notifications/notifications.dart';
 import '../../offers/bloc/offers_cubit.dart';
 import '../../offers/data/offers_repository.dart';
 import '../../offers/domain/offer_models.dart';
-import '../../offers/presentation/offers_screen.dart' show OfferCard;
-import '../../protection/data/protection_repository.dart';
-import '../../protection/domain/protection_models.dart';
-import '../../protection/presentation/protection_detail_sheet.dart';
+import '../../offers/domain/offer_time.dart';
+import '../../offers/presentation/offers_screen.dart' show OfferPriceTag;
+import '../../offers/presentation/offer_thumb.dart';
+import '../../offers/presentation/offer_detail_sheet.dart'
+    show showOfferDetailSheet;
 import '../../settings/bloc/locale_cubit.dart';
 import '../../settings/bloc/theme_cubit.dart' as settings;
 import '../../jobcard/presentation/jobcard_pay_sheet.dart';
+import '../../workshop/presentation/work_order_pay_panel.dart';
+import '../../store/presentation/store_screen.dart'
+    show StoreProtectionPackages;
 import '../bloc/active_car_cubit.dart';
+import 'hero_backdrop.dart';
 import '../bloc/registered_home_cubit.dart';
 import '../data/account_repository.dart';
 import '../domain/account_models.dart';
+import '../domain/order_presentation.dart';
 import 'garage_sheets.dart';
+import 'widgets/garage_expiry_card.dart';
+import 'widgets/recall_widgets.dart';
+import '../bloc/recalls_controller.dart';
 import 'maintenance_booking_sheet.dart';
+import 'pm_schedule_sheet.dart';
+import 'service_history_sheet.dart';
 import 'reschedule_booking_sheet.dart';
+import '../../../shared/motion/live_dot.dart';
+import '../../../shared/motion/workshop_progress.dart';
+import '../../../shared/widgets/value_crossfade.dart';
+import '../../../shared/motion/motion_tokens.dart';
+import 'booking_handover.dart';
+import '../../../core/config/feature_flags.dart';
+import '../../../shared/widgets/time_pills.dart' show twelveHour;
+import '../../../shared/widgets/app_dropdown.dart'
+    show AppDropdownItem, showAppPicker;
+import '../../workshop/data/live_tracking_repository.dart';
+import '../../workshop/data/workshop_decisions_repository.dart';
+import '../../workshop/domain/live_tracking_models.dart';
+import '../../workshop/domain/workshop_decision_models.dart';
+import '../../workshop/presentation/live_tracking_screen.dart';
+import '../../workshop/presentation/home_live_extras.dart';
+import '../../../core/config/feature_switches.dart';
+import '../../../shared/widgets/chat_bubble_icon.dart';
+import '../../../shared/widgets/app_media.dart';
+import '../../../core/format/app_dates.dart';
+import '../../../core/format/app_numbers.dart';
+import '../../../core/design/tokens.dart';
+import '../../../shared/contact/contact_links.dart';
+import '../../../shared/icons/hj_icons.dart';
+import '../../../shared/remote/pack_decor.dart';
+import '../../../shared/widgets/action_pair.dart';
+
+part 'registered_home_wide.dart';
+part 'registered_home_duo.dart';
 
 /// The registered-user home — "Your Car, Your Journey": greeting →
 /// dynamic action card → my garage → quick actions (4 + all services) →
 /// active journeys → offers tabs. The backend resolves the card + the
 /// journeys priority; this view only renders.
-final class RegisteredHomeView extends StatelessWidget {
+final class RegisteredHomeView extends StatefulWidget {
   const RegisteredHomeView({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  State<RegisteredHomeView> createState() => _RegisteredHomeViewState();
+}
+
+/// «الجمعة، 30 يوليو 2026 • 9:00 ص»: the long date and the booked time in
+/// the app's 12-hour format (the API sends «09:00:00»).
+@visibleForTesting
+String bookingWhenLine(String longDate, String? time, String lang) {
+  final raw = (time ?? '').trim();
+  return [
+    longDate,
+    if (raw.isNotEmpty) twelveHour(raw, lang),
+  ].where((s) => s.isNotEmpty).join(' • ');
+}
+
+final class _RegisteredHomeViewState extends State<RegisteredHomeView> {
+  /// Created here only when no shell [RegisteredHomeScope] is above.
+  RegisteredHomeCubit? _own;
+  String? _ownUser;
+  RegisteredHomeCubit? _refreshed;
+
+  @override
+  void dispose() {
+    _own?.close();
+    super.dispose();
+  }
+
+  RegisteredHomeCubit _cubit(BuildContext context) {
     final user = context.select((AuthBloc b) => b.state.user);
+    final hub = RegisteredHomeScope.maybeHubOf(context);
+    if (hub != null) {
+      final reused = hub.created;
+      final cubit = hub.cubit;
+      // Opening Home refreshes it exactly as a fresh cubit used to (cache
+      // first, then one network refresh) — the same single request.
+      if (reused && _refreshed != cubit) unawaited(cubit.load());
+      _refreshed = cubit;
+      return cubit;
+    }
+    if (_own == null || _ownUser != '${user?.id}') {
+      _own?.close();
+      _ownUser = '${user?.id}';
+      _own = RegisteredHomeCubit(
+        AccountRepository(sl<ApiClient>()),
+        user: user,
+      );
+    }
+    return _own!;
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return MultiBlocProvider(
       providers: [
+        BlocProvider<RegisteredHomeCubit>.value(value: _cubit(context)),
         BlocProvider(
-          key: ValueKey('reg-home-${user?.id}'),
-          create: (_) => RegisteredHomeCubit(
-            AccountRepository(sl<ApiClient>()),
-            user: user,
+          create: (_) => OffersCubit(
+            OffersRepository(sl<ApiClient>()),
+            withSupportedMap: true,
           ),
-        ),
-        BlocProvider(
-          create: (_) => OffersCubit(OffersRepository(sl<ApiClient>())),
         ),
         // Global selected-garage-car (persisted); offers + protection follow.
         BlocProvider.value(value: sl<ActiveCarCubit>()),
       ],
       child: const _Body(),
+    );
+  }
+}
+
+/// The signed-in user's registered-home payload, shared app-wide: Home,
+/// the iPad «اليوم» column ([TodayPanel]) and the tabletop glance
+/// ([TabletopGlance]) all read ONE [RegisteredHomeCubit], created lazily
+/// on first use and replaced when the user changes — a posture flip or a
+/// visit to Orders never fires another registered-home request.
+final class RegisteredHomeScope extends StatefulWidget {
+  const RegisteredHomeScope({super.key, required this.child});
+
+  final Widget child;
+
+  /// The shared hub, or null outside the app shell (tests, previews).
+  static RegisteredHomeHub? maybeHubOf(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<_RegisteredHomeHubScope>()
+      ?.hub;
+
+  @override
+  State<RegisteredHomeScope> createState() => _RegisteredHomeScopeState();
+}
+
+final class _RegisteredHomeScopeState extends State<RegisteredHomeScope> {
+  RegisteredHomeHub? _hub;
+
+  @override
+  void dispose() {
+    _hub?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = context.select(
+      (AuthBloc b) =>
+          b.state.status == AuthStatus.authenticated ? b.state.user : null,
+    );
+    final hub = _hub;
+    if (hub == null || hub.user?.id != user?.id) {
+      hub?.dispose();
+      _hub = RegisteredHomeHub(user);
+    }
+    return _RegisteredHomeHubScope(hub: _hub!, child: widget.child);
+  }
+}
+
+/// Holds the lazily created shared [RegisteredHomeCubit] for one user.
+final class RegisteredHomeHub {
+  RegisteredHomeHub(this.user);
+
+  final AppUser? user;
+  RegisteredHomeCubit? _cubit;
+
+  /// Whether the cubit exists yet (it loads once, when first read).
+  bool get created => _cubit != null;
+
+  RegisteredHomeCubit get cubit => _cubit ??= RegisteredHomeCubit(
+    AccountRepository(sl<ApiClient>()),
+    user: user,
+  );
+
+  void dispose() => _cubit?.close();
+}
+
+final class _RegisteredHomeHubScope extends InheritedWidget {
+  const _RegisteredHomeHubScope({required this.hub, required super.child});
+
+  final RegisteredHomeHub hub;
+
+  @override
+  bool updateShouldNotify(_RegisteredHomeHubScope old) => old.hub != hub;
+}
+
+/// [TodayPanel] / [TabletopGlance]: the shared cubit when the shell scope
+/// is there, else (tests) one owned by the widget.
+final class _SharedHomeProvider extends StatefulWidget {
+  const _SharedHomeProvider({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_SharedHomeProvider> createState() => _SharedHomeProviderState();
+}
+
+final class _SharedHomeProviderState extends State<_SharedHomeProvider> {
+  RegisteredHomeCubit? _own;
+
+  @override
+  void dispose() {
+    _own?.close();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = context.select((AuthBloc b) => b.state.user);
+    final cubit =
+        RegisteredHomeScope.maybeHubOf(context)?.cubit ??
+        (_own ??= RegisteredHomeCubit(
+          AccountRepository(sl<ApiClient>()),
+          user: user,
+        ));
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider<RegisteredHomeCubit>.value(value: cubit),
+        BlocProvider.value(value: sl<ActiveCarCubit>()),
+      ],
+      child: widget.child,
     );
   }
 }
@@ -89,23 +312,35 @@ final class _Body extends StatefulWidget {
 
 final class _BodyState extends State<_Body> {
   final _scroll = ScrollController();
-  final _stuck = ValueNotifier<bool>(false);
+
+  /// MOTION_V49 #4: header progress, linear to the scroll offset over the
+  /// first [_HeroHeader.range] pt (0 = transparent over the hero, 1 = the
+  /// compact glass bar). No timer: it follows the scroll.
+  final _headerT = ValueNotifier<double>(0);
 
   @override
   void initState() {
     super.initState();
-    // The solid theme-colored bar fades in once the hero header scrolls
-    // out (≈ header + tabs height).
     _scroll.addListener(() {
-      final stuck = _scroll.hasClients && _scroll.offset > 130;
-      if (stuck != _stuck.value) _stuck.value = stuck;
+      final p = _scroll.hasClients
+          ? (_scroll.offset / _HeroHeader.range).clamp(0.0, 1.0)
+          : 0.0;
+      if (p != _headerT.value) _headerT.value = p;
     });
+    BookingHandover.confirmed.addListener(_onBooked);
+  }
+
+  /// MOTION_V49 #16: a booking was confirmed in the sheet — refetch so the
+  /// reminder card appears (it fades in on mount, see [ReminderFadeIn]).
+  void _onBooked() {
+    if (mounted) context.read<RegisteredHomeCubit>().refresh();
   }
 
   @override
   void dispose() {
+    BookingHandover.confirmed.removeListener(_onBooked);
     _scroll.dispose();
-    _stuck.dispose();
+    _headerT.dispose();
     super.dispose();
   }
 
@@ -115,159 +350,293 @@ final class _BodyState extends State<_Body> {
     final state = context.watch<RegisteredHomeCubit>().state;
     final cubit = context.read<RegisteredHomeCubit>();
     final lang = context.watch<LocaleCubit>().state.languageCode;
+    final noCar = garageForBrand(
+      state.home.garage,
+      context.watch<settings.ThemeCubit>().state.brandKey,
+    ).isEmpty;
 
-    return Column(
+    final duo = duoHomeLayoutOf(context);
+    final page = Column(
       children: [
+        // FeatureFlags.recalls: a recall push / inbox row opens its sheet
+        // here once the garage is loaded (draws nothing).
+        RecallLinkHandler(
+          cars: state.home.garage,
+          ready: state.status == RegisteredHomeStatus.ready,
+        ),
         // The ready state draws its own transparent header INSIDE the hero
         // (reference design); loading/error keep the standard header.
-        if (state.status != RegisteredHomeStatus.ready) const AppHeader(),
+        if (state.status == RegisteredHomeStatus.error)
+          const AppHeader(showMenu: false),
         Expanded(
-          child: switch (state.status) {
-            RegisteredHomeStatus.loading => Shimmer(
-              child: SingleChildScrollView(
-                physics: const NeverScrollableScrollPhysics(),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Hero slider placeholder + quick-trio + greeting rows.
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        context.rs(20),
-                        context.rs(14),
-                        context.rs(20),
-                        context.rs(16),
-                      ),
-                      child: SkeletonBox(
-                        width: double.infinity,
-                        height: context.rs(250),
-                        radius: 24,
-                      ),
-                    ),
-                    Padding(
-                      padding: EdgeInsets.symmetric(horizontal: context.rs(20)),
-                      child: Row(
-                        children: [
-                          for (var i = 0; i < 3; i++)
-                            Expanded(
-                              child: Padding(
-                                padding: EdgeInsetsDirectional.only(
-                                  end: i == 2 ? 0 : context.rs(10),
-                                ),
-                                child: SkeletonBox(
-                                  height: context.rs(72),
-                                  radius: 16,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    SizedBox(height: context.rs(24)),
-                    Padding(
-                      padding: EdgeInsets.symmetric(horizontal: context.rs(20)),
-                      child: const SkeletonLine(widthFactor: 0.5, height: 15),
-                    ),
-                    SizedBox(height: context.rs(14)),
-                    Padding(
-                      padding: EdgeInsets.symmetric(horizontal: context.rs(20)),
-                      child: SkeletonBox(
-                        width: double.infinity,
-                        height: context.rs(140),
-                        radius: 20,
-                      ),
-                    ),
-                  ],
+          // MOTION_V49 #5: content fades in over 250 ms with a 4 px rise.
+          child: SkeletonSwap(
+            stateKey: state.status,
+            child: switch (state.status) {
+              // State_Loading: skeleton shaped like the home it replaces.
+              RegisteredHomeStatus.loading => Stack(
+                children: [
+                  const HomeLoadingSkeleton(),
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: _HeroHeader(progress: _headerT),
+                  ),
+                ],
+              ),
+              RegisteredHomeStatus.error => OfflineAwareError(
+                offlineTitle: t.offlineHomeTitle,
+                onRetry: cubit.load,
+                onContact: () => context.push(Routes.contact),
+                fallback: AppErrorState(
+                  title: t.stateErrorTitle,
+                  message: t.stateErrorBody,
+                  retryLabel: t.stateRetry,
+                  onRetry: cubit.load,
                 ),
               ),
-            ),
-            RegisteredHomeStatus.error => AppErrorState(
-              title: t.stateErrorTitle,
-              message: t.stateErrorBody,
-              retryLabel: t.stateRetry,
-              onRetry: cubit.load,
-            ),
-            RegisteredHomeStatus.ready => Stack(
-              children: [
-                RefreshIndicator(
-                  onRefresh: cubit.refresh,
-                  child: ListView(
-                    controller: _scroll,
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: EdgeInsets.only(bottom: context.rs(140)),
-                    children: [
-                      // Sections that own state (sliders, timers, section
-                      // cubits, futures) are pinned with KeepAliveSection so
-                      // scrolling away never disposes them — protection and
-                      // offers used to refetch on every scroll-back.
-                      // Reference-UI hero FIRST: full-bleed slider with the
-                      // transparent header + tabs on top and the car-trio
-                      // panel stacked over its bottom.
-                      KeepAliveSection(
-                        child: _HeroCarSlider(
-                          home: state.home,
-                          lang: lang,
-                        ).animate().fadeIn(duration: 280.ms),
-                      ),
-                      _Greeting(lang: lang),
-                      const KeepAliveSection(child: CouponBannerCarousel()),
-                      KeepAliveSection(
-                        child: _DynamicCard(
-                          home: state.home,
-                          lang: lang,
-                        ).animate().fadeIn(duration: 280.ms),
-                      ),
-                      _GarageSection(home: state.home, lang: lang),
-                      if (state.home.journeys.isNotEmpty) ...[
-                        SectionHeader(
-                          title: t.acJourneys,
-                          actionLabel: t.homeViewAll,
-                          onAction: () => context.push(Routes.tracking),
+              // Every window wider than a phone (AppLayout: phone
+              // landscape, iPad portrait, fold, rail, sidebar) gets the
+              // mockup's dashboard; without a rail it sits under a top bar
+              // (iPad_Portrait_Home / Fold_Open).
+              // iPhone Duo / half-folded windows (Duo_* boards).
+              RegisteredHomeStatus.ready when duo != null => _DuoHome(
+                layout: duo,
+                home: state.home,
+                lang: lang,
+              ),
+              RegisteredHomeStatus.ready
+                  when appLayoutOf(context) != AppLayout.phone =>
+                _WideDashboard(home: state.home, lang: lang),
+              RegisteredHomeStatus.ready => Stack(
+                children: [
+                  // Screen readers: the pinned header (menu, bell, cart) is
+                  // painted over the list but read FIRST (sort key 0), so
+                  // VoiceOver/TalkBack users never scroll the whole home to
+                  // reach the menu.
+                  Semantics(
+                    sortKey: const OrdinalSortKey(1),
+                    child: RefreshIndicator(
+                      onRefresh: () {
+                        // FeatureFlags.recalls: re-ask the per-VIN recalls.
+                        unawaited(RecallsController.instance.refresh());
+                        return cubit.refresh();
+                      },
+                      // Rebuilds when the remote section order changes.
+                      child: RemoteConfigBuilder(
+                        builder: (context, _) => ListView(
+                        controller: _scroll,
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: EdgeInsets.only(
+                          // The header always sits over a stage: the car hero
+                          // or (State_NoCar) the no-car stage.
+                          top: 0,
+                          bottom: context.rs(140),
                         ),
-                        _JourneysList(
-                          journeys: state.home.journeys,
-                          lang: lang,
-                        ),
-                      ],
-                      // Protection & shading packages resolved for MY car.
-                      if (state.home.garage.any(
-                        (c) => (c.type ?? '').isNotEmpty,
-                      ))
-                        KeepAliveSection(
-                          child: _ProtectionForCar(
-                            garage: state.home.garage,
-                            lang: lang,
+                        children: [
+                          // Sections that own state (sliders, timers, section
+                          // cubits, futures) are pinned with KeepAliveSection so
+                          // scrolling away never disposes them — protection and
+                          // offers used to refetch on every scroll-back.
+                          // Reference-UI hero FIRST: full-bleed slider with the
+                          // transparent header + tabs on top and the car-trio
+                          // panel stacked over its bottom.
+                          KeepAliveSection(
+                            child: _HeroCarSlider(
+                              home: state.home,
+                              lang: lang,
+                            ).animate().fadeIn(duration: 280.ms),
                           ),
-                        ),
-                      KeepAliveSection(
-                        child: _OffersTabs(home: state.home, lang: lang),
+                          // FeatureFlags.recalls: an open safety recall is the
+                          // first thing under the car (dismissible per session).
+                          RecallHomeBanner(
+                            cars: state.home.garage,
+                            margin: EdgeInsets.fromLTRB(
+                              context.rs(16),
+                              context.rs(12),
+                              context.rs(16),
+                              0,
+                            ),
+                          ),
+                          // Remote config (REMOTE_CONFIG_SPEC §3): notice,
+                          // soft update, the seasonal artwork + greeting and
+                          // the popup slot; a zero-size box when none applies.
+                          RemoteScreenTop(
+                            screen: 'home',
+                            padding: EdgeInsets.fromLTRB(
+                              context.rs(16),
+                              context.rs(12),
+                              context.rs(16),
+                              0,
+                            ),
+                            carModels: homeCarModels(state.home),
+                          ),
+                          // Mockup order: live status card (only while a car is
+                          // in the workshop / booked), offers for my car, then
+                          // the next-maintenance card. The garage lives in the
+                          // hero swipe, so no car list here.
+                          // Mockup HomeServiceDue: with nothing live, the
+                          // next-maintenance card takes the live card's place
+                          // right under the hero, with a book button.
+                          if (!_hasLive(state.home) && state.home.car != null)
+                            Padding(
+                              padding: EdgeInsets.fromLTRB(
+                                context.rs(16),
+                                context.rs(12),
+                                context.rs(16),
+                                0,
+                              ),
+                              child: _ActiveCarCard(
+                                home: state.home,
+                                lang: lang,
+                                withBook: true,
+                              ),
+                            ),
+                          if (_hasLive(state.home))
+                            KeepAliveSection(
+                              child: _DynamicCard(
+                                home: state.home,
+                                lang: lang,
+                                carShadow: false,
+                              ),
+                            ),
+                          // Movable sections (remote `home.sections`,
+                          // REMOTE_CONFIG_SPEC §3.5); with no config the
+                          // board's order, everything shown.
+                          for (final id in RemoteHomeSections.order())
+                            ...switch (id) {
+                              // Board: the three quick actions sit under the
+                              // status card (they used to overlap the hero).
+                              'quickActions' => [
+                                _CarQuickTrio(home: state.home, lang: lang),
+                                if (noCar) const NoCarQuickActions(),
+                              ],
+                              // Backlog #70: Istimara / insurance / Fahas dates
+                              // (set in «سياراتي») due within 30 days.
+                              'garageExpiry' => [
+                                if (!noCar)
+                                  GarageExpiryCard(
+                                    margin: EdgeInsets.fromLTRB(
+                                      context.rs(16),
+                                      context.rs(12),
+                                      context.rs(16),
+                                      0,
+                                    ),
+                                    userId:
+                                        context.select(
+                                          (AuthBloc b) => b.state.user?.userId,
+                                        ) ??
+                                        0,
+                                    cars: state.home.garage,
+                                    lang: lang,
+                                    dueOnly: true,
+                                  ),
+                              ],
+                              // Board Home_CouponBanner: «قسائم حصرية» sits
+                              // between the quick actions and the offers.
+                              'coupons' => const [
+                                KeepAliveSection(child: CouponBannerCarousel()),
+                              ],
+                              'offers' => [
+                                KeepAliveSection(
+                                  child: _OffersTabs(
+                                    home: state.home,
+                                    lang: lang,
+                                  ),
+                                ),
+                              ],
+                              // Board Main: «عروض لسيارتك» follows the quick
+                              // actions; protection & tint (owner: every user
+                              // state — the active car's packages, else the
+                              // brand's catalogue) comes after the offers.
+                              'protection' => [
+                                KeepAliveSection(
+                                  child: _HomeProtection(home: state.home),
+                                ),
+                              ],
+                              'odometer' => [
+                                if (!_hasLive(state.home) &&
+                                    state.home.car != null)
+                                  _OdometerCard(home: state.home, lang: lang),
+                              ],
+                              // Owner R9: past visits / invoices one tap away.
+                              'serviceHistory' => [
+                                if (state.home.car != null)
+                                  Padding(
+                                    padding: EdgeInsets.fromLTRB(
+                                      context.rs(16),
+                                      context.rs(12),
+                                      context.rs(16),
+                                      0,
+                                    ),
+                                    child: ServiceHistoryRow(home: state.home),
+                                  ),
+                              ],
+                              // Not when the live slot already IS the car
+                              // card (cardKind 'car' with an empty garage,
+                              // e.g. a payload whose car is outside this
+                              // brand's garage): it showed «حان موعد صيانة»
+                              // twice.
+                              'carCard' => [
+                                if (homeShowsTrailingCarCard(state.home))
+                                  Padding(
+                                    padding: EdgeInsets.fromLTRB(
+                                      context.rs(16),
+                                      context.rs(20),
+                                      context.rs(16),
+                                      0,
+                                    ),
+                                    child: _ActiveCarCard(
+                                      home: state.home,
+                                      lang: lang,
+                                    ),
+                                  ),
+                              ],
+                              _ => const <Widget>[],
+                            },
+                        ],
                       ),
-                    ],
-                  ),
-                ),
-                // Sticky theme-colored header — appears once the hero header
-                // scrolls away (white in light / dark in dark theme).
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  child: ValueListenableBuilder<bool>(
-                    valueListenable: _stuck,
-                    builder: (context, stuck, child) => IgnorePointer(
-                      ignoring: !stuck,
-                      child: AnimatedOpacity(
-                        opacity: stuck ? 1 : 0,
-                        duration: const Duration(milliseconds: 180),
-                        child: child,
                       ),
                     ),
-                    child: const AppHeader(),
                   ),
-                ),
-              ],
-            ),
-          },
+                  // MOTION_V49 #4: one pinned header for the whole scroll —
+                  // transparent over the hero at rest; over the first 120 pt
+                  // the logo shrinks and fades, the compact title fades in and
+                  // the glass blur rises (reduced motion: fixed glass bar).
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: Semantics(
+                      sortKey: const OrdinalSortKey(0),
+                      explicitChildNodes: true,
+                      // Over the backdrop photo: the on-image header.
+                      child: ValueListenableBuilder<bool>(
+                        valueListenable: heroPhotoOn,
+                        builder: (context, on, child) =>
+                            HeroOnImage(on: on, child: child!),
+                        child: _HeroHeader(progress: _headerT),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            },
+          ),
         ),
       ],
+    );
+    // r31 #29: offline over a cached home → «لا يوجد اتصال» + «آخر تحديث
+    // 10:42», so a days-old workshop stage never reads as live.
+    return OfflineStaleTop(
+      scope: DataFreshness.home,
+      enabled: state.status == RegisteredHomeStatus.ready,
+      onRetry: () {
+        ConnectivityStatus.instance.retry();
+        cubit.refresh();
+      },
+      child: page,
     );
   }
 }
@@ -290,133 +659,47 @@ final class _HeroCarSlider extends StatefulWidget {
 }
 
 final class _HeroCarSliderState extends State<_HeroCarSlider> {
+  /// The name block, measured after layout (the car's band starts under it).
+  final _titleKey = GlobalKey();
+  double? _titleBlockHeight;
+
   int _page = 0;
-
-  /// Dashboard 'car_bg' slides: TitleEn = model key ('corolla 2026'),
-  /// media = the background image/GIF drawn behind that model.
-  List<OnboardingSlide> _bgs = const [];
-
-  /// Dashboard 'garage_bg' placement: ONE brand-level background
-  /// (image/GIF/video) shown behind ALL of the user's cars — takes priority
-  /// over per-model artwork when uploaded. The slide's Overlay checkbox
-  /// controls the bottom→center primary gradient on top of it.
-  String? _garageBg;
-  bool _garageBgOverlay = false;
-
-  /// Guest-feed vehicles (SliderVehicle) — the source of the per-model
-  /// shared "Background" artwork used when no 'car_bg' placement matches.
-  /// Cached statically (SWR) so revisiting the home doesn't refetch.
-  List<SliderVehicle> _feedVehicles = const [];
-  static List<SliderVehicle>? _feedCache;
-  static String? _feedCacheBrand;
-  static DateTime? _feedCacheAt;
+  late final PageController _pager = PageController(initialPage: _page);
 
   @override
-  void initState() {
-    super.initState();
-    final brandKey = sl<settings.ThemeCubit>().state.brandKey;
-    sl<OnboardingRepository>()
-        .fetch(brandKey, placement: 'car_bg')
-        .then((s) {
-          if (mounted) setState(() => _bgs = s);
-        })
-        .catchError((_) {});
-    sl<OnboardingRepository>()
-        .fetch(brandKey, placement: 'garage_bg')
-        .then((s) {
-          final slide = s
-              .where((x) => (x.mediaUrl ?? '').isNotEmpty)
-              .firstOrNull;
-          if (mounted && slide != null) {
-            setState(() {
-              _garageBg = slide.mediaUrl;
-              _garageBgOverlay = slide.overlay;
-            });
-          }
-        })
-        .catchError((_) {});
-    _loadFeedVehicles(brandKey);
+  void dispose() {
+    _pager.dispose();
+    super.dispose();
   }
 
-  /// SWR: serve the cached lineup immediately, revalidate when stale.
-  void _loadFeedVehicles(String brandKey) {
-    final cached = _feedCache;
-    if (cached != null && _feedCacheBrand == brandKey) {
-      _feedVehicles = cached;
-    }
-    final fresh =
-        cached != null &&
-        _feedCacheBrand == brandKey &&
-        _feedCacheAt != null &&
-        DateTime.now().difference(_feedCacheAt!) < const Duration(minutes: 10);
-    if (fresh) return;
-    sl<HomeRepository>()
-        .fetch(brandKey)
-        .then((feed) {
-          final vs = feed?.vehicles ?? const <SliderVehicle>[];
-          if (vs.isEmpty) return;
-          _feedCache = vs;
-          _feedCacheBrand = brandKey;
-          _feedCacheAt = DateTime.now();
-          if (mounted) setState(() => _feedVehicles = vs);
-        })
-        .catchError((_) {});
-  }
-
-  /// The MODEL's shared Background (dashboard Cars-page upload) for a car:
-  /// match the guest feed's lineup by carGroupId == productGroupId first,
-  /// else by name containment, preferring the row with the same year.
-  String? _modelBgFor({String? productGroupId, String? nameEn, String? year}) {
-    if (_feedVehicles.isEmpty) return null;
-    final gid = (productGroupId ?? '').trim();
-    var matches = gid.isEmpty
-        ? const <SliderVehicle>[]
-        : _feedVehicles
-              .where((v) => (v.carGroupId ?? '').trim() == gid)
-              .toList();
-    if (matches.isEmpty) {
-      final name = (nameEn ?? '').trim().toLowerCase();
-      if (name.isNotEmpty) {
-        matches = _feedVehicles.where((v) {
-          final g = v.groupEn.trim().toLowerCase();
-          return g.isNotEmpty && (name.contains(g) || g.contains(name));
-        }).toList();
-      }
-    }
-    if (matches.isEmpty) return null;
-    final y = (year ?? '').trim();
-    return matches
-            .where((v) => y.isNotEmpty && (v.year ?? '').trim() == y)
-            .map((v) => v.background(widget.lang))
-            .nonNulls
-            .firstOrNull ??
-        matches.map((v) => v.background(widget.lang)).nonNulls.firstOrNull;
-  }
-
-  /// Longest matching model key wins ('corolla cross 2026' beats 'corolla').
-  String? _bgFor(String name, String? year) {
-    final hay = '$name ${year ?? ''}'.toLowerCase();
-    OnboardingSlide? best;
-    for (final s in _bgs) {
-      final key = (s.titleEn ?? '').trim().toLowerCase();
-      if (key.isEmpty || (s.mediaUrl ?? '').isEmpty) continue;
-      if (hay.contains(key) &&
-          (best == null || key.length > (best.titleEn ?? '').trim().length)) {
-        best = s;
-      }
-    }
-    return best?.mediaUrl;
+  // Owner (build 35): the server's showroom backdrop is back behind the
+  // car (garage_bg → car_bg → model Background, HeroBackdrops). Over a
+  // photo the header goes on-image in both themes (HeroOnImage), with a
+  // top scrim; the name block stays above the car.
+  @override
+  void deactivate() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) heroPhotoOn.value = false;
+    });
+    super.deactivate();
   }
 
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
     final brandKey = context.watch<settings.ThemeCubit>().state.brandKey;
     final cars = garageForBrand(widget.home.garage, brandKey);
     if (cars.isEmpty) {
-      // No garage yet — nothing to hero; the add-car flows live below.
-      return const SizedBox.shrink();
+      // State_NoCar: the stage greets and says no car is added yet; the
+      // add-car card follows on the sheet.
+      // The no-car stage is always dark: the header (wordmark, bell,
+      // location, logo) uses the on-image ink, like over a photo.
+      if (!heroPhotoOn.value) {
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => heroPhotoOn.value = true,
+        );
+      }
+      return NoCarHero(lang: widget.lang);
     }
 
     // Full-bleed immersive hero (the reference design): the slider fills
@@ -424,10 +707,81 @@ final class _HeroCarSliderState extends State<_HeroCarSlider> {
     // over the hero bottom on a theme-colored sheet.
     // The hero extends under the status bar, so every fixed position below
     // offsets by the top inset or the rows collide.
+    // Mockup: big "Camry 2024", then "44,700 km · ABC 12••"; a nicknamed
+    // car shows the nickname big and «model year» leads the line under it.
+    String titleOf(GarageCar car) => car.carTitle(widget.lang);
+    String subtitleOf(GarageCar car) {
+      final meter = car.meterReading;
+      // Each part isolated: the km unit stays with its number.
+      return bidiJoin([
+        ?car.carSubtitle(widget.lang),
+        if (meter != null && meter > 0) '${formatNumber(meter)} ${t.acKm}',
+        if (car.plate(widget.lang).isNotEmpty) car.maskedPlate(widget.lang),
+      ]);
+    }
+
+    final shown = cars[_page.clamp(0, cars.length - 1)];
+    final backdrops = HeroBackdrops.of(brandKey);
+    return ListenableBuilder(
+      listenable: backdrops,
+      builder: (context, _) {
+        final photo = backdrops.forCar(shown, widget.lang) != null;
+        if (heroPhotoOn.value != photo) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) heroPhotoOn.value = photo;
+          });
+        }
+        return HeroOnImage(
+          on: photo,
+          child: Builder(
+            builder: (context) =>
+                _build(context, cars, shown, backdrops, titleOf, subtitleOf),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _build(
+    BuildContext context,
+    List<GarageCar> cars,
+    GarageCar shown,
+    HeroBackdrops backdrops,
+    String Function(GarageCar) titleOf,
+    String Function(GarageCar) subtitleOf,
+  ) {
+    final t = AppLocalizations.of(context);
     final topInset = MediaQuery.paddingOf(context).top;
+    // Owner («حجمها صغّرته بزيادة»): the car spans the hero (the shared
+    // rule, kHeroCarWidthFactor), so no neighbouring car peeks in beside
+    // it — the dots under the car carry the swipe cue. Its band starts
+    // under the name block of the car shown (every slide uses it).
+    // The measured name block (after a frame) wins over the estimate: a
+    // wrapped name at a large text size moves the car down, never under it.
+    final carTop = math.max(
+      _heroCarTop(context, titleOf(shown), subtitleOf(shown)),
+      _titleBlockHeight == null
+          ? 0.0
+          : _heroTitleTop(context) + _titleBlockHeight! + context.rs(12),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final box = _titleKey.currentContext?.findRenderObject();
+      if (box is! RenderBox || !box.hasSize) return;
+      final h = box.size.height;
+      if (_titleBlockHeight == null || (h - _titleBlockHeight!).abs() > 0.5) {
+        setState(() => _titleBlockHeight = h);
+      }
+    });
+    // The hero ends where the content sheet (28 pt radius) starts; the
+    // quick actions sit in the list under the status card.
     return SizedBox(
-      height: context.rs(492) + topInset,
+      // Tall enough that the car — not the name block — is the hero: the
+      // stage under the title is ~165 pt, so the car spans the width.
+      // The sheet edge hangs 24 pt below it.
+      height: _heroHeight(context, carTop) + topInset,
       child: Stack(
+        clipBehavior: Clip.none,
         children: [
           Positioned.fill(
             child: _slider(
@@ -443,27 +797,16 @@ final class _HeroCarSliderState extends State<_HeroCarSlider> {
               },
               itemBuilder: (context, i) {
                 final car = cars[i];
-                final meter = car.meterReading;
                 return _HeroSlide(
+                  carTop: carTop,
                   image: car.image,
-                  // Brand-level garage_bg (dashboard) → car_bg placement
-                  // match → model shared Background → brand-glow gradient
-                  // (inside _HeroSlide).
-                  background:
-                      _garageBg ??
-                      _bgFor(car.groupEn ?? car.displayName('en'), car.year) ??
-                      _modelBgFor(
-                        productGroupId: car.productGroupId,
-                        nameEn: car.groupEn ?? car.modelEn,
-                        year: car.year,
-                      ),
-                  primaryOverlay: _garageBg != null && _garageBgOverlay,
-                  title: car.displayName(widget.lang),
-                  subtitle: [
-                    if (meter != null && meter > 0)
-                      '${NumberFormat.decimalPattern().format(meter)} ${t.acKm}',
-                    if ((car.year ?? '').isNotEmpty) '${car.year}',
-                  ].join(' • '),
+                  background: backdrops.forCar(car, widget.lang),
+                  // Board Main: the hero stays neutral dark behind the sheet's
+                  // rounded top — the dashboard's brand-red Overlay wash is
+                  // not drawn on the phone hero (owner review).
+                  primaryOverlay: false,
+                  title: titleOf(car),
+                  subtitle: subtitleOf(car),
                   onTap: () {
                     sl<ActiveCarCubit>().select(car.vin);
                     showVehicleHubSheet(
@@ -476,44 +819,143 @@ final class _HeroCarSliderState extends State<_HeroCarSlider> {
               },
             ),
           ),
-          // ── Transparent header ON the hero: avatar | centered logo | icons ──
-          const PositionedDirectional(
-            top: 0,
-            start: 0,
-            end: 0,
-            child: _HeroHeader(),
-          ),
-          // ── Dots (above the trio panel, red like the mock) ──
-          Positioned(
-            bottom: context.rs(128),
-            left: 0,
-            right: 0,
-            child: Center(
-              child: PageDots(
-                count: _count.clamp(0, 10),
-                index: _page.clamp(0, 9),
-                activeColor: scheme.primary,
-              ),
+          // Occasion pack: the hero frame over the slide's own stage,
+          // fading out before the title and the car (no pack: nothing).
+          const PackSlotFill(slot: 'homeHero', fadeDown: true),
+          // ── Name + odometer (mock top-start block, white; sits under the
+          // floating tabs row). MOTION_V49 #7: it stays put while the car
+          // follows the finger and crossfades to the settled car's name and
+          // km — no rolling. The slide itself carries the spoken label. ──
+          PositionedDirectional(
+            // Board Main: the name block 52 pt under the status bar.
+            top: topInset + _heroTitleTop(context),
+            start: context.rs(20),
+            end: context.rs(16),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Flexible(
+                  key: _titleKey,
+                  child: IgnorePointer(
+                    child: ExcludeSemantics(
+                      child: ValueCrossfade(
+                        valueKey:
+                            '${shown.vin}#${_page.clamp(0, cars.length - 1)}',
+                        liveRegion: false,
+                        child: CardTextScale(
+                          child: _HeroTitle(
+                            title: titleOf(shown),
+                            subtitle: subtitleOf(shown),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                // Board Main: «˅» beside the car name — the car switcher
+                // (44 pt target): pick another garage car, or add one.
+                IconButton(
+                  tooltip: t.hmSwitchCar,
+                  onPressed: () async {
+                    final pick = await showAppPicker<int>(
+                      context,
+                      title: t.hmSwitchCar,
+                      items: [
+                        for (final (i, c) in cars.indexed)
+                          AppDropdownItem(value: i, label: titleOf(c)),
+                        AppDropdownItem(value: -1, label: t.acAddCarCta),
+                      ],
+                      selected: _page.clamp(0, cars.length - 1),
+                    );
+                    if (!mounted || pick == null) return;
+                    if (pick < 0) {
+                      if (context.mounted) {
+                        showAddCarSheet(
+                          context,
+                          onAdded: context.read<RegisteredHomeCubit>().load,
+                        );
+                      }
+                      return;
+                    }
+                    if (_pager.hasClients) {
+                      final reduce = this.context.reduceMotion;
+                      unawaited(
+                        _pager.animateToPage(
+                          pick,
+                          duration: reduce
+                              ? const Duration(milliseconds: 1)
+                              : const Duration(milliseconds: 350),
+                          curve: Curves.easeOutCubic,
+                        ),
+                      );
+                    }
+                  },
+                  style: IconButton.styleFrom(
+                    minimumSize: const Size(44, 44),
+                    foregroundColor: heroInk(context),
+                  ),
+                  icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 22),
+                ),
+                // FeatureFlags.recalls: «استدعاء» on the shown car.
+                RecallTag(car: shown),
+              ],
             ),
           ),
-          // ── The trio panel stacked over the hero bottom: white/dark sheet
-          // (theme scaffold color) with rounded top corners, like the mock. ──
+          // The header ON the hero is now the pinned scroll-reactive
+          // _HeroHeader drawn by _Body above the list (MOTION_V49 #4).
+          // Dark_Main: the hero's foot lightens to #16181A so the page's
+          // darker sheet shows its rounded top edge (light: the sheet is
+          // already lighter than the stage).
+          if (Theme.of(context).brightness == Brightness.dark)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              // Under the car (its wheels end ~30 pt above the sheet).
+              height: context.rs(34),
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        kDarkHeroFoot.withValues(alpha: 0),
+                        kDarkHeroFoot,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          // ── Dots (above the trio panel, red like the mock); none for a
+          // single car. ──
+          if (_count > 1)
+            Positioned(
+              bottom: context.rs(12),
+              left: 0,
+              right: 0,
+              child: Center(
+                child: PageDots(
+                  count: _count.clamp(0, 10),
+                  index: _page.clamp(0, 9),
+                  activeColor: heroInk(context),
+                ),
+              ),
+            ),
+          // ── The content sheet's rounded top edge over the hero bottom. ──
           Positioned(
-            bottom: 0,
+            bottom: -context.rs(24),
             left: 0,
             right: 0,
-            child: Container(
-              height: context.rs(122),
-              // Clip to the rounded sheet so the sliding cards stay INSIDE
-              // the panel instead of bleeding past its edges mid-scroll.
-              clipBehavior: Clip.antiAlias,
+            height: context.rs(28),
+            child: DecoratedBox(
               decoration: BoxDecoration(
                 color: Theme.of(context).scaffoldBackgroundColor,
                 borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(26),
+                  top: Radius.circular(28),
                 ),
               ),
-              child: _CarQuickTrio(home: widget.home, lang: widget.lang),
             ),
           ),
         ],
@@ -533,9 +975,13 @@ final class _HeroCarSliderState extends State<_HeroCarSlider> {
         if (mounted) setState(() => _count = count);
       });
     }
+    // MOTION_V49 #7: the car follows the finger (default drag) and settles
+    // in ~350 ms with no overshoot; no parallax layer and no haptic (a swipe
+    // is navigation, not a commit).
     return PageView.builder(
-      controller: PageController(initialPage: _page),
+      controller: _pager,
       itemCount: count,
+      physics: const _SettlePagePhysics(),
       onPageChanged: (i) {
         setState(() => _page = i);
         onPage?.call(i);
@@ -545,6 +991,141 @@ final class _HeroCarSliderState extends State<_HeroCarSlider> {
   }
 }
 
+/// The phone hero's minimum height under the status bar, at design scale.
+const kHeroHeight = 258.0;
+
+/// The car's band under the name block, its bottom band (the dots) and the
+/// hero's height: tall enough that the car takes [kHeroCarWidthFactor] of
+/// the width (the shared home-hero rule), never squeezed by the name block.
+const double kHeroCarBottom = 34;
+
+/// The hero's car name (Board Main: 24 pt bold) — measured by
+/// [_heroCarTop] with the same style the name is drawn in.
+const double _kHeroNameSize = 24;
+
+double _heroHeight(BuildContext context, double carTop) => math.max(
+  context.rs(kHeroHeight),
+  carTop +
+      heroCarBand(MediaQuery.sizeOf(context).width) +
+      context.rs(kHeroCarBottom),
+);
+
+/// Where the name block starts under the status bar: 52 pt (Board Main),
+/// lowered at a large text size by the name's extra line height so the
+/// enlarged name never reaches the logos row above it.
+double _heroTitleTop(BuildContext context) {
+  final scaled = MediaQuery.textScalerOf(
+    context,
+  ).clamp(maxScaleFactor: kCardMaxTextScale).scale(_kHeroNameSize);
+  return context.rs(52) + math.max(0, scaled - _kHeroNameSize);
+}
+
+/// Where the car's stage starts under the status bar: below the name +
+/// subtitle block as it really lays out (its text capped like the cards;
+/// a long name that wraps at a large system font moves the car down
+/// instead of running over it — owner rule: nothing over the car).
+double _heroCarTop(BuildContext context, String title, String subtitle) {
+  final scaler = MediaQuery.textScalerOf(
+    context,
+  ).clamp(maxScaleFactor: kCardMaxTextScale);
+  final dir = Directionality.of(context);
+  // The block's width: the hero minus its insets (20 / 16) and the 44 pt
+  // car switcher beside the name.
+  final width = math.max(
+    1.0,
+    MediaQuery.sizeOf(context).width -
+        context.rs(20) -
+        context.rs(16) -
+        44,
+  );
+  double measure(String text, TextStyle style) {
+    if (text.isEmpty) return 0;
+    final tp = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: dir,
+      textScaler: scaler,
+      maxLines: context.lines(1),
+    )..layout(maxWidth: width);
+    final h = tp.height;
+    tp.dispose();
+    return h;
+  }
+
+  final block =
+      measure(
+        title,
+        TextStyle(
+          fontFamily: kAppFontFamily,
+          fontSize: context.rf(_kHeroNameSize),
+          height: 1.3,
+          fontWeight: FontWeight.w700,
+        ),
+      ) +
+      measure(
+        subtitle,
+        TextStyle(fontFamily: kAppFontFamily, fontSize: context.rf(TypeScale.label)),
+      );
+  // The name block starts 52 pt under the status bar (Board Main); the
+  // switcher button is 44 pt tall.
+  return math.max(
+    context.rs(120),
+    _heroTitleTop(context) + math.max(block, 44) + context.rs(12),
+  );
+}
+
+/// Page physics whose settle is a critically damped spring tuned to land
+/// in about 350 ms (MOTION_V49 #7) — no bounce, no overshoot.
+final class _SettlePagePhysics extends PageScrollPhysics {
+  const _SettlePagePhysics({super.parent});
+
+  @override
+  _SettlePagePhysics applyTo(ScrollPhysics? ancestor) =>
+      _SettlePagePhysics(parent: buildParent(ancestor));
+
+  @override
+  SpringDescription get spring =>
+      SpringDescription.withDampingRatio(mass: 1, stiffness: 360, ratio: 1);
+}
+
+/// Name + odometer over the hero (white, top-start).
+final class _HeroTitle extends StatelessWidget {
+  const _HeroTitle({required this.title, required this.subtitle});
+
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(
+        title,
+        maxLines: context.lines(1),
+        overflow: context.clip,
+        style: TextStyle(
+          fontSize: context.rf(_kHeroNameSize),
+          height: 1.3,
+          fontWeight: FontWeight.w700,
+          color: heroInk(context),
+          shadows: heroTextShadows(context),
+        ),
+      ),
+      if (subtitle.isNotEmpty)
+        Text(
+          subtitle,
+          maxLines: context.lines(1),
+          overflow: context.clip,
+          style: TextStyle(
+            fontSize: context.rf(TypeScale.label),
+            color: heroInk(context),
+            shadows: heroTextShadows(context),
+          ),
+        ),
+    ],
+  );
+}
+
 /// The reference-design slide: a dark immersive card. Background = the
 /// dashboard 'car_bg' media for this model (image or animated GIF, full
 /// bleed) with a scrim; fallback = a brand-glow dark gradient so the design
@@ -552,6 +1133,7 @@ final class _HeroCarSliderState extends State<_HeroCarSlider> {
 /// in white, exactly like the mock.
 final class _HeroSlide extends StatelessWidget {
   const _HeroSlide({
+    required this.carTop,
     required this.image,
     required this.title,
     required this.subtitle,
@@ -560,8 +1142,13 @@ final class _HeroSlide extends StatelessWidget {
     this.primaryOverlay = false,
   });
 
+  /// The server's backdrop photo (HeroBackdrops), or null → neutral stage.
+  final String? background;
+
+  /// Where the car's band starts under the status bar (the name block
+  /// above it, measured in the hero).
+  final double carTop;
   final String? image;
-  final String? background; // dashboard per-model bg (image/GIF)
   final String title;
   final String subtitle;
   final VoidCallback onTap;
@@ -573,337 +1160,344 @@ final class _HeroSlide extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        clipBehavior: Clip.antiAlias,
-        decoration: const BoxDecoration(color: Color(0xFF121317)),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            // ── Backdrop: per-model media (image / GIF / video), else
-            // brand-glow fallback ──
-            if ((background ?? '').isNotEmpty)
-              isVideoUrl(background)
-                  ? SlideMedia(
-                      mediaType: 'video',
-                      mediaUrl: background,
-                      fit: BoxFit.cover,
-                    )
-                  : HomeImage(
-                      url: background,
-                      fit: BoxFit.cover,
-                      logicalWidth: 420,
-                    )
-            else ...[
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Color.lerp(scheme.primary, Colors.black, 0.55)!,
-                      const Color(0xFF121317),
-                      Color.lerp(scheme.primary, Colors.black, 0.75)!,
-                    ],
-                  ),
-                ),
-              ),
-              // Soft glow pool behind the car, like the mock's red haze.
-              Positioned.fill(
-                child: DecoratedBox(
+    final light = heroIsLight(context);
+    return Semantics(
+      button: true,
+      // The visible name + km sit in the hero overlay (#7); the slide
+      // carries them for screen readers.
+      label: [title, subtitle].where((x) => x.isNotEmpty).join('. '),
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: light ? MediaInk.heroLightEdge : MediaInk.panelLow,
+          ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // ── Backdrop: the server photo (+ top scrim), else the
+              // neutral stage ──
+              if ((background ?? '').trim().isNotEmpty)
+                HeroBackdropLayer(url: background!)
+              else ...[
+                // Board Main: a neutral stage centred low behind the car (no
+                // brand-red wash) — light #EBECF0 → #E3E4E8, Dark_Main
+                // #2A2D31 → #0B0C0D.
+                DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: RadialGradient(
-                      center: const Alignment(0, 0.45),
+                      center: const Alignment(0, 0.9),
                       radius: 1.1,
+                      colors: light
+                          ? const [
+                              MediaInk.heroLightCenter,
+                              MediaInk.heroLightEdge,
+                            ]
+                          : const [MediaInk.heroTop, MediaInk.stage],
+                      stops: const [0, 0.72],
+                    ),
+                  ),
+                ),
+              ],
+              // Legibility scrim (top for the text, bottom for the dots):
+              // only over dark artwork — the light stage keeps ink legible.
+              if (!light && (background ?? '').trim().isEmpty)
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
                       colors: [
-                        scheme.primary.withValues(alpha: 0.38),
+                        MediaInk.scrim.withValues(alpha: 0.55),
                         Colors.transparent,
+                        MediaInk.scrim.withValues(alpha: 0.35),
+                      ],
+                      stops: const [0, 0.45, 1],
+                    ),
+                  ),
+                ),
+              // garage_bg overlay: brand-primary glow rising from the bottom
+              // edge and dissolving at the center (dashboard Overlay toggle).
+              if (primaryOverlay)
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.bottomCenter,
+                      end: Alignment.center,
+                      colors: [
+                        scheme.primary.withValues(alpha: 0.85),
+                        scheme.primary.withValues(alpha: 0),
                       ],
                     ),
                   ),
                 ),
+              // ── The car: the one car stage (CAR_CARD_SPEC) — an 8:3 box
+              // centred between the name / km band and the dots, with the
+              // contact shadow under the wheels; text never on the car. ──
+              Positioned.fill(
+                child: CarStageBox(
+                  // Larger text pushes the car below the taller title block.
+                  top: MediaQuery.paddingOf(context).top + carTop,
+                  bottom: context.rs(kHeroCarBottom),
+                  shadow: (image ?? '').trim().isNotEmpty,
+                  photo: AppMedia(
+                    kind: Theme.of(context).brightness == Brightness.light
+                        ? MediaKind.carHero
+                        : MediaKind.carHeroDark,
+                    url: image,
+                    decodeWidth: 400,
+                  ),
+                ),
               ),
             ],
-            // Legibility scrim (top for the text, bottom for the dots).
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.black.withValues(alpha: 0.55),
-                    Colors.transparent,
-                    Colors.black.withValues(alpha: 0.35),
-                  ],
-                  stops: const [0, 0.45, 1],
-                ),
-              ),
-            ),
-            // garage_bg overlay: brand-primary glow rising from the bottom
-            // edge and dissolving at the center (dashboard Overlay toggle).
-            if (primaryOverlay)
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.bottomCenter,
-                    end: Alignment.center,
-                    colors: [
-                      scheme.primary.withValues(alpha: 0.85),
-                      scheme.primary.withValues(alpha: 0),
-                    ],
-                  ),
-                ),
-              ),
-            // ── Ground shadow: elliptical pool right above the trio panel
-            // so the car reads as sitting ON the ledge, not floating. ──
-            PositionedDirectional(
-              start: context.rs(46),
-              end: context.rs(46),
-              bottom: context.rs(112),
-              height: context.rs(30),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    radius: 0.9,
-                    colors: [
-                      Colors.black.withValues(alpha: 0.5),
-                      Colors.transparent,
-                    ],
-                  ),
-                  borderRadius: BorderRadius.all(Radius.elliptical(220, 15)),
-                ),
-              ),
-            ),
-            // ── The car: anchored to the hero's bottom edge (wheels tucked
-            // just under the panel curve) with a subtle 3D perspective tilt —
-            // the mock's grounded "stage" look instead of a floating car. ──
-            PositionedDirectional(
-              start: 0,
-              end: 0,
-              top: MediaQuery.paddingOf(context).top + context.rs(118),
-              bottom: context.rs(116),
-              child: Transform(
-                alignment: Alignment.bottomCenter,
-                transform: Matrix4.identity()
-                  ..setEntry(3, 2, 0.0012)
-                  ..rotateX(-0.12)
-                  ..scaleByDouble(1.03, 1.03, 1.03, 1),
-                child: HomeImage(
-                  url: image,
-                  fit: BoxFit.contain,
-                  alignment: Alignment.bottomCenter,
-                  logicalWidth: 400,
-                ),
-              ),
-            ),
-            // ── Name + odometer (mock top-start block, white; sits under
-            // the floating tabs row) ──
-            PositionedDirectional(
-              top: MediaQuery.paddingOf(context).top + context.rs(98),
-              start: context.rs(16),
-              end: context.rs(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: context.rf(12),
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white.withValues(alpha: 0.8),
-                    ),
-                  ),
-                  if (subtitle.isNotEmpty)
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textDirection: TextDirection.ltr,
-                      style: TextStyle(
-                        fontSize: context.rf(20),
-                        height: 1.2,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-/* ───────────── Transparent hero header (reference design) ───────────── */
+/* ──────────── Scroll-reactive hero header (MOTION_V49 #4) ──────────── */
 
-/// The mock's app bar, fused with the hero background: user avatar at the
-/// start, brand logo dead-center, and compact white bell/location/menu
-/// icons at the end — all transparent over the dark hero.
+/// The mock's app bar, pinned over the Home scroll. At rest it is fused
+/// with the hero: brand roundel + HJ wordmark at the start, white bell and
+/// branches at the end, no background. Over the first [range] pt of scroll
+/// — linear to the offset, no timer — the logos ease 1 → .86 and take the
+/// bar's colours (they never disappear), and a glass bar rises behind them
+/// (blur 0 → 18, surface tint). Reduced motion: the fixed glass bar. A
+/// stage is always under it (the car hero, or State_NoCar's).
 final class _HeroHeader extends StatelessWidget {
-  const _HeroHeader();
+  const _HeroHeader({required this.progress});
 
-  /// Always the transparent-over-hero variant; the sticky scroll bar uses
-  /// the main AppHeader instead.
-  static const bool solid = false;
+  /// 0 = at rest over the hero, 1 = compact glass bar.
+  final ValueListenable<double> progress;
+
+  /// Scroll distance (pt) over which the header changes.
+  static const range = 120.0;
+
+  /// Rest logo scale → compact (the logos stay, a touch smaller).
+  static const _minScale = .86;
+
+  /// Glass blur sigma at full progress.
+  static const _maxBlur = 18.0;
 
   @override
   Widget build(BuildContext context) {
-    // The user/name lookup moved into UserAvatar with the photo it renders.
+    final fixed = MotionTheme.of(context).reduced;
+    if (fixed) return _bar(context, 1);
+    return ValueListenableBuilder<double>(
+      valueListenable: progress,
+      builder: (context, p, _) => _bar(context, p),
+    );
+  }
+
+  Widget _bar(BuildContext context, double p) {
+    final t = AppLocalizations.of(context);
     final brandKey = context.watch<settings.ThemeCubit>().state.brandKey;
     final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    // Foreground: white on the hero; theme onSurface on the solid bar.
-    final fg = solid ? scheme.onSurface : Colors.white;
-    final chipBg = solid
-        ? scheme.onSurface.withValues(alpha: 0.07)
-        : Colors.white.withValues(alpha: 0.16);
-    final chipBorder = solid
-        ? scheme.outline.withValues(alpha: 0.6)
-        : Colors.white.withValues(alpha: 0.4);
-    // The initial-letter fallback now lives inside UserAvatar, alongside the
-    // photo it falls back from.
+    // White over the dark hero → the theme ink on the glass (the light
+    // hero is ink already).
+    final fg = Color.lerp(heroInk(context), scheme.onSurface, p)!;
+    final lightHero = heroIsLight(context);
     final brandIcon = brandKey == 'lexus'
         ? 'assets/logos/lexus-ico.png'
         : 'assets/logos/toyota-ico.png';
     final isRtl = Directionality.of(context) == TextDirection.rtl;
-    final hjLogo =
-        'assets/logos/logo-${isRtl ? 'right' : 'left'}-${solid && !isDark ? 'black' : 'white'}.png';
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final side = isRtl ? 'right' : 'left';
 
-    // Equal-width wings on both sides force the logo to the TRUE center of
-    // the screen (a Stack+Center drifts when the two sides differ in width).
+    // The logos never leave the bar (owner): white over the dark hero, they
+    // crossfade to the page header's colours as the glass rises (light
+    // theme: the red emblem and the black wordmark; dark: unchanged).
+    Widget toBar(Widget rest, Widget bar) => p <= 0
+        ? rest
+        : p >= 1
+        ? bar
+        : Stack(
+            alignment: AlignmentDirectional.centerStart,
+            children: [
+              Opacity(opacity: 1 - p, child: rest),
+              Opacity(opacity: p, child: bar),
+            ],
+          );
+    Widget mark(Color? tint) => Image.asset(
+      brandIcon,
+      height: context.rs(26),
+      fit: BoxFit.contain,
+      color: tint,
+    );
+    Widget wordmark(String tone) => Image.asset(
+      'assets/logos/logo-$side-$tone.png',
+      height: context.rs(28),
+      fit: BoxFit.contain,
+    );
+    final logos = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // Board Main / State_Loading header: the emblem WHITE over the
+        // dark hero (both brands), 26pt; a 22pt rule, 9pt each side; the
+        // HJ lockup 28pt tall.
+        toBar(
+          mark(
+            lightHero
+                ? BrandStates.markTint(brandKey, onDark: false)
+                : BrandStates.heroMarkTint,
+          ),
+          mark(BrandStates.markTint(brandKey, onDark: isDark)),
+        ),
+        SizedBox(width: context.rs(9)),
+        Container(
+          width: 1.1,
+          height: context.rs(22),
+          color: Color.lerp(
+            lightHero
+                ? scheme.outline.withValues(alpha: 0.8)
+                : MediaInk.onMedia.withValues(alpha: 0.4),
+            scheme.outline.withValues(alpha: 0.8),
+            p,
+          ),
+        ),
+        SizedBox(width: context.rs(9)),
+        toBar(
+          wordmark(lightHero ? 'black' : 'white'),
+          wordmark(isDark ? 'white' : 'black'),
+        ),
+        // Remote seasonal badge beside the lockup (nothing when none).
+        const SeasonalLogoBadge(),
+      ],
+    );
+
     final wing = context.rs(116);
 
-    return Container(
-      decoration: solid
-          ? BoxDecoration(
-              color: Theme.of(context).scaffoldBackgroundColor,
-              border: Border(
-                bottom: BorderSide(
-                  color: scheme.outline.withValues(alpha: 0.4),
-                ),
+    final content = SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          context.rs(10),
+          context.rs(6),
+          context.rs(10),
+          context.rs(6),
+        ),
+        child: SizedBox(
+          height: context.rs(44),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              // The page's name for screen readers (the bar shows logos).
+              Semantics(
+                header: true,
+                label: t.navHome,
+                child: const SizedBox.shrink(),
               ),
-            )
-          : null,
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            context.rs(10),
-            context.rs(6),
-            context.rs(10),
-            context.rs(6),
-          ),
-          child: SizedBox(
-            height: context.rs(44),
-            child: Row(
-              children: [
-                // Start wing: the user's avatar roundel → profile.
-                SizedBox(
-                  width: wing,
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: () => context.push(Routes.profile),
-                      child: UserAvatar(
-                        size: context.rs(34),
-                        background: chipBg,
-                        foreground: fg,
-                        border: chipBorder,
+              Row(
+                children: [
+                  // Start: brand roundel + HJ wordmark; eases 1 → .86
+                  // from its start edge as the bar compacts.
+                  Expanded(
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: ExcludeSemantics(
+                        child: Transform.scale(
+                          scale: 1 - (1 - _minScale) * p,
+                          alignment: AlignmentDirectional.centerStart.resolve(
+                            Directionality.of(context),
+                          ),
+                          child: Padding(
+                            padding: EdgeInsetsDirectional.only(
+                              start: context.rs(6),
+                            ),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: logos,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
-                // Dead-center logo (brand roundel + white HJ wordmark).
-                Expanded(
-                  child: Center(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Image.asset(
-                          brandIcon,
-                          height: context.rs(22),
-                          fit: BoxFit.contain,
-                        ),
-                        SizedBox(width: context.rs(7)),
-                        Image.asset(
-                          hjLogo,
-                          height: context.rs(20),
-                          fit: BoxFit.contain,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                // End wing: compact bell / location / menu.
-                SizedBox(
-                  width: wing,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        BlocBuilder<
-                          NotificationsCubit,
-                          (List<AppNotification>, int)
-                        >(
-                          bloc: sl<NotificationsCubit>(),
-                          builder: (context, s) => IconButton(
-                            onPressed: () => showNotificationsSheet(context),
-                            visualDensity: VisualDensity.compact,
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(
-                              minWidth: 34,
-                              minHeight: 34,
+                  // End: bell + branches (unchanged actions + tooltips) —
+                  // dropped where side navigation already carries them
+                  // (ShellNav).
+                  SizedBox(
+                    width: wing,
+                    child: ShellNav.sideOf(context)
+                        ? null
+                        : FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                BlocBuilder<
+                                  NotificationsCubit,
+                                  (List<AppNotification>, int)
+                                >(
+                                  bloc: sl<NotificationsCubit>(),
+                                  builder: (context, s) => IconButton(
+                                    tooltip: t.notifTitle,
+                                    onPressed: () =>
+                                        showNotificationsSheet(context),
+                                    visualDensity: VisualDensity.compact,
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(
+                                      minWidth: 44,
+                                      minHeight: 44,
+                                    ),
+                                    icon: Badge(
+                                      isLabelVisible: s.$2 > 0,
+                                      label: Text('${s.$2}'),
+                                      // Board Main: 24 pt header icons.
+                                      child: Icon(
+                                        Icons.notifications_none_rounded,
+                                        size: IconSizes.l,
+                                        color: fg,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: t.a11yBranches,
+                                  onPressed: () => showBranchesSheet(context),
+                                  visualDensity: VisualDensity.compact,
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(
+                                    minWidth: 44,
+                                    minHeight: 44,
+                                  ),
+                                  icon: Icon(
+                                    Icons.location_on_outlined,
+                                    size: IconSizes.l,
+                                    color: fg,
+                                  ),
+                                ),
+                              ],
                             ),
-                            icon: Badge(
-                              isLabelVisible: s.$2 > 0,
-                              label: Text('${s.$2}'),
-                              child: Icon(
-                                Icons.notifications_none_rounded,
-                                size: 19,
-                                color: fg,
-                              ),
-                            ),
                           ),
-                        ),
-                        IconButton(
-                          onPressed: () => showBranchesSheet(context),
-                          visualDensity: VisualDensity.compact,
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(
-                            minWidth: 34,
-                            minHeight: 34,
-                          ),
-                          icon: Icon(
-                            Icons.location_on_outlined,
-                            size: 19,
-                            color: fg,
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: () => context.read<MenuCubit>().open(),
-                          visualDensity: VisualDensity.compact,
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(
-                            minWidth: 34,
-                            minHeight: 34,
-                          ),
-                          icon: Icon(Icons.menu_rounded, size: 20, color: fg),
-                        ),
-                      ],
-                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    // At rest there is no glass at all (nothing to blur or tint).
+    if (p <= 0) return content;
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: _maxBlur * p, sigmaY: _maxBlur * p),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: scheme.surface.withValues(alpha: .78 * p),
+            border: Border(
+              bottom: BorderSide(
+                color: scheme.outline.withValues(alpha: .4 * p),
+              ),
             ),
           ),
+          child: content,
         ),
       ),
     );
@@ -933,37 +1527,126 @@ final class _CarQuickTrio extends StatelessWidget {
     );
     if (active == null) return const SizedBox.shrink();
 
-    // ONE quick-actions strip for the whole home (the old duplicate
-    // "خدمات سريعة" section below was removed): booking + tracking +
-    // buy-a-car + spare parts + my orders.
-    return Center(
-      child: QuickLinksPanel(centered: true, actions: [
-        (
-          Icons.build_rounded,
-          t.ghBookMaintenance,
-          () => showMaintenanceBookingSheet(context, car: active),
+    // Mockup: three cards for THIS car — parts (brand-filled), protection
+    // and booking. Tracking / buying / orders live in their own sections.
+    final scheme = Theme.of(context).colorScheme;
+    // Mockup: the short model name ("Camry 2024") under "Parts".
+    final carName = active.carTitle(lang);
+    // Mockup Main (v49): three equal white tiles — book a service, parts
+    // for my car, contact us — red icon on top, label underneath.
+    final large = MediaQuery.textScalerOf(context).scale(10) >= 12;
+    // Large text on a narrow phone: one full-width tile a row, so a word
+    // like «لسيارتي» never breaks mid-word in a third of the width.
+    final stacked = large && MediaQuery.sizeOf(context).width < 430;
+    Widget card(Object icon, String title, String hint, VoidCallback onTap) {
+      final Widget Function({required Widget child}) slot = stacked
+          ? ({required Widget child}) => child
+          : ({required Widget child}) => Expanded(child: child);
+      return slot(
+        child: Semantics(
+          button: true,
+          label: hint.isEmpty ? title : '$title, $hint',
+          excludeSemantics: true,
+          child: Material(
+            color: scheme.surface,
+            borderRadius: Corners.control,
+            child: InkWell(
+              borderRadius: Corners.control,
+              onTap: onTap,
+              // Board .qa: 76 pt min, 24 pt icon, 6 pt gap, 12.5 pt bold.
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: context.rs(76)),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: context.rs(4),
+                    vertical: context.rs(12),
+                  ),
+                  // Board LargeText_Main: at large text the icon sits beside
+                  // the label so the words get the tile's full width.
+                  child: Flex(
+                    direction: large ? Axis.horizontal : Axis.vertical,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      HjIcon(icon, size: context.rs(24), color: scheme.primary),
+                      SizedBox(
+                        width: large ? context.rs(6) : 0,
+                        height: large ? 0 : context.rs(6),
+                      ),
+                      if (large)
+                        Flexible(
+                          child: Text(
+                            title,
+                            textAlign: large
+                                ? TextAlign.start
+                                : TextAlign.center,
+                            style: TextStyle(
+                              color: scheme.onSurface,
+                              fontSize: context.rf(12.5),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        )
+                      else
+                        Text(
+                          title,
+                          textAlign: large ? TextAlign.start : TextAlign.center,
+                          style: TextStyle(
+                            color: scheme.onSurface,
+                            fontSize: context.rf(12.5),
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
-        (
-          Icons.car_repair_rounded,
-          t.trackTitle,
-          () => context.push(Routes.tracking),
+      );
+    }
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        context.rs(16),
+        context.rs(14),
+        context.rs(16),
+        0,
+      ),
+      child: IntrinsicHeight(
+        child: Flex(
+          direction: stacked ? Axis.vertical : Axis.horizontal,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            card(
+              HjGlyph.calendar,
+              t.wdBookService,
+              '',
+              () => showMaintenanceBookingSheet(context, car: active),
+            ),
+            SizedBox(width: context.rs(8), height: context.rs(8)),
+            card(
+              HjGlyph.parts,
+              t.hmPartsForMyCar,
+              carName,
+              () => context.push(Routes.parts),
+            ),
+            // v49: protection lives in the store, orders in the طلباتي tab —
+            // the third personal action is contact. Board Duo_Cover_Home:
+            // beside side navigation (which carries branches & contact) the
+            // trio is two tiles.
+            if (!ShellNav.sideOf(context)) ...[
+              SizedBox(width: context.rs(8), height: context.rs(8)),
+              card(
+                HjIcons.chat,
+                t.contactTitle,
+                '',
+                () => context.push(Routes.contact),
+              ),
+            ],
+          ],
         ),
-        (
-          Icons.directions_car_rounded,
-          t.acBuyCar,
-          () => context.push(Routes.onlineStore),
-        ),
-        (
-          Icons.settings_rounded,
-          t.ghSpareParts,
-          () => context.push(Routes.parts),
-        ),
-        (
-          Icons.assignment_outlined,
-          t.acMyOrders,
-          () => context.push(Routes.tracking),
-        ),
-      ]),
+      ),
     );
   }
 }
@@ -999,6 +1682,17 @@ final class _GreetingState extends State<_Greeting>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Reduce motion: hold the loop still; resume when it is turned off.
+    if (context.reduceMotion) {
+      _glow.stop();
+    } else if (!_glow.isAnimating) {
+      _glow.repeat(reverse: true);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final user = context.select((AuthBloc b) => b.state.user);
@@ -1010,8 +1704,8 @@ final class _GreetingState extends State<_Greeting>
     final (greeting, timeIcon) = hour < 12
         ? (t.acGoodMorning, Icons.light_mode_rounded)
         : hour < 17
-            ? (t.acGoodAfternoon, Icons.wb_sunny_rounded)
-            : (t.acGoodEvening, Icons.dark_mode_rounded);
+        ? (t.acGoodAfternoon, Icons.wb_sunny_rounded)
+        : (t.acGoodEvening, Icons.dark_mode_rounded);
     final first =
         (user?.displayName(widget.lang) ?? '').split(' ').firstOrNull ?? '';
 
@@ -1034,8 +1728,8 @@ final class _GreetingState extends State<_Greeting>
                     Text(
                       greeting,
                       style: TextStyle(
-                        fontSize: context.rf(13),
-                        fontWeight: FontWeight.w800,
+                        fontSize: context.rf(TypeScale.label),
+                        fontWeight: FontWeight.w700,
                         color: scheme.primary,
                       ),
                     ),
@@ -1044,12 +1738,12 @@ final class _GreetingState extends State<_Greeting>
                       Flexible(
                         child: Text(
                           first,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                          maxLines: context.lines(1),
+                          overflow: context.clip,
                           style: TextStyle(
                             fontSize: context.rf(21),
                             height: 1.15,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                             letterSpacing: -0.3,
                           ),
                         ),
@@ -1063,7 +1757,7 @@ final class _GreetingState extends State<_Greeting>
                   style: TextStyle(
                     fontSize: context.rf(11.5),
                     height: 1.4,
-                    color: scheme.onSurface.withValues(alpha: 0.6),
+                    color: scheme.onSurfaceVariant,
                   ),
                 ),
               ],
@@ -1085,75 +1779,128 @@ final class _GreetingState extends State<_Greeting>
     );
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        context.rs(16),
-        context.rs(14),
-        context.rs(16),
-        context.rs(4),
-      ),
-      child: RepaintBoundary(
-        child: AnimatedBuilder(
-          animation: _glow,
-          child: content,
-          builder: (context, child) {
-            // Breathing brand wash: the gradient origin drifts across the
-            // panel and back. Flat — no shadow, no border.
-            final v = _glow.value;
-            return DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(24),
-                gradient: LinearGradient(
-                  begin: AlignmentDirectional(-1 + v * 1.2, -1),
-                  end: AlignmentDirectional(1, 1 - v * 0.6),
-                  colors: isDark
-                      ? [
-                          scheme.primary.withValues(alpha: 0.24),
-                          const Color(0xFF15171C),
-                        ]
-                      : [
-                          scheme.primary.withValues(alpha: 0.16),
-                          scheme.primary.withValues(alpha: 0.03),
-                        ],
-                ),
-              ),
-              child: child,
-            );
-          },
-        ),
-      ),
-    ).animate().fadeIn(duration: 320.ms, curve: Curves.easeOut).slideY(
-        begin: 0.05, end: 0, duration: 340.ms, curve: Curves.easeOutCubic);
+          padding: EdgeInsets.fromLTRB(
+            context.rs(16),
+            context.rs(14),
+            context.rs(16),
+            context.rs(4),
+          ),
+          child: RepaintBoundary(
+            child: AnimatedBuilder(
+              animation: _glow,
+              child: content,
+              builder: (context, child) {
+                // Breathing brand wash: the gradient origin drifts across the
+                // panel and back. Flat — no shadow, no border.
+                final v = _glow.value;
+                return DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(24),
+                    gradient: LinearGradient(
+                      begin: AlignmentDirectional(-1 + v * 1.2, -1),
+                      end: AlignmentDirectional(1, 1 - v * 0.6),
+                      colors: isDark
+                          ? [
+                              scheme.primary.withValues(alpha: 0.24),
+                              scheme.surface,
+                            ]
+                          : [
+                              scheme.primary.withValues(alpha: 0.16),
+                              scheme.primary.withValues(alpha: 0.03),
+                            ],
+                    ),
+                  ),
+                  child: child,
+                );
+              },
+            ),
+          ),
+        )
+        .animate()
+        .fadeIn(duration: 320.ms, curve: Curves.easeOut)
+        .slideY(
+          begin: 0.05,
+          end: 0,
+          duration: 340.ms,
+          curve: Curves.easeOutCubic,
+        );
   }
 }
 
 /* ─────────────────────── Dynamic action card ─────────────────────── */
 
 final class _DynamicCard extends StatelessWidget {
-  const _DynamicCard({required this.home, required this.lang});
+  const _DynamicCard({
+    required this.home,
+    required this.lang,
+    this.carShadow = true,
+    this.padded = true,
+  });
+
+  /// The add-car card draws the brand car shadow (wide / Duo / Fold /
+  /// iPad, which have no no-car hero); the phone's NoCarHero has it.
+  final bool carShadow;
+
+  /// Off inside lists that already pad 16 a side (Duo inner / book /
+  /// tabletop): no second inset that squeezed the card.
+  final bool padded;
 
   final HomeState home;
   final String lang;
 
   @override
   Widget build(BuildContext context) {
+    // MOTION_V49 #16: a newly confirmed booking (or any new live card)
+    // fades in over 250 ms when Home shows it; keyed by the card's
+    // identity, so rebuilds of the same card never replay it.
+    final identity = switch (home.cardKind) {
+      'booking' => 'booking-${home.booking?.guid ?? home.booking?.receptionId}',
+      'workorder' => 'workorder',
+      final k => k,
+    };
+    return ReminderFadeIn(
+      key: ValueKey(identity),
+      child: _dynamicCardBody(context),
+    );
+  }
+
+  Widget _dynamicCardBody(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        context.rs(16),
-        context.rs(12),
-        context.rs(16),
-        0,
-      ),
+      padding: padded
+          ? EdgeInsets.fromLTRB(
+              context.rs(16),
+              context.rs(12),
+              context.rs(16),
+              0,
+            )
+          : EdgeInsets.only(top: context.rs(12)),
       child: switch (home.cardKind) {
-        'workorder' when home.workOrder != null => WorkOrderCard(
-          order: home.workOrder!,
-          lang: lang,
+        // Mockup Main: the live card opens the car's tracking page (and
+        // its decision sheet once FeatureFlags.workshopDecisions is on).
+        'workorder'
+            when FeatureFlags.multiWorkOrders && home.workOrders.length > 1 =>
+          _MultiWorkOrders(home: home, lang: lang),
+        'workorder' when home.workOrder != null => _trackable(
+          context,
+          home.workOrder!,
+          WorkOrderCard(
+            order: home.workOrder!,
+            lang: lang,
+            carName: _carNameFor(home, home.workOrder!, lang),
+          ),
         ),
         'booking' when home.booking != null => _BookingCard(
           booking: home.booking!,
           lang: lang,
         ),
-        'car' when home.car != null => _ActiveCarCard(home: home, lang: lang),
-        _ => const _AddCarCard(),
+        // Usage profiles (flag off): an open season's card takes this
+        // slot (Home_Season); otherwise the next-maintenance card.
+        'car' when home.car != null => SeasonSlot(
+          carId: home.car!.vin ?? '',
+          carName: home.car!.carTitle(lang),
+          fallback: _ActiveCarCard(home: home, lang: lang),
+        ),
+        _ => _AddCarCard(shadow: carShadow),
       },
     );
   }
@@ -1163,14 +1910,39 @@ final class _DynamicCard extends StatelessWidget {
 /// taps another car the card follows it — refetching that car's next-PM
 /// instead of showing the server-picked first car's plan.
 final class _ActiveCarCard extends StatefulWidget {
-  const _ActiveCarCard({required this.home, required this.lang});
+  const _ActiveCarCard({
+    required this.home,
+    required this.lang,
+    this.withBook = false,
+  });
 
   final HomeState home;
   final String lang;
 
+  /// Service-due placement (HomeServiceDue): a full-width book button.
+  final bool withBook;
+
   @override
   State<_ActiveCarCard> createState() => _ActiveCarCardState();
 }
+
+bool _hasLive(HomeState h) =>
+    h.cardKind == 'workorder' || h.cardKind == 'booking' || h.garage.isEmpty;
+
+/// Phone home: the trailing active-car card under the offers. Only beside a
+/// live work order / booking — when the live slot itself is the 'car' card
+/// (cardKind 'car' with an empty garage) it would draw the same card twice.
+bool homeShowsTrailingCarCard(HomeState h) =>
+    _hasLive(h) && h.car != null && h.cardKind != 'car';
+
+/// How many active-car cards the phone home draws for [h]: the service-due
+/// slot under the hero, the live slot's 'car' card and the trailing card.
+@visibleForTesting
+int homeCarCardCount(HomeState h) => [
+  !_hasLive(h) && h.car != null,
+  _hasLive(h) && h.cardKind == 'car' && h.car != null,
+  homeShowsTrailingCarCard(h),
+].where((shown) => shown).length;
 
 final class _ActiveCarCardState extends State<_ActiveCarCard> {
   NextPm? _pm;
@@ -1184,12 +1956,22 @@ final class _ActiveCarCardState extends State<_ActiveCarCard> {
         resolveActiveCar(widget.home.garage, brandKey, activeVin) ??
         widget.home.car!;
 
+    // The schedule sheet saved a reading or a new basis: refetch the
+    // home (the first car's plan) and this card's own plan.
+    void scheduleChanged() {
+      if (!mounted) return;
+      setState(() => _pmVin = null);
+      context.read<RegisteredHomeCubit>().refresh();
+    }
+
     // Server already resolved the first car's plan; reuse it when it matches.
     if (active.vin == widget.home.car?.vin) {
       return _CarCard(
         car: active,
         nextPm: widget.home.nextPm,
         lang: widget.lang,
+        withBook: widget.withBook,
+        onScheduleChanged: scheduleChanged,
       );
     }
     if (_pmVin != active.vin) {
@@ -1206,169 +1988,517 @@ final class _ActiveCarCardState extends State<_ActiveCarCard> {
             if (mounted && _pmVin == active.vin) setState(() => _pm = pm);
           });
     }
-    return _CarCard(car: active, nextPm: _pm, lang: widget.lang);
+    return _CarCard(
+      car: active,
+      nextPm: _pm,
+      lang: widget.lang,
+      withBook: widget.withBook,
+      onScheduleChanged: scheduleChanged,
+    );
   }
 }
 
 /// Live service tracking card — the ERP stage bar (verified statuses:
 /// Open → InProcess → Under Test → Ready to Release → SentForPayment).
 final class WorkOrderCard extends StatelessWidget {
-  const WorkOrderCard({super.key, required this.order, required this.lang});
+  const WorkOrderCard({
+    super.key,
+    required this.order,
+    required this.lang,
+    this.carName,
+  });
 
   final WorkOrder order;
+  final String lang;
+
+  /// Short model name of the car in the workshop («كامري»), when known.
+  final String? carName;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    // Phase, stage, amount and action: the shared presenter.
+    final p = OrderPresenter.workOrder(order);
+    final idx = p.stageIndex;
+    final headline = p.title(t, StageVocabulary.headline);
+    final name = (carName ?? '').trim();
+    void openJobCard() {
+      if ((order.guid ?? '').isNotEmpty) {
+        showJobCardPaySheet(context, guid: order.guid!);
+      }
+    }
+
+    // Board Main: «● مباشر» + work-order no., «كامري الآن في» over the
+    // stage headline, a five-segment bar (done ink, now brand), the
+    // details link, then the visit line under a hairline.
+    return PackCardCorner(
+      child: Container(
+      padding: EdgeInsets.all(context.rs(16)),
+      decoration: softCardDecoration(context, radius: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            container: true,
+            // Board: the «● مباشر» pill row is 26 pt tall.
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 26),
+              child: Row(
+                children: [
+                  LiveDot(size: 8, color: scheme.primary),
+                  SizedBox(width: context.rs(6)),
+                  // «مباشر» keeps its natural width (a quarter of the row
+                  // split it at 2× on iPad_Orders); the number takes the rest.
+                  Text(
+                    t.hmLive,
+                    style: TextStyle(
+                      fontSize: context.rf(TypeScale.label),
+                      fontWeight: FontWeight.w700,
+                      color: scheme.primary,
+                    ),
+                  ),
+                  SizedBox(width: context.rs(8)),
+                  // ERP numbers can be long («JobOrd-2026/11/07010»): the
+                  // number wraps at the end instead of pushing the row over.
+                  if ((order.orderId ?? '').isNotEmpty)
+                    Expanded(
+                      child: Text(
+                        t.hmWorkOrderNo(order.orderId!),
+                        textAlign: TextAlign.end,
+                        style: TextStyle(
+                          fontSize: context.rf(TypeScale.small),
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          SizedBox(height: context.rs(12)),
+          Semantics(
+            container: true,
+            child: Text(
+              name.isEmpty
+                  ? t.hmYourCarNowIn
+                  // Board L_Main: the Lexus voice «سيارتك ES الآن في».
+                  : _isLexus(context)
+                  ? t.hmYourNamedCarNowIn(name)
+                  : t.hmCarNowIn(name),
+              style: TextStyle(
+                fontSize: context.rf(TypeScale.small),
+                height: 1.5,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          SizedBox(height: context.rs(4)),
+          ValueCrossfade(
+            valueKey: '${order.orderId}#$idx',
+            child: Text(
+              headline,
+              style: TextStyle(
+                fontSize: context.rf(TypeScale.display),
+                height: 1.35,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          SizedBox(height: context.rs(12)),
+          Semantics(
+            label: '${idx + 1} / 5',
+            child: ExcludeSemantics(
+              child: Row(
+                children: [
+                  for (var i = 0; i < 5; i++) ...[
+                    if (i > 0) const SizedBox(width: 4),
+                    Expanded(
+                      child: Container(
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: i < idx
+                              ? scheme.onSurface
+                              : i == idx
+                              ? scheme.primary
+                              : // Board `.steps span`: --line (dark: white 12 %,
+                                // visible on the dark card — Dark_Main).
+                                hairlineOf(scheme),
+                          borderRadius: Corners.pill,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          // Awaiting payment (SentForPayment): status line, amount due and
+          // «ادفع الآن» — the same block on every home layout.
+          if (OrderActionPanel.shows(p))
+            OrderActionPanel(presentation: p)
+          // Ready to Release: the bill is known but not payable yet.
+          // A remaining of 0 (already settled) shows no amount.
+          else if ((p.phase is OrderReady || p.awaitingPayment) &&
+              p.amountDue != null) ...[
+            SizedBox(height: context.rs(12)),
+            // The label takes the room left by the amount and wraps: a
+            // narrow card (phone landscape's side column, large text) must
+            // never push the amount past the edge.
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    t.acAmountDue,
+                    style: TextStyle(
+                      fontSize: context.rf(TypeScale.label),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                SizedBox(width: context.rs(Space.s)),
+                PriceText(
+                  price: p.amountDue!,
+                  currency: '',
+                  contactForPrice: '',
+                  fontSize: context.rf(TypeScale.subtitle),
+                  color: scheme.onSurface,
+                ),
+              ],
+            ),
+            if (p.sadadNumber.isNotEmpty)
+              CopyableValue(
+                label: t.cpySadadNo,
+                value: p.sadadNumber,
+                showLabel: false,
+                leading: '${t.acSadad}:',
+                style: TextStyle(
+                  fontSize: context.rf(TypeScale.caption),
+                  fontWeight: FontWeight.w400,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+          ],
+          // Board Main: optional decision row, «جاهزة اليوم 4:30 م» with the
+          // details link, and the visit line (planned payloads behind
+          // FeatureFlags.workshopDecisions / liveTrackingDetails).
+          _LiveExtras(order: order, lang: lang, onDetails: openJobCard),
+        ],
+      ),
+    ),
+    );
+  }
+}
+
+final class _LiveExtras extends StatefulWidget {
+  const _LiveExtras({
+    required this.order,
+    required this.lang,
+    required this.onDetails,
+  });
+
+  final WorkOrder order;
+  final String lang;
+  final VoidCallback onDetails;
+
+  @override
+  State<_LiveExtras> createState() => _LiveExtrasState();
+}
+
+final class _LiveExtrasState extends State<_LiveExtras> {
+  LiveTrackingDetails? _details;
+  AdditionalItem? _pending;
+
+  @override
+  void initState() {
+    super.initState();
+    final guid = widget.order.guid ?? '';
+    if (guid.isEmpty) return;
+    final api = sl<ApiClient>();
+    if (FeatureFlags.liveTrackingDetails) {
+      LiveTrackingRepository(api).details(guid).then((d) {
+        if (mounted && d != null) setState(() => _details = d);
+      });
+    }
+    if (FeatureFlags.workshopDecisions) {
+      WorkshopDecisionsRepository(api).load(guid).then((r) {
+        final item = r.data?.items
+            .where((i) => i.decision == ItemDecision.pending)
+            .firstOrNull;
+        if (mounted && item != null) setState(() => _pending = item);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final lang = widget.lang;
+    final order = widget.order;
+    final eta = _details?.etaAt;
+    final branch = _details?.branch(lang) ?? '';
+    String clock(DateTime d) => twelveHour(
+      '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}',
+      lang,
+    );
+    final now = DateTime.now();
+    final etaToday =
+        eta != null &&
+        eta.year == now.year &&
+        eta.month == now.month &&
+        eta.day == now.day;
+    final visit = order.dateIn == null
+        ? null
+        : [
+            formatDate(order.dateIn!, DatePatterns.weekdayDayMonth, lang),
+            if (order.dateIn!.hour != 0) clock(order.dateIn!),
+            if (branch.isNotEmpty) branch,
+          ].join(' · ');
+    final details = TextButton(
+      style: TextButton.styleFrom(
+        minimumSize: const Size(44, 44),
+        padding: EdgeInsets.zero,
+        foregroundColor: AppPalette.of(context).link,
+        textStyle: TextStyle(
+          fontFamily: kAppFontFamily,
+          fontSize: context.rf(TypeScale.bodyLarge),
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      onPressed: widget.onDetails,
+      child: Text(t.hmDetails),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_pending != null) ...[
+          SizedBox(height: context.rs(12)),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHighest,
+              borderRadius: Corners.control,
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: scheme.primary,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Semantics(
+                    container: true,
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: t.hmPendingItem,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          TextSpan(text: ' · ${_pending!.shortName(lang)} '),
+                          // Board: «⃀ 320» — the riyal sign, a hair space and the
+                          // amount as one LTR run (no trailing space, so the row
+                          // fits on one line like the board).
+                          riyalAmountSpan(formatNumber(_pending!.amount)),
+                        ],
+                      ),
+                      // 12.5 pt so «… ⃀ 320» fits on one line like the board.
+                      style: TextStyle(fontSize: context.rf(12.5), height: 1.5),
+                      // The riyal glyph must not grow the line (board row is 13/1.5).
+                      strutStyle: StrutStyle(
+                        fontSize: context.rf(12.5),
+                        height: 1.56,
+                        forceStrutHeight: true,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        if (order.guid != null && order.guid!.isNotEmpty) ...[
+          SizedBox(height: context.rs(eta != null ? 12 : 4)),
+          Row(
+            children: [
+              if (eta != null)
+                Expanded(
+                  child: Semantics(
+                    container: true,
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text:
+                                '${etaToday ? t.hmReadyToday : '${t.hmReadyOn} ${formatDate(eta, DatePatterns.dayMonth, lang)}'} ',
+                          ),
+                          TextSpan(
+                            text: clock(eta),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
+                      style: TextStyle(
+                        fontSize: context.rf(TypeScale.label),
+                        height: 1.5,
+                      ),
+                    ),
+                  ),
+                )
+              else
+                const Spacer(),
+              details,
+            ],
+          ),
+        ],
+        if (visit != null) ...[
+          // Board: hairline 12 pt under the row above, text 10 pt below it.
+          SizedBox(height: context.rs(12)),
+          Divider(height: 1, color: hairlineOf(scheme)),
+          SizedBox(height: context.rs(10)),
+          Row(
+            children: [
+              Icon(
+                Icons.calendar_today_outlined,
+                size: 18,
+                color: scheme.onSurfaceVariant,
+              ),
+              SizedBox(width: context.rs(8)),
+              Expanded(
+                child: Semantics(
+                  container: true,
+                  child: Text(
+                    t.hmVisitOn(visit),
+                    style: TextStyle(
+                      fontSize: context.rf(TypeScale.small),
+                      height: 1.5,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Live card wrapped as the tap target that opens the car's tracking page.
+Widget _trackable(BuildContext context, WorkOrder o, Widget card) => Semantics(
+  container: true,
+  button: true,
+  // Keep the card's lines as their own nodes (status, stage, ETA…) so a
+  // screen reader can step through them; the card itself stays the button.
+  explicitChildNodes: true,
+  hint: AppLocalizations.of(context).trlTitle,
+  child: GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: () => context.push(
+      LiveTrackingScreen.location(
+        o.guid ?? o.orderId ?? '',
+        decide: FeatureFlags.workshopDecisions,
+      ),
+    ),
+    child: card,
+  ),
+);
+
+/// Board MainMulti (behind [FeatureFlags.multiWorkOrders]): «سيارتان في
+/// الورشة · اسحب للتبديل» over a swipeable rail of live cards, one per car.
+final class _MultiWorkOrders extends StatelessWidget {
+  const _MultiWorkOrders({required this.home, required this.lang});
+
+  final HomeState home;
   final String lang;
 
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final stageLabels = [
-      t.acStageReceived,
-      t.acStageInProgress,
-      t.acStageQuality,
-      t.acStageReady,
-      t.acStagePayment,
-    ];
-    final idx = order.stageIndex;
-    final onBrand = scheme.onPrimary;
-
-    return Container(
-      padding: EdgeInsets.all(context.rs(18)),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
-        gradient: LinearGradient(
-          begin: AlignmentDirectional.topStart,
-          end: AlignmentDirectional.bottomEnd,
-          colors: [
-            scheme.primary,
-            Color.lerp(scheme.primary, Colors.black, 0.2)!,
-          ],
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    final orders = home.workOrders;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: context.rs(4)),
+          child: Row(
             children: [
-              Icon(Icons.car_repair_rounded, size: 16, color: onBrand),
-              SizedBox(width: context.rs(7)),
               Expanded(
-                child: Text(
-                  order.readyToPay ? t.acCarReady : t.acCarInService,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: context.rf(10.5),
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.8,
-                    color: onBrand,
+                child: Semantics(
+                  container: true,
+                  child: Text(
+                    t.hmCarsInWorkshop(orders.length),
+                    style: TextStyle(
+                      fontSize: context.rf(TypeScale.label),
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ),
-              if ((order.plateNo ?? '').isNotEmpty)
-                Text(
-                  order.plateNo!,
-                  textDirection: TextDirection.ltr,
+              Semantics(
+                container: true,
+                child: Text(
+                  t.hmSwipeToSwitch,
                   style: TextStyle(
-                    fontSize: context.rf(11),
-                    fontWeight: FontWeight.w700,
-                    color: onBrand.withValues(alpha: 0.75),
+                    fontSize: context.rf(TypeScale.small),
+                    color: scheme.onSurfaceVariant,
                   ),
                 ),
+              ),
             ],
           ),
-          if (order.description(lang).isNotEmpty) ...[
-            SizedBox(height: context.rs(12)),
-            Text(
-              order.description(lang),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: context.rf(16),
-                height: 1.25,
-                fontWeight: FontWeight.w800,
-                color: onBrand,
-              ),
-            ),
-          ],
-          SizedBox(height: context.rs(14)),
-          StageBar(labels: stageLabels, activeIndex: idx, onBrand: true),
-          if (order.readyToPay && (order.grandTotal ?? 0) > 0) ...[
-            SizedBox(height: context.rs(12)),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        ),
+        SizedBox(height: context.rs(10)),
+        // Overflow the page gutter so the next card peeks at the edge.
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  t.acAmountDue,
-                  style: TextStyle(
-                    fontSize: context.rf(12),
-                    fontWeight: FontWeight.w700,
-                    color: onBrand.withValues(alpha: 0.85),
+                for (final (i, o) in orders.indexed) ...[
+                  if (i > 0) SizedBox(width: context.rs(10)),
+                  SizedBox(
+                    width: context.rs(318),
+                    child: _trackable(
+                      context,
+                      o,
+                      WorkOrderCard(
+                        order: o,
+                        lang: lang,
+                        carName: _carNameFor(home, o, lang),
+                      ),
+                    ),
                   ),
-                ),
-                PriceText(
-                  price: (order.remaining ?? order.grandTotal)!,
-                  currency: '',
-                  contactForPrice: '',
-                  fontSize: context.rf(16),
-                  color: onBrand,
-                ),
+                ],
               ],
             ),
-            if ((order.sadadNumber ?? '').isNotEmpty) ...[
-              SizedBox(height: context.rs(4)),
-              Text(
-                '${t.acSadad}: ${order.sadadNumber}',
-                textDirection: TextDirection.ltr,
-                style: TextStyle(
-                  fontSize: context.rf(11),
-                  color: onBrand.withValues(alpha: 0.7),
-                ),
-              ),
-            ],
-          ],
-          // بطاقة العمل + الدفع — the website JobCard cycle as an in-app
-          // sheet (gateways: كامل المبلغ/تابي/تمارا/سداد).
-          if ((order.guid ?? '').isNotEmpty) ...[
-            SizedBox(height: context.rs(12)),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: scheme.primary,
-                  // Disabled = frosted on the brand panel, clearly waiting.
-                  disabledBackgroundColor:
-                      Colors.white.withValues(alpha: 0.35),
-                  disabledForegroundColor:
-                      Colors.white.withValues(alpha: 0.8),
-                  minimumSize: const Size.fromHeight(44),
-                  shape: const StadiumBorder(),
-                  textStyle: TextStyle(
-                    fontSize: context.rf(12.5),
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                // ALWAYS opens the job-card details sheet; the PAYMENT
-                // section inside gates itself on the ERP stage (website
-                // parity: pay only when Approved/SentForPayment).
-                onPressed: () =>
-                    showJobCardPaySheet(context, guid: order.guid!),
-                icon: Icon(
-                  order.payable
-                      ? Icons.payments_rounded
-                      : Icons.receipt_long_rounded,
-                  size: 17,
-                ),
-                label: Text(order.payable ? t.jdPayNow : t.acJobCard),
-              ),
-            ),
-          ],
-        ],
-      ),
+          ),
+        ),
+      ],
     );
   }
 }
+
+/// The garage car [order] is for — its VIN, else its plate; the active car
+/// first (garage VINs can repeat). Null when neither matches: the caller
+/// then names no car rather than the active or first one (owner report: a
+/// Prado invoice under «Toyota Crown Majesta»).
+GarageCar? homeCarForOrder(HomeState home, WorkOrder order) =>
+    OrderPresenter.homeWorkOrder(home, order).car;
+
+/// Short model name («كامري») of the garage car [order] is for, if any.
+String? _carNameFor(HomeState home, WorkOrder order, String lang) =>
+    OrderPresenter.homeWorkOrder(home, order).carShortName(lang);
 
 /// Compact stage progress bar (dots + connectors + labels).
 final class StageBar extends StatelessWidget {
@@ -1388,40 +2518,26 @@ final class StageBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final active = onBrand ? scheme.onPrimary : scheme.primary;
     final inactive = onBrand
         ? scheme.onPrimary.withValues(alpha: 0.3)
-        : scheme.outline.withValues(alpha: 0.4);
-    final check = onBrand ? scheme.primary : scheme.onPrimary;
-    final labelActive = active;
+        : scheme.outline;
+    final labelActive = onBrand ? scheme.onPrimary : scheme.onSurface;
     final labelInactive = onBrand
         ? scheme.onPrimary.withValues(alpha: 0.55)
-        : scheme.onSurface.withValues(alpha: 0.45);
+        : scheme.onSurfaceVariant;
     return Column(
       children: [
-        Row(
-          children: [
-            for (var i = 0; i < labels.length; i++) ...[
-              Container(
-                width: context.rs(18),
-                height: context.rs(18),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: i <= activeIndex ? active : inactive,
-                ),
-                child: i < activeIndex
-                    ? Icon(Icons.check, size: 12, color: check)
-                    : null,
-              ),
-              if (i < labels.length - 1)
-                Expanded(
-                  child: Container(
-                    height: 2.4,
-                    color: i < activeIndex ? active : inactive,
-                  ),
-                ),
-            ],
-          ],
+        // Mockup: one segment per stage — done = ink, current = brand,
+        // still to come = hairline grey.
+        // Fill sweeps up to the current stage when shown / on advance.
+        // MOTION_V49 #8: a quiet stepped line; nothing repeats.
+        WorkshopProgress(
+          count: labels.length,
+          current: activeIndex,
+          trackColor: inactive,
+          colorOf: (i) => i < activeIndex
+              ? (onBrand ? scheme.onPrimary : scheme.onSurface)
+              : (onBrand ? scheme.onPrimary : scheme.primary),
         ),
         SizedBox(height: context.rs(6)),
         Row(
@@ -1436,9 +2552,9 @@ final class StageBar extends StatelessWidget {
                       ? TextAlign.end
                       : TextAlign.center,
                   style: TextStyle(
-                    fontSize: context.rf(8.5),
+                    fontSize: context.rf(TypeScale.micro),
                     fontWeight: i == activeIndex
-                        ? FontWeight.w800
+                        ? FontWeight.w700
                         : FontWeight.w600,
                     color: i <= activeIndex ? labelActive : labelInactive,
                   ),
@@ -1469,16 +2585,28 @@ final class _BookingCard extends StatelessWidget {
           isAr
               ? 'هل أنت متأكد من إلغاء الحجز؟'
               : 'Are you sure you want to cancel this booking?',
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(isAr ? 'تراجع' : 'Keep booking'),
+          style: const TextStyle(
+            fontSize: TypeScale.bodyLarge,
+            fontWeight: FontWeight.w700,
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(isAr ? 'إلغاء الحجز' : 'Cancel booking'),
+        ),
+        // Owner 11-02: side by side while both labels fit, else stacked.
+        actions: [
+          ActionPair(
+            secondaryLabel: isAr ? 'تراجع' : 'Keep booking',
+            primaryLabel: isAr ? 'إلغاء الحجز' : 'Cancel booking',
+            labelStyle: Theme.of(ctx).textTheme.labelLarge ?? const TextStyle(),
+            hPadding: 24,
+            secondary: TextButton(
+              style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(isAr ? 'تراجع' : 'Keep booking', textAlign: TextAlign.center),
+            ),
+            primary: FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(isAr ? 'إلغاء الحجز' : 'Cancel booking', textAlign: TextAlign.center),
+            ),
           ),
         ],
       ),
@@ -1496,13 +2624,19 @@ final class _BookingCard extends StatelessWidget {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text(err == null
-            ? (isAr ? 'تم إلغاء الحجز' : 'Booking cancelled')
-            : (err.isNotEmpty
-                ? err
-                : (isAr ? 'تعذّر إلغاء الحجز' : 'Could not cancel booking'))),
-      ));
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            err == null
+                ? (isAr ? 'تم إلغاء الحجز' : 'Booking cancelled')
+                : (err.isNotEmpty
+                      ? err
+                      : (isAr
+                            ? 'تعذّر إلغاء الحجز'
+                            : 'Could not cancel booking')),
+          ),
+        ),
+      );
     if (err == null) {
       context.read<RegisteredHomeCubit>().refresh();
     }
@@ -1512,7 +2646,7 @@ final class _BookingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final onBrand = scheme.onPrimary;
+    final onBrand = scheme.onSurface;
     final date = booking.orderdate == null
         ? ''
         : booking.orderdate!.toIso8601String().substring(0, 10);
@@ -1520,40 +2654,26 @@ final class _BookingCard extends StatelessWidget {
     // "Friday, July 30, 2026 • 18:00" — localized long date like the mock.
     final longDate = booking.orderdate == null
         ? date
-        : DateFormat('EEEE, d MMMM yyyy', lang).format(booking.orderdate!);
-    final when = [
-      longDate,
-      (booking.ordertime ?? '').trim(),
-    ].where((s) => s.isNotEmpty).join(' • ');
+        : formatDate(
+            booking.orderdate!,
+            DatePatterns.weekdayCommaDayMonthYear,
+            lang,
+          );
+    final when = bookingWhenLine(longDate, booking.ordertime, lang);
 
     // Note line (mock's "Traction control system update"): the booked
     // car's name resolved via chassis, else the booking reference.
     final garage = context.read<RegisteredHomeCubit>().state.home.garage;
-    final bookedCar = garage
-        .where(
-          (c) =>
-              (c.vin ?? '').isNotEmpty &&
-              (booking.chassis ?? '').isNotEmpty &&
-              c.vin == booking.chassis,
-        )
-        .firstOrNull;
+    final bookedCar = OrderPresenter.booking(booking, garage: garage).car;
     final note = bookedCar != null
-        ? '${bookedCar.displayName(lang)} ${bookedCar.year ?? ''}'.trim()
+        ? bookedCar.carLine(lang)
         : (booking.receptionId ?? '').trim();
 
+    // Mockup: white card, ink text; the brand colour is kept for the
+    // primary action only.
     return Container(
       padding: EdgeInsets.all(context.rs(20)),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        gradient: LinearGradient(
-          begin: AlignmentDirectional.topStart,
-          end: AlignmentDirectional.bottomEnd,
-          colors: [
-            scheme.primary,
-            Color.lerp(scheme.primary, Colors.black, 0.24)!,
-          ],
-        ),
-      ),
+      decoration: softCardDecoration(context, radius: 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1565,12 +2685,12 @@ final class _BookingCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   t.acUpcomingBooking.toUpperCase(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  maxLines: context.lines(1),
+                  overflow: context.clip,
                   style: TextStyle(
-                    fontSize: context.rf(11),
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.0,
+                    fontSize: context.rf(TypeScale.caption),
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0,
                     color: onBrand,
                   ),
                 ),
@@ -1580,12 +2700,12 @@ final class _BookingCard extends StatelessWidget {
           SizedBox(height: context.rs(14)),
           Text(
             booking.description(lang),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
+            maxLines: context.lines(2),
+            overflow: context.clip,
             style: TextStyle(
-              fontSize: context.rf(20),
+              fontSize: context.rf(TypeScale.headline),
               height: 1.2,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
               color: onBrand,
             ),
           ),
@@ -1593,7 +2713,7 @@ final class _BookingCard extends StatelessWidget {
           Text(
             when,
             style: TextStyle(
-              fontSize: context.rf(13),
+              fontSize: context.rf(TypeScale.label),
               fontWeight: FontWeight.w500,
               color: onBrand.withValues(alpha: 0.8),
             ),
@@ -1604,15 +2724,15 @@ final class _BookingCard extends StatelessWidget {
               children: [
                 Icon(
                   Icons.check_circle_outline_rounded,
-                  size: 16,
+                  size: IconSizes.s,
                   color: onBrand.withValues(alpha: 0.85),
                 ),
                 SizedBox(width: context.rs(7)),
                 Expanded(
                   child: Text(
                     note,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    maxLines: context.lines(1),
+                    overflow: context.clip,
                     style: TextStyle(
                       fontSize: context.rf(12.5),
                       fontWeight: FontWeight.w600,
@@ -1626,67 +2746,100 @@ final class _BookingCard extends StatelessWidget {
           SizedBox(height: context.rs(18)),
           SizedBox(
             width: double.infinity,
-            child: Builder(builder: (context) {
-              // Reschedule / cancel — the authoritative gate lives in the
-              // SQL procs (ownership + status='Created'); the app only
-              // needs a GUID. The upcoming feed's status strings vary, so
-              // gating on them here would wrongly disable editable bookings.
-              final canEdit = (booking.guid ?? '').isNotEmpty;
-              return Row(children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: onBrand,
-                      foregroundColor: scheme.primary,
-                      disabledBackgroundColor:
-                          onBrand.withValues(alpha: 0.35),
-                      disabledForegroundColor:
-                          onBrand.withValues(alpha: 0.8),
-                      minimumSize: const Size.fromHeight(44),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      textStyle: TextStyle(
-                        fontSize: context.rf(13),
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    onPressed: canEdit
-                        ? () async {
-                            final changed = await showRescheduleBookingSheet(
-                                context, booking);
-                            if (changed == true && context.mounted) {
-                              context.read<RegisteredHomeCubit>().refresh();
-                            }
-                          }
-                        : null,
-                    icon: const Icon(Icons.edit_calendar_rounded, size: 16),
-                    label:
-                        Text(lang == 'ar' ? 'تعديل الموعد' : 'Reschedule'),
+            child: Builder(
+              builder: (context) {
+                // Reschedule / cancel — the authoritative gate lives in the
+                // SQL procs (ownership + status='Created'); the app only
+                // needs a GUID. The upcoming feed's status strings vary, so
+                // gating on them here would wrongly disable editable bookings.
+                final canEdit = (booking.guid ?? '').isNotEmpty;
+                // Side by side while both labels fit their half on one
+                // line, else stacked (the reschedule on top): «تعديل
+                // الموعد» wrapped beside «إلغاء الحجز» even at 1180.
+                final reschedule = FilledButton(
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(44),
+                          padding: EdgeInsets.symmetric(
+                            horizontal: context.rs(12),
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: Corners.media,
+                          ),
+                          textStyle: TextStyle(
+                            fontFamily: kAppFontFamily,
+                            fontSize: context.rf(TypeScale.label),
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        onPressed: canEdit
+                            ? () async {
+                                final changed =
+                                    await showRescheduleBookingSheet(
+                                      context,
+                                      booking,
+                                    );
+                                if (changed == true && context.mounted) {
+                                  context.read<RegisteredHomeCubit>().refresh();
+                                }
+                              }
+                            : null,
+                        // A narrow column (Fold «اليوم», a Duo half row):
+                        // the label wraps instead of running past the
+                        // card's edge.
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.edit_calendar_rounded,
+                              size: IconSizes.s,
+                            ),
+                            SizedBox(width: context.rs(8)),
+                            Flexible(
+                              child: ButtonText(
+                                lang == 'ar' ? 'تعديل الموعد' : 'Reschedule',
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                if (!canEdit) return reschedule;
+                return ActionPair(
+                  primaryStart: true,
+                  gap: context.rs(8),
+                  primary: reschedule,
+                  primaryLabel: lang == 'ar' ? 'تعديل الموعد' : 'Reschedule',
+                  secondary: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: Size(context.rs(44), 44),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: Corners.media,
+                          ),
+                          side: BorderSide(
+                            color: onBrand.withValues(alpha: 0.6),
+                          ),
+                          foregroundColor: onBrand,
+                          textStyle: TextStyle(
+                            fontFamily: kAppFontFamily,
+                            fontSize: context.rf(12.5),
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        onPressed: () => _cancelBooking(context, lang),
+                        child: Text(
+                          lang == 'ar' ? 'إلغاء الحجز' : 'Cancel',
+                          textAlign: TextAlign.center,
+                        ),
+                        ),
+                  secondaryLabel: lang == 'ar' ? 'إلغاء الحجز' : 'Cancel',
+                  labelStyle: TextStyle(
+                    fontSize: context.rf(TypeScale.label),
+                    fontWeight: FontWeight.w700,
                   ),
-                ),
-                if (canEdit) ...[
-                  SizedBox(width: context.rs(8)),
-                  OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: Size(context.rs(44), 44),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      side: BorderSide(
-                          color: onBrand.withValues(alpha: 0.6)),
-                      foregroundColor: onBrand,
-                      textStyle: TextStyle(
-                        fontSize: context.rf(12.5),
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    onPressed: () => _cancelBooking(context, lang),
-                    child: Text(lang == 'ar' ? 'إلغاء الحجز' : 'Cancel'),
-                  ),
-                ],
-              ]);
-            }),
+                  hPadding: context.rs(12) + IconSizes.s + context.rs(8),
+                );
+              },
+            ),
           ),
         ],
       ),
@@ -1699,221 +2852,336 @@ final class _BookingCard extends StatelessWidget {
 /// the middle, and soft-tinted pill actions at the bottom. Fully static
 /// widgets — no per-frame work, cheap to rebuild.
 final class _CarCard extends StatelessWidget {
-  const _CarCard({required this.car, required this.nextPm, required this.lang});
+  const _CarCard({
+    required this.car,
+    required this.nextPm,
+    required this.lang,
+    this.withBook = false,
+    this.onScheduleChanged,
+  });
 
   final GarageCar car;
   final NextPm? nextPm;
+  final String lang;
+  final bool withBook;
+
+  /// A reading or the schedule basis changed in the schedule sheet.
+  final VoidCallback? onScheduleChanged;
+
+  void _openSchedule(BuildContext context) =>
+      showPmScheduleSheet(context, car: car, onChanged: onScheduleChanged);
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final pm = nextPm;
+    final next = pm?.nextPmkm;
+    final rawLeft = pm?.remainingKM;
+    final overdue = rawLeft != null && rawLeft < 0;
+    final left = overdue ? null : rawLeft;
+    final pastPlan = pm?.pastPlan ?? false;
+    // Progress from where this step starts (the last service, or the
+    // step below when worked out from the odometer) to the next one.
+    final progress = pm?.progress;
+    final lastDate = pm?.lastPmDate ?? car.maintenanceLastDate;
+
+    // Board HomeServiceDue: «حان موعد صيانة 45,000 كم», the bar, one ink2
+    // sentence, then the full-width book button.
+    if (withBook) {
+      final sentence = [
+        if (left != null) t.hmPmLeftSentence(formatNumber(left)),
+        if (overdue) t.svcPlanOverdueSentence(formatNumber(-rawLeft)),
+        if (pastPlan)
+          t.svcPlanPastPlanAdvise
+        else if (next == null)
+          t.acPmNeedsReading,
+        if (lastDate != null)
+          t.acLastVisit(formatDate(lastDate, DatePatterns.monthDay, lang)),
+      ].join(' ');
+      return Container(
+        padding: EdgeInsets.all(context.rs(16)),
+        decoration: softCardDecoration(context, radius: 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Board HomeServiceDue: «حان موعد صيانة 45,000 كم» whether the
+            // service is due soon or already overdue. Tapping it opens the
+            // full schedule (steps, last service, odometer, basis).
+            Semantics(
+              button: true,
+              hint: t.svcPlanOpenA11y,
+              child: InkWell(
+                onTap: () => _openSchedule(context),
+                borderRadius: Corners.control,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        next != null
+                            ? t.acPmOverdue(formatNumber(next))
+                            : pastPlan
+                            ? t.svcPlanPastPlanShort
+                            : t.acLastMaintenance,
+                        style: TextStyle(
+                          fontSize: context.rf(TypeScale.subtitle),
+                          height: 1.4,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 22,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (progress != null) ...[
+              SizedBox(height: context.rs(12)),
+              ClipRRect(
+                borderRadius: Corners.pill,
+                child: LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 6,
+                  color: scheme.primary,
+                  backgroundColor: scheme.outlineVariant,
+                ),
+              ),
+            ],
+            if (sentence.isNotEmpty) ...[
+              SizedBox(height: context.rs(12)),
+              Text(
+                sentence,
+                style: TextStyle(
+                  fontSize: context.rf(TypeScale.label),
+                  height: 1.5,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+            if (warrantyEndingSoon(car.warrantyUntil, DateTime.now())) ...[
+              SizedBox(height: context.rs(10)),
+              _WarrantySoonLine(car: car, lang: lang),
+            ],
+            SizedBox(height: context.rs(14)),
+            // Board HomeServiceDue: the brand «book» button and «موعد آخر»
+            // (another time) as a secondary one — equal halves, one line
+            // each; stacked (book on top) when either label would not fit
+            // (owner 11-02: the shared ActionPair rule).
+            Builder(
+              builder: (context) {
+                final label = TextStyle(
+                  fontFamily: kAppFontFamily,
+                  fontSize: context.rf(TypeScale.bodyLarge),
+                  fontWeight: FontWeight.w700,
+                );
+                return ActionPair(
+                  primaryLabel: t.wdBookService,
+                  secondaryLabel: t.hmBookOther,
+                  labelStyle: label,
+                  hPadding: context.rs(12),
+                  gap: context.rs(10),
+                  primaryStart: true,
+                  primary: FilledButton(
+                    style: FilledButton.styleFrom(
+                      minimumSize: Size.fromHeight(context.rs(46)),
+                      padding: EdgeInsets.symmetric(horizontal: context.rs(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: Corners.control,
+                      ),
+                      textStyle: label,
+                    ),
+                    onPressed: () =>
+                        showMaintenanceBookingSheet(context, car: car),
+                    child: Text(t.wdBookService, textAlign: TextAlign.center),
+                  ),
+                  secondary: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: Size.fromHeight(context.rs(46)),
+                      padding: EdgeInsets.symmetric(horizontal: context.rs(12)),
+                      foregroundColor: scheme.onSurface,
+                      side: BorderSide(color: scheme.outlineVariant),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: Corners.control,
+                      ),
+                      textStyle: label.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                    onPressed: () =>
+                        showMaintenanceBookingSheet(context, car: car),
+                    child: Text(t.hmBookOther, textAlign: TextAlign.center),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      );
+    }
+
+    // Mockup: "45,000 km service · 300 km left", a brand progress bar and
+    // a muted line with the last visit. Tap = the car's schedule (booking
+    // is its footer button).
+    return Material(
+      color: scheme.surface,
+      borderRadius: Corners.card,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _openSchedule(context),
+        child: Padding(
+          padding: EdgeInsets.all(context.rs(16)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Large text: «باقي 300 كم» goes under the title, which
+              // keeps the card's width at the reader's size.
+              Flex(
+                direction:
+                    context.largeText ? Axis.vertical : Axis.horizontal,
+                crossAxisAlignment: context.largeText
+                    ? CrossAxisAlignment.start
+                    : CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  // Wraps at spaces only («صيانة 45,0/00 كم» at 2×).
+                  expandedUnless(
+                    context.largeText,
+                    WordSafeText(
+                      next != null
+                          ? (overdue
+                                ? t.acPmOverdue(formatNumber(next))
+                                : t.acPmTitle(formatNumber(next)))
+                          : pastPlan
+                          ? t.svcPlanPastPlanShort
+                          : t.acLastMaintenance,
+                      style: TextStyle(
+                        fontSize: context.rf(TypeScale.subtitle),
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  if (left != null)
+                    Text(
+                      t.acPmLeft(formatNumber(left)),
+                      style: TextStyle(
+                        fontSize: context.rf(TypeScale.small),
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                ],
+              ),
+              if (progress != null) ...[
+                SizedBox(height: context.rs(10)),
+                ClipRRect(
+                  borderRadius: Corners.pill,
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    minHeight: 6,
+                    color: scheme.primary,
+                    backgroundColor: scheme.outlineVariant,
+                  ),
+                ),
+              ],
+              SizedBox(height: context.rs(8)),
+              Text(
+                [
+                  if (pastPlan)
+                    t.svcPlanPastPlanAdvise
+                  else if (next == null)
+                    t.acPmNeedsReading,
+                  if (lastDate != null)
+                    t.acLastVisit(
+                      formatDate(lastDate, DatePatterns.monthDay, lang),
+                    ),
+                ].join(' · '),
+                style: TextStyle(
+                  fontSize: context.rf(TypeScale.small),
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              if (warrantyEndingSoon(car.warrantyUntil, DateTime.now())) ...[
+                SizedBox(height: context.rs(10)),
+                _WarrantySoonLine(car: car, lang: lang),
+              ],
+              if (withBook) ...[
+                SizedBox(height: context.rs(14)),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: Size.fromHeight(context.rs(50)),
+                    shape: RoundedRectangleBorder(borderRadius: Corners.media),
+                    textStyle: TextStyle(
+                      fontFamily: kAppFontFamily,
+                      fontSize: context.rf(TypeScale.bodyLarge),
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  onPressed: () =>
+                      showMaintenanceBookingSheet(context, car: car),
+                  child: Text(t.wdBookService),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The garage row's warranty ends within 90 days (and has not ended):
+/// the honest reason to book a check while repairs are still covered.
+/// Only real `warrantyUntil` data — no row, no line.
+@visibleForTesting
+bool warrantyEndingSoon(DateTime? until, DateTime now) {
+  if (until == null) return false;
+  final today = DateTime(now.year, now.month, now.day);
+  final end = DateTime(until.year, until.month, until.day);
+  final days = end.difference(today).inDays;
+  return days >= 0 && days <= 90;
+}
+
+/// «ينتهي الضمان 12 مارس · احجز فحصًا قبل انتهائه» on the phone car card
+/// (the iPad card shows the warranty year already). Tap books a service.
+final class _WarrantySoonLine extends StatelessWidget {
+  const _WarrantySoonLine({required this.car, required this.lang});
+
+  final GarageCar car;
   final String lang;
 
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Container(
-      padding: EdgeInsets.all(context.rs(14)),
-      decoration: softCardDecoration(context, radius: 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // ── Status chips row (Booked / Outpatient / Arrived analog) ──
-          Row(
+    final date = formatDate(car.warrantyUntil!, DatePatterns.dayMonth, lang);
+    return Semantics(
+      button: true,
+      child: InkWell(
+        borderRadius: Corners.control,
+        onTap: () => showMaintenanceBookingSheet(context, car: car),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: TapTarget.min),
+          child: Row(
             children: [
-              _StatusPill(
-                icon: Icons.directions_car_filled_rounded,
-                label: (car.year ?? '').isEmpty ? t.pfMyCars : car.year!,
-                foreground: scheme.onSurface.withValues(alpha: 0.8),
-                background: scheme.onSurface.withValues(
-                  alpha: isDark ? 0.12 : 0.06,
-                ),
-              ),
-              if (car.plate(lang).isNotEmpty) ...[
-                SizedBox(width: context.rs(6)),
-                _StatusPill(
-                  label: car.maskedPlate(lang),
-                  ltr: true,
-                  foreground: const Color(0xFFB77400),
-                  background: const Color(
-                    0xFFB77400,
-                  ).withValues(alpha: isDark ? 0.2 : 0.11),
-                ),
-              ],
-              SizedBox(width: context.rs(6)),
-              _StatusPill(
-                label: t.acChipReady,
-                foreground: const Color(0xFF1F9D55),
-                background: const Color(
-                  0xFF1F9D55,
-                ).withValues(alpha: isDark ? 0.2 : 0.11),
-              ),
-            ],
-          ),
-          SizedBox(height: context.rs(14)),
-          // ── Avatar-style thumb + name + info chips ──
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Container(
-                width: context.rs(62),
-                height: context.rs(62),
-                padding: EdgeInsets.all(context.rs(7)),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: scheme.surfaceContainerHighest.withValues(
-                    alpha: isDark ? 0.7 : 1,
-                  ),
-                ),
-                child: HomeImage(
-                  url: car.image,
-                  fit: BoxFit.contain,
-                  logicalWidth: 62,
-                ),
-              ),
-              SizedBox(width: context.rs(12)),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${car.displayName(lang)} ${car.year ?? ''}'.trim(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: context.rf(15.5),
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.2,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: context.rs(14)),
-          // ── Soft-tinted pill actions (the "View Details" look) ──
-          Row(
-            children: [
-              Expanded(
-                child: _SoftPillButton(
-                  label: t.ghBookMaintenance,
-                  foreground: scheme.primary,
-                  background: scheme.primary.withValues(
-                    alpha: isDark ? 0.2 : 0.09,
-                  ),
-                  onTap: () => showMaintenanceBookingSheet(context, car: car),
-                ),
+              HjGlyphIcon(
+                HjGlyph.shieldCheck,
+                size: IconSizes.m,
+                color: scheme.primary,
               ),
               SizedBox(width: context.rs(8)),
               Expanded(
-                child: _SoftPillButton(
-                  label: t.acCarDetails,
-                  foreground: scheme.onSurface.withValues(alpha: 0.85),
-                  background: scheme.onSurface.withValues(
-                    alpha: isDark ? 0.12 : 0.05,
-                  ),
-                  onTap: () => showVehicleHubSheet(
-                    context,
-                    car: car,
-                    onChanged: context.read<RegisteredHomeCubit>().load,
+                child: Text(
+                  t.hmWarrantyEndsSoon(date),
+                  style: TextStyle(
+                    fontSize: context.rf(TypeScale.small),
+                    height: 1.4,
+                    fontWeight: FontWeight.w600,
+                    color: scheme.onSurface,
                   ),
                 ),
               ),
             ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Small tinted status/info chip (the mock's Booked/Outpatient/Arrived and
-/// clinic/date chips).
-final class _StatusPill extends StatelessWidget {
-  const _StatusPill({
-    required this.label,
-    required this.foreground,
-    required this.background,
-    this.icon,
-    this.ltr = false,
-  });
-
-  final String label;
-  final Color foreground;
-  final Color background;
-  final IconData? icon;
-
-  /// Force LTR for plate numbers / odometer readings inside RTL text.
-  final bool ltr;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: context.rs(10),
-        vertical: context.rs(5.5),
-      ),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: context.rs(12), color: foreground),
-            SizedBox(width: context.rs(4)),
-          ],
-          Text(
-            label,
-            textDirection: ltr ? TextDirection.ltr : null,
-            style: TextStyle(
-              fontSize: context.rf(10.5),
-              fontWeight: FontWeight.w800,
-              color: foreground,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Full-rounded soft-tinted action pill — the mock's "View Details" button.
-final class _SoftPillButton extends StatelessWidget {
-  const _SoftPillButton({
-    required this.label,
-    required this.foreground,
-    required this.background,
-    required this.onTap,
-  });
-
-  final String label;
-  final Color foreground;
-  final Color background;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: background,
-      shape: const StadiumBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: SizedBox(
-          height: context.rs(44),
-          child: Center(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: context.rf(12.5),
-                fontWeight: FontWeight.w800,
-                color: foreground,
-              ),
-            ),
           ),
         ),
       ),
@@ -1922,57 +3190,52 @@ final class _SoftPillButton extends StatelessWidget {
 }
 
 final class _AddCarCard extends StatelessWidget {
-  const _AddCarCard();
+  const _AddCarCard({this.shadow = false});
 
+  /// Show the brand's car as a shadow above the message.
+  final bool shadow;
+
+  /// State_NoCar: a white card — neutral disc with the car icon, title,
+  /// how-to line and the full-width «أضف سيارة».
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      padding: EdgeInsets.all(context.rs(18)),
+      padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
       decoration: BoxDecoration(
-        color: scheme.primary.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: scheme.primary.withValues(alpha: 0.25)),
+        color: scheme.surface,
+        borderRadius: Corners.card,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(
-            Icons.directions_car_filled_outlined,
-            size: 36,
-            color: scheme.primary,
-          ),
-          SizedBox(height: context.rs(10)),
-          Text(
-            t.acNoCarsTitle,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: context.rf(14.5),
-              fontWeight: FontWeight.w800,
+          if (shadow)
+            Padding(
+              padding: const EdgeInsets.only(top: 8, bottom: 4),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 300),
+                  child: SedanIllustration(
+                    tone: scheme.brightness == Brightness.dark
+                        ? MediaInk.scrim
+                        : kCarShadowTone,
+                    // The card is the theme surface: placeholder ink
+                    // follows the theme, never a fixed light / dark.
+                    onDark: scheme.brightness == Brightness.dark,
+                  ),
+                ),
+              ),
             ),
-          ),
-          SizedBox(height: context.rs(4)),
-          Text(
-            t.acNoCarsSub,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: context.rf(11.5),
-              height: 1.5,
-              color: scheme.onSurface.withValues(alpha: 0.6),
-            ),
-          ),
-          SizedBox(height: context.rs(14)),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(44),
-              shape: const StadiumBorder(),
-            ),
-            onPressed: () => showAddCarSheet(
+          StoreStateMessage(
+            icon: const Icon(Icons.add_circle_outline_rounded),
+            title: t.homeNoCarTitle,
+            message: t.homeNoCarBody,
+            actionLabel: t.acAddCarShort,
+            onAction: () => showAddCarSheet(
               context,
               onAdded: context.read<RegisteredHomeCubit>().load,
             ),
-            child: Text(t.acAddCarCta),
           ),
         ],
       ),
@@ -1982,229 +3245,6 @@ final class _AddCarCard extends StatelessWidget {
 
 /* ───────────────────────── My garage ───────────────────────── */
 
-final class _GarageSection extends StatelessWidget {
-  const _GarageSection({required this.home, required this.lang});
-
-  final HomeState home;
-  final String lang;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context);
-    final cubit = context.read<RegisteredHomeCubit>();
-    // Brand-scoped garage (Lexus theme → Lexus cars) + selectable active car.
-    final brandKey = context.watch<settings.ThemeCubit>().state.brandKey;
-    final cars = garageForBrand(home.garage, brandKey);
-    final activeVin = context.watch<ActiveCarCubit>().state;
-    final active = resolveActiveCar(home.garage, brandKey, activeVin);
-    if (cars.isEmpty) return const SizedBox.shrink();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SectionHeader(
-          title: t.acMyGarage,
-          actionLabel: t.acAddCarShort,
-          onAction: () => showAddCarSheet(context, onAdded: cubit.load),
-        ),
-        CardRail(
-          height: context.rs(266),
-          itemWidth: context.rs(300),
-          itemCount: cars.length,
-          itemBuilder: (context, i) {
-            final car = cars[i];
-            final scheme = Theme.of(context).colorScheme;
-            final isDark = Theme.of(context).brightness == Brightness.dark;
-            final isActive = car.vin != null && car.vin == active?.vin;
-            final subLine = [
-              if ((car.year ?? '').toString().trim().isNotEmpty) '${car.year}',
-              car.maskedPlate(lang).isEmpty
-                  ? (car.vin ?? '')
-                  : car.maskedPlate(lang),
-            ].where((s) => s.trim().isNotEmpty).join(' • ');
-            // Services-mock item: big rounded photo, roundel + bold name,
-            // muted line, soft pill action — card-less, press feedback.
-            return Pressable(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                // Tap = make this the active car (offers + protection
-                // follow it). The hub opens from the roundel / pill.
-                onTap: () => sl<ActiveCarCubit>().select(car.vin),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Cover photo with ACTIVE badge + details roundel.
-                    Expanded(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(18),
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            ColoredBox(
-                              color: isDark
-                                  ? Colors.white.withValues(alpha: 0.04)
-                                  : const Color(0xFFEDF1F7),
-                              child: HomeImage(
-                                url: car.image,
-                                fit: BoxFit.cover,
-                                logicalWidth: 300,
-                              ),
-                            ),
-                            // Services-mock frosted fade into the page bg.
-                            GlassBottomFade(height: context.rs(48)),
-                            if (isActive)
-                              PositionedDirectional(
-                                top: context.rs(10),
-                                end: context.rs(10),
-                                child: Container(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: context.rs(10),
-                                    vertical: context.rs(4.5),
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: scheme.primary,
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.check_rounded,
-                                        size: 11,
-                                        color: scheme.onPrimary,
-                                      ),
-                                      SizedBox(width: context.rs(3)),
-                                      Text(
-                                        t.acActiveBadge,
-                                        style: TextStyle(
-                                          fontSize: context.rf(9),
-                                          fontWeight: FontWeight.w800,
-                                          letterSpacing: 0.8,
-                                          color: scheme.onPrimary,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            PositionedDirectional(
-                              top: context.rs(10),
-                              start: context.rs(10),
-                              child: InkWell(
-                                customBorder: const CircleBorder(),
-                                onTap: () => showVehicleHubSheet(
-                                  context,
-                                  car: car,
-                                  onChanged: context
-                                      .read<RegisteredHomeCubit>()
-                                      .load,
-                                ),
-                                child: Container(
-                                  width: context.rs(30),
-                                  height: context.rs(30),
-                                  decoration: BoxDecoration(
-                                    color: isDark
-                                        ? const Color(
-                                            0xFF181B21,
-                                          ).withValues(alpha: 0.9)
-                                        : Colors.white.withValues(alpha: 0.92),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Icon(
-                                    Icons.tune_rounded,
-                                    size: 15,
-                                    color: scheme.onSurface,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        context.rs(4),
-                        context.rs(10),
-                        context.rs(4),
-                        0,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                width: context.rs(26),
-                                height: context.rs(26),
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: scheme.primary.withValues(
-                                    alpha: isDark ? 0.2 : 0.1,
-                                  ),
-                                ),
-                                child: Icon(
-                                  Icons.directions_car_filled_rounded,
-                                  size: context.rs(13),
-                                  color: scheme.primary,
-                                ),
-                              ),
-                              SizedBox(width: context.rs(8)),
-                              Expanded(
-                                child: Text(
-                                  car.displayName(lang),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: context.rf(13.5),
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ),
-                              Text(
-                                subLine,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                textDirection: TextDirection.ltr,
-                                style: TextStyle(
-                                  fontSize: context.rf(10),
-                                  fontWeight: FontWeight.w600,
-                                  color: scheme.onSurface.withValues(
-                                    alpha: 0.5,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          SizedBox(height: context.rs(10)),
-                          _SoftPillButton(
-                            label: t.acCarDetails,
-                            foreground: scheme.primary,
-                            background: scheme.primary.withValues(
-                              alpha: isDark ? 0.2 : 0.09,
-                            ),
-                            onTap: () => showVehicleHubSheet(
-                              context,
-                              car: car,
-                              onChanged: context
-                                  .read<RegisteredHomeCubit>()
-                                  .load,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ).animate(delay: (30 * (i % 5)).ms).fadeIn(duration: 240.ms);
-          },
-        ),
-      ],
-    );
-  }
-}
-
 /* ─────────────────────── Quick actions ─────────────────────── */
 
 /// "Quick Links"-style strip — thin wrapper over the shared
@@ -2212,990 +3252,31 @@ final class _GarageSection extends StatelessWidget {
 /// scroll-progress bar).
 /* ─────────────────────── Active journeys ─────────────────────── */
 
-final class _JourneysList extends StatelessWidget {
-  const _JourneysList({required this.journeys, required this.lang});
-
-  final List<Journey> journeys;
-  final String lang;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-
-    (IconData, String) kindOf(Journey j) => switch (j.kind) {
-      'workorder' => (Icons.car_repair_rounded, t.acJourneyService),
-      'booking' => (Icons.event_available_rounded, t.acJourneyBooking),
-      'finance' => (Icons.account_balance_outlined, t.acJourneyFinance),
-      _ => (Icons.local_shipping_outlined, t.acJourneyOrder),
-    };
-
-    // Bilingual status text (orders carry statusAr/En in the payload).
-    String statusOf(Journey j) {
-      if (j.kind == 'order' && j.payload != null) {
-        return (lang == 'ar' ? j.payload!['statusAr'] : j.payload!['statusEn'])
-                ?.toString() ??
-            j.status ??
-            '';
-      }
-      return j.status ?? '';
-    }
-
-    // Credits-card style (wallet mock): bold kind title + tinted roundel
-    // top-end, the order reference as the big line, and a bottom row of a
-    // soft status pill + a dark square arrow button.
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return CardRail(
-      height: context.rs(140),
-      itemWidth: context.rs(224),
-      itemCount: journeys.take(8).length,
-      itemBuilder: (context, i) {
-        final j = journeys[i];
-        final (icon, kindLabel) = kindOf(j);
-        final status = statusOf(j);
-        return HomeCard(
-          onTap: () => _open(context, j),
-          child: Padding(
-            padding: EdgeInsets.all(context.rs(12)),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    // "HMG Wallet" position: bold kind label.
-                    Expanded(
-                      child: Text(
-                        kindLabel,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: context.rf(13),
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    Container(
-                      width: context.rs(32),
-                      height: context.rs(32),
-                      decoration: BoxDecoration(
-                        color: scheme.primary.withValues(
-                          alpha: isDark ? 0.2 : 0.1,
-                        ),
-                        borderRadius: BorderRadius.circular(11),
-                      ),
-                      child: Icon(icon, size: 16, color: scheme.primary),
-                    ),
-                  ],
-                ),
-                SizedBox(height: context.rs(6)),
-                // The wallet's big value line → the order title/reference.
-                Text(
-                  j.title(lang).isEmpty ? kindLabel : j.title(lang),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: context.rf(12.5),
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                if ((j.reference ?? '').isNotEmpty) ...[
-                  SizedBox(height: context.rs(2)),
-                  Text(
-                    j.reference!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textDirection: TextDirection.ltr,
-                    style: TextStyle(
-                      fontSize: context.rf(9.5),
-                      color: scheme.onSurface.withValues(alpha: 0.5),
-                    ),
-                  ),
-                ],
-                const Spacer(),
-                // Bottom: soft status pill ("Add Funds" look) + dark arrow.
-                Row(
-                  children: [
-                    Expanded(
-                      child: Container(
-                        height: context.rs(32),
-                        decoration: BoxDecoration(
-                          color: j.needsAction
-                              ? scheme.primary
-                              : scheme.primary.withValues(
-                                  alpha: isDark ? 0.2 : 0.09,
-                                ),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              j.needsAction
-                                  ? Icons.priority_high_rounded
-                                  : Icons.check_circle_rounded,
-                              size: 13,
-                              color: j.needsAction
-                                  ? scheme.onPrimary
-                                  : scheme.primary,
-                            ),
-                            SizedBox(width: context.rs(5)),
-                            Flexible(
-                              child: Text(
-                                j.needsAction
-                                    ? t.acActionNeeded
-                                    : (status.isEmpty ? kindLabel : status),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: context.rf(10),
-                                  fontWeight: FontWeight.w800,
-                                  color: j.needsAction
-                                      ? scheme.onPrimary
-                                      : scheme.primary,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    SizedBox(width: context.rs(7)),
-                    Container(
-                      width: context.rs(32),
-                      height: context.rs(32),
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? Colors.white.withValues(alpha: 0.12)
-                            : const Color(0xFF1A1C21),
-                        borderRadius: BorderRadius.circular(11),
-                      ),
-                      child: Icon(
-                        // Auto-mirrors in RTL — no manual flip.
-                        Icons.arrow_forward_rounded,
-                        size: 15,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  void _open(BuildContext context, Journey j) =>
-      _showJourneyDetailsSheet(context, j, lang);
-}
-
-/// Journey details sheet — one sheet for every kind: header + status chip,
-/// key facts, then the kind-specific body (work-order stage bar + amounts,
-/// store-order tracking timeline + pay-now, booking date/time, finance
-/// status) with a follow-up action where one exists.
-void _showJourneyDetailsSheet(BuildContext context, Journey j, String lang) {
-  showAppModalSheet<void>(
-    context,
-    backgroundColor: Theme.of(context).colorScheme.surface,
-    builder: (sheetCtx) => _JourneyDetailsSheet(journey: j, lang: lang),
-  );
-}
-
-final class _JourneyDetailsSheet extends StatelessWidget {
-  const _JourneyDetailsSheet({required this.journey, required this.lang});
-
-  final Journey journey;
-  final String lang;
-
-  String _p(String key) => (journey.payload?[key] ?? '').toString().trim();
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    final j = journey;
-
-    final (icon, kindLabel) = switch (j.kind) {
-      'workorder' => (Icons.car_repair_rounded, t.acJourneyService),
-      'booking' => (Icons.event_available_rounded, t.acJourneyBooking),
-      'finance' => (Icons.account_balance_outlined, t.acJourneyFinance),
-      _ => (Icons.local_shipping_outlined, t.acJourneyOrder),
-    };
-    final status = j.kind == 'order'
-        ? ((lang == 'ar' ? _p('statusAr') : _p('statusEn')).isNotEmpty
-              ? (lang == 'ar' ? _p('statusAr') : _p('statusEn'))
-              : (j.status ?? ''))
-        : (j.status ?? '');
-    final date = j.date == null
-        ? ''
-        : j.date!.toIso8601String().substring(0, 10);
-
-    Widget row(String label, String value, {bool ltr = false}) => Padding(
-      padding: const EdgeInsets.only(bottom: 9),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 96,
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 11,
-                color: scheme.onSurface.withValues(alpha: 0.5),
-              ),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              textDirection: ltr ? TextDirection.ltr : null,
-              style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-
-    return DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: 0.62,
-      maxChildSize: 0.9,
-      minChildSize: 0.4,
-      builder: (context, scroll) => ListView(
-        controller: scroll,
-        padding: const EdgeInsets.fromLTRB(22, 14, 22, 30),
-        children: [
-          const Center(child: SheetHandle()),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: scheme.primary.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(icon, size: 19, color: scheme.primary),
-              ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      kindLabel,
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        color: scheme.onSurface.withValues(alpha: 0.5),
-                      ),
-                    ),
-                    Text(
-                      j.title(lang).isEmpty ? kindLabel : j.title(lang),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (status.isNotEmpty)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: j.needsAction
-                        ? scheme.primary
-                        : scheme.primary.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    status,
-                    style: TextStyle(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w800,
-                      color: j.needsAction ? scheme.onPrimary : scheme.primary,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 16),
-
-          // ── Key facts ──
-          if ((j.reference ?? '').isNotEmpty)
-            row(t.jdReference, j.reference!, ltr: true),
-          if (date.isNotEmpty) row(t.jdDate, date, ltr: true),
-          if (status.isNotEmpty) row(t.jdStatus, status),
-
-          // ── Kind-specific body ──
-          ...switch (j.kind) {
-            'workorder' => _workOrderBody(context, t, scheme),
-            'order' => _orderBody(context, t, scheme, row),
-            'booking' => _bookingBody(t, row),
-            'finance' => _financeBody(context, t),
-            _ => const <Widget>[],
-          },
-        ],
-      ),
-    );
-  }
-
-  List<Widget> _workOrderBody(
-    BuildContext context,
-    AppLocalizations t,
-    ColorScheme scheme,
-  ) {
-    final wo = journey.payload == null
-        ? null
-        : WorkOrder.fromJson(journey.payload!);
-    if (wo == null) return const [];
-    return [
-      const SizedBox(height: 10),
-      StageBar(
-        labels: [
-          t.acStageReceived,
-          t.acStageInProgress,
-          t.acStageQuality,
-          t.acStageReady,
-          t.acStagePayment,
-        ],
-        activeIndex: wo.stageIndex,
-      ),
-      if (wo.readyToPay && (wo.grandTotal ?? 0) > 0) ...[
-        const SizedBox(height: 16),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              t.acAmountDue,
-              style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            PriceText(
-              price: (wo.remaining ?? wo.grandTotal)!,
-              currency: '',
-              contactForPrice: '',
-              fontSize: 16,
-            ),
-          ],
-        ),
-        if ((wo.sadadNumber ?? '').isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              '${t.acSadad}: ${wo.sadadNumber}',
-              textDirection: TextDirection.ltr,
-              style: TextStyle(
-                fontSize: 11,
-                color: scheme.onSurface.withValues(alpha: 0.6),
-              ),
-            ),
-          ),
-      ],
-      const SizedBox(height: 18),
-      FilledButton.icon(
-        style: FilledButton.styleFrom(
-          minimumSize: const Size.fromHeight(44),
-          shape: const StadiumBorder(),
-        ),
-        onPressed: () {
-          Navigator.of(context, rootNavigator: true).pop();
-          context.push(Routes.tracking);
-        },
-        icon: const Icon(Icons.podcasts_rounded, size: 17),
-        label: Text(t.trackTitle),
-      ),
-    ];
-  }
-
-  List<Widget> _orderBody(
-    BuildContext context,
-    AppLocalizations t,
-    ColorScheme scheme,
-    Widget Function(String, String, {bool ltr}) row,
-  ) {
-    final total = _p('total');
-    final sadad = _p('sadadNumber');
-    final payUrl = _p('urlPayment');
-    final cartId = int.tryParse(journey.reference ?? '');
-    return [
-      if (total.isNotEmpty && (double.tryParse(total) ?? 0) > 0)
-        row(t.jdTotal, formatPrice(double.parse(total)), ltr: true),
-      if (sadad.isNotEmpty) row(t.acSadad, sadad, ltr: true),
-      if (payUrl.isNotEmpty) ...[
-        const SizedBox(height: 8),
-        FilledButton.icon(
-          style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(44),
-            shape: const StadiumBorder(),
-          ),
-          onPressed: () => launchUrl(
-            Uri.parse(payUrl),
-            mode: LaunchMode.externalApplication,
-          ),
-          icon: const Icon(Icons.payments_outlined, size: 17),
-          label: Text(t.jdPayNow),
-        ),
-      ],
-      const SizedBox(height: 16),
-      Text(
-        t.acOrderTracking,
-        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
-      ),
-      const SizedBox(height: 12),
-      if (cartId == null)
-        Center(child: Text(t.acNoTracking))
-      else
-        _OrderTimeline(cartId: cartId, lang: lang),
-    ];
-  }
-
-  List<Widget> _bookingBody(
-    AppLocalizations t,
-    Widget Function(String, String, {bool ltr}) row,
-  ) {
-    final b = journey.payload == null
-        ? null
-        : UpcomingBooking.fromJson(journey.payload!);
-    if (b == null) return const [];
-    return [
-      if ((b.ordertime ?? '').isNotEmpty)
-        row(t.mbStep3Title, (b.ordertime ?? '').trim(), ltr: true),
-      if ((b.price ?? 0) > 0) row(t.jdTotal, formatPrice(b.price!), ltr: true),
-      if ((b.receptionId ?? '').isNotEmpty)
-        row(t.jdReference, b.receptionId!, ltr: true),
-    ];
-  }
-
-  List<Widget> _financeBody(BuildContext context, AppLocalizations t) => [
-    const SizedBox(height: 12),
-    FilledButton.icon(
-      style: FilledButton.styleFrom(
-        minimumSize: const Size.fromHeight(44),
-        shape: const StadiumBorder(),
-      ),
-      onPressed: () {
-        Navigator.of(context, rootNavigator: true).pop();
-        context.push(Routes.financeRequests);
-      },
-      icon: const Icon(Icons.request_quote_outlined, size: 17),
-      label: Text(t.finReqTitle),
-    ),
-  ];
-}
-
-/// Store-order tracking timeline (Site_GetTrackingOFCart) — the same event
-/// list the website renders.
-final class _OrderTimeline extends StatelessWidget {
-  const _OrderTimeline({required this.cartId, required this.lang});
-
-  final int cartId;
-  final String lang;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    return FutureBuilder<List<OrderTrackingStep>>(
-      future: AccountRepository(sl<ApiClient>()).orderTracking(cartId),
-      builder: (context, snap) {
-        final steps = snap.data ?? const <OrderTrackingStep>[];
-        if (snap.connectionState != ConnectionState.done) {
-          return SkeletonList(itemCount: 3, itemHeight: context.rs(56));
-        }
-        if (steps.isEmpty) {
-          return Padding(
-            padding: const EdgeInsets.all(12),
-            child: Center(child: Text(t.acNoTracking)),
-          );
-        }
-        return Column(
-          children: [
-            for (final (i, s) in steps.indexed)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Column(
-                      children: [
-                        Container(
-                          width: 14,
-                          height: 14,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: i == steps.length - 1
-                                ? scheme.primary
-                                : scheme.primary.withValues(alpha: 0.35),
-                          ),
-                        ),
-                        if (i < steps.length - 1)
-                          Container(
-                            width: 2,
-                            height: 26,
-                            color: scheme.outline.withValues(alpha: 0.4),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            s.description(lang),
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          if (s.createdAt != null)
-                            Text(
-                              s.createdAt!
-                                  .toIso8601String()
-                                  .substring(0, 16)
-                                  .replaceAll('T', ' '),
-                              textDirection: TextDirection.ltr,
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                color: scheme.onSurface.withValues(alpha: 0.5),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        );
-      },
-    );
-  }
-}
-
 /* ────────────── Protection packages for MY car (home) ────────────── */
 
-final class _ProtCarCubit extends Cubit<(int, List<ProtectionPackage>, bool)> {
-  _ProtCarCubit(this._cars) : super((0, const [], true)) {
-    if (_cars.isNotEmpty) select(0);
-  }
+final class _HomeProtection extends StatelessWidget {
+  const _HomeProtection({required this.home});
 
-  final List<GarageCar> _cars;
-
-  Future<void> select(int i) async {
-    final car = _cars.elementAtOrNull(i);
-    if (car == null || (car.type ?? '').isEmpty) return;
-    emit((i, const [], true));
-    final result = await ProtectionRepository(
-      sl<ApiClient>(),
-    ).protectionByModel(car.type!, car.brandDbId ?? '1');
-    if (isClosed) return;
-    emit((i, result?.services ?? const [], false));
-  }
-}
-
-/// Car picker for the protection section's brand-pill dropdown.
-void _pickProtectionCar(
-  BuildContext context,
-  List<GarageCar> cars,
-  int sel,
-  String lang,
-  void Function(int) onPick,
-) {
-  final scheme = Theme.of(context).colorScheme;
-  showAppModalSheet<void>(
-    context,
-    backgroundColor: scheme.surface,
-    builder: (_) => Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const SheetHandle(),
-          const SizedBox(height: 10),
-          for (final (i, c) in cars.indexed)
-            ListTile(
-              onTap: () {
-                Navigator.of(context, rootNavigator: true).pop();
-                onPick(i);
-              },
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-              leading: Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: scheme.primary.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.directions_car_rounded,
-                  size: 18,
-                  color: scheme.primary,
-                ),
-              ),
-              title: Text(
-                '${c.displayName(lang)} ${c.year ?? ''}'.trim(),
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              trailing: i == sel
-                  ? Icon(
-                      Icons.check_circle_rounded,
-                      size: 20,
-                      color: scheme.primary,
-                    )
-                  : null,
-            ),
-        ],
-      ),
-    ),
-  );
-}
-
-/// "باقات الحماية لسيارتك" — the catalog resolved from the selected garage
-/// car's productTypeID; tap opens the detail + pay cycle.
-final class _ProtectionForCar extends StatelessWidget {
-  const _ProtectionForCar({required this.garage, required this.lang});
-
-  final List<GarageCar> garage;
-  final String lang;
+  final HomeState home;
 
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    // Brand-scoped + the ACTIVE garage car leads (its packages by default).
-    final brandKey = context.watch<settings.ThemeCubit>().state.brandKey;
-    final activeVin = context.watch<ActiveCarCubit>().state;
-    final active = resolveActiveCar(garage, brandKey, activeVin);
-    final cars =
-        garageForBrand(
-          garage,
-          brandKey,
-        ).where((c) => (c.type ?? '').isNotEmpty).toList()..sort(
-          (a, b) => (b.vin == active?.vin ? 1 : 0).compareTo(
-            a.vin == active?.vin ? 1 : 0,
-          ),
-        );
-    return BlocProvider(
-      key: ValueKey('prot-${cars.length}-${active?.vin}'),
-      create: (_) => _ProtCarCubit(cars),
-      child: Builder(
-        builder: (context) {
-          final (sel, packages, loading) = context.watch<_ProtCarCubit>().state;
-          final cubit = context.read<_ProtCarCubit>();
-          final car = cars.elementAtOrNull(sel);
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SectionHeader(
-                title: t.homeProtForCar,
-                actionLabel: t.homeViewAll,
-                onAction: () => context.push(Routes.protection),
-              ),
-              // Car selector — the mock's solid brand pill dropdown.
-              if (car != null)
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    context.rs(16),
-                    0,
-                    context.rs(16),
-                    0,
-                  ),
-                  child: Material(
-                    color: Colors.transparent,
-                    borderRadius: BorderRadius.circular(18),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(18),
-                      onTap: cars.length < 2
-                          ? null
-                          : () => _pickProtectionCar(
-                              context,
-                              cars,
-                              sel,
-                              lang,
-                              cubit.select,
-                            ),
-                      child: Ink(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: context.rs(14),
-                          vertical: context.rs(12),
-                        ),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(18),
-                          gradient: LinearGradient(
-                            begin: AlignmentDirectional.topStart,
-                            end: AlignmentDirectional.bottomEnd,
-                            colors: [
-                              Theme.of(context).colorScheme.primary,
-                              Color.lerp(
-                                Theme.of(context).colorScheme.primary,
-                                Colors.black,
-                                0.2,
-                              )!,
-                            ],
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: context.rs(30),
-                              height: context.rs(30),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.16),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                Icons.directions_car_rounded,
-                                size: 16,
-                                color: Colors.white,
-                              ),
-                            ),
-                            SizedBox(width: context.rs(10)),
-                            Expanded(
-                              child: Text(
-                                '${car.displayName(lang)} ${car.year ?? ''}'
-                                    .trim(),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: context.rf(13),
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                            if (cars.length > 1)
-                              const Icon(
-                                Icons.keyboard_arrow_down_rounded,
-                                size: 20,
-                                color: Colors.white,
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              SizedBox(height: context.rs(14)),
-              if (loading)
-                SkeletonRail(
-                  height: context.rs(248),
-                  itemWidth: context.rs(236),
-                )
-              else if (packages.isEmpty)
-                Padding(
-                  padding: EdgeInsets.all(context.rs(20)),
-                  child: Center(child: Text(t.protNoPackages)),
-                )
-              else
-                CardRail(
-                  height: context.rs(248),
-                  itemWidth: context.rs(236),
-                  itemCount: packages.length,
-                  itemBuilder: (context, i) {
-                    final p = packages[i];
-                    final scheme = Theme.of(context).colorScheme;
-                    final isDark =
-                        Theme.of(context).brightness == Brightness.dark;
-                    // Tier palette from the package NAME (gold ذهبية, silver
-                    // فضية, bronze برونزية, diamond ماسية) — drives the card
-                    // wash, roundel, badge and CTA.
-                    final tier = packageTierColors(p.name(lang), scheme);
-                    void open() => showProtectionDetailSheet(
-                      context,
-                      package: p,
-                      vehicleLabel: car == null
-                          ? null
-                          : '${car.displayName(lang)} ${car.year ?? ''}'.trim(),
-                      vin: car?.vin,
-                    );
-                    return Pressable(
-                      child: Material(
-                        color: Colors.transparent,
-                        borderRadius: BorderRadius.circular(20),
-                        child: InkWell(
-                          onTap: open,
-                          borderRadius: BorderRadius.circular(20),
-                          child: Container(
-                            padding: EdgeInsets.all(context.rs(15)),
-                            // Clipped to the rounded shape: the watermark
-                            // below is deliberately bled past the corner.
-                            clipBehavior: Clip.antiAlias,
-                            // Tier-colored overlay wash over the card surface.
-                            decoration: softCardDecoration(
-                              context,
-                              radius: 20,
-                              tint: tier.color,
-                            ),
-                            child: Stack(
-                              // Tight constraints on the content column so it
-                              // fills the card exactly as it did before the
-                              // watermark layer was introduced.
-                              fit: StackFit.expand,
-                              children: [
-                                // Brand emblem — LARGE, vertically centered,
-                                // bleeding off the far edge (left in Arabic)
-                                // at a whisper of opacity.
-                                PositionedDirectional(
-                                  end: -context.rs(30),
-                                  top: 0,
-                                  bottom: 0,
-                                  child: Center(
-                                    child: BrandMark(
-                                      size: context.rs(150),
-                                      color: tier.deep,
-                                      opacity: isDark ? 0.08 : 0.06,
-                                    ),
-                                  ),
-                                ),
-                                Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                // Name leads the card and the shield moves to
-                                // the far side: the old layout burned a whole
-                                // band on an icon before the customer ever
-                                // read which package they were looking at.
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            p.name(lang),
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: context.rf(13.5),
-                                              fontWeight: FontWeight.w800,
-                                              height: 1.25,
-                                            ),
-                                          ),
-                                          if (i == 0) ...[
-                                            SizedBox(height: context.rs(5)),
-                                            Container(
-                                              padding: EdgeInsets.symmetric(
-                                                horizontal: context.rs(8),
-                                                vertical: context.rs(3),
-                                              ),
-                                              decoration: BoxDecoration(
-                                                color: tier.color.withValues(
-                                                  alpha: isDark ? 0.3 : 0.18,
-                                                ),
-                                                borderRadius:
-                                                    BorderRadius.circular(999),
-                                              ),
-                                              child: Text(
-                                                t.protPopular,
-                                                style: TextStyle(
-                                                  fontSize: context.rf(8.5),
-                                                  fontWeight: FontWeight.w800,
-                                                  letterSpacing: 0.6,
-                                                  color: isDark
-                                                      ? tier.color
-                                                      : tier.deep,
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ],
-                                      ),
-                                    ),
-                                    SizedBox(width: context.rs(8)),
-                                    Container(
-                                      width: context.rs(34),
-                                      height: context.rs(34),
-                                      decoration: BoxDecoration(
-                                        color: tier.color.withValues(
-                                          alpha: isDark ? 0.3 : 0.18,
-                                        ),
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: Icon(
-                                        packageTierIcon(p.name(lang)),
-                                        size: 17,
-                                        color: isDark ? tier.color : tier.deep,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                SizedBox(height: context.rs(8)),
-                                Expanded(
-                                  child: Text(
-                                    p.description(lang).replaceAll('\n', ' '),
-                                    maxLines: 3,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: context.rf(11),
-                                      height: 1.45,
-                                      color: scheme.onSurface.withValues(
-                                        alpha: 0.55,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                PriceText(
-                                  price: p.price,
-                                  currency: '',
-                                  contactForPrice: t.homeContactForPrice,
-                                  fontSize: context.rf(15),
-                                  color: isDark ? tier.color : tier.deep,
-                                ),
-                                SizedBox(height: context.rs(10)),
-                                SizedBox(
-                                  width: double.infinity,
-                                  child: FilledButton(
-                                    style: FilledButton.styleFrom(
-                                      // CTA follows the package tier color.
-                                      backgroundColor: tier.color,
-                                      foregroundColor: Colors.white,
-                                      minimumSize: const Size(64, 42),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                      textStyle: TextStyle(
-                                        fontSize: context.rf(12),
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                    onPressed: open,
-                                    child: Text(t.protSelectPackage),
-                                  ),
-                                ),
-                              ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-            ],
-          );
-        },
-      ),
+    final car = resolveActiveCar(
+      home.garage,
+      context.select((settings.ThemeCubit c) => c.state.brandKey),
+      context.watch<ActiveCarCubit>().state,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader(
+          title: t.homeProtection,
+          actionLabel: t.homeViewAll,
+          onAction: () => context.push(Routes.protection),
+        ),
+        StoreProtectionPackages(car: car),
+      ],
     );
   }
 }
@@ -3205,20 +3286,46 @@ final class _ProtectionForCar extends StatelessWidget {
 /// "لك | عروض السيارات | عروض الصيانة" — one /offers payload, tabbed.
 /// "For you" personalizes by the user's own car brand (spec R1 level).
 final class _OffersTabs extends StatelessWidget {
-  const _OffersTabs({required this.home, required this.lang});
+  const _OffersTabs({
+    required this.home,
+    required this.lang,
+    this.compact = false,
+    this.stacked = false,
+  });
 
   final HomeState home;
   final String lang;
 
+  /// iPad dashboard: one compact card instead of the rail.
+  final bool compact;
+
+  /// Fold «اليوم» pane (mockup Fold_Open): the section header over up to
+  /// two offer rows, stacked instead of the rail.
+  final bool stacked;
+
   @override
   Widget build(BuildContext context) {
+    // Remote `home.sections` (REMOTE_CONFIG_SPEC §3.5) may hide it.
+    if (!RemoteHomeSections.visible('offers')) return const SizedBox.shrink();
     final t = AppLocalizations.of(context);
-    final offersState = context.watch<OffersCubit>().state;
+    // No clock in the offers state: this rebuilds on data changes only;
+    // OfferDayBuilder re-filters at Riyadh midnight / on resume.
+    final offersState = context.select((OffersCubit c) => c.state);
     if (offersState.status != OffersStatus.ready ||
         offersState.offers.isEmpty) {
       return const SizedBox.shrink();
     }
+    return OfferDayBuilder(
+      builder: (context, now) => _buildOffers(context, t, offersState, now),
+    );
+  }
 
+  Widget _buildOffers(
+    BuildContext context,
+    AppLocalizations t,
+    OffersState offersState,
+    DateTime now,
+  ) {
     // Visibility follows the ACTIVE THEME brand (Toyota theme → Toyota
     // offers), exactly like the offers page; the user's car only powers the
     // "لسيارتك" badge + ordering.
@@ -3229,33 +3336,47 @@ final class _OffersTabs extends StatelessWidget {
     // one of their cars is in its supported list.
     final cars = home.garage;
 
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: OffersRepository(sl<ApiClient>()).supportedMap(),
-      builder: (context, snap) {
-        final matched = <int>{};
-        for (final row in snap.data ?? const <Map<String, dynamic>>[]) {
-          final offerId = int.tryParse('${row['offerId'] ?? row['OfferId']}');
-          if (offerId == null) continue;
-          final type = '${row['productTypeId'] ?? row['ProductTypeId'] ?? ''}';
-          final group = '${row['groupId'] ?? row['GroupId'] ?? ''}';
-          final brand = '${row['brandId'] ?? row['BrandId'] ?? ''}';
-          final hit = cars.any(
-            (car) =>
-                (type.isNotEmpty && type == car.type) ||
-                (group.isNotEmpty && group == car.productGroupId) ||
-                (type.isEmpty && group.isEmpty && brand == car.brandDbId),
-          );
-          if (hit) matched.add(offerId);
-        }
-        return _OffersTabsBody(
-          offers: offersState.offers,
-          now: offersState.now ?? DateTime.now(),
-          carBrandDbId: themeBrand,
-          matchedOfferIds: matched,
-          lang: lang,
-          title: t.acOffersForYou,
-        );
-      },
+    // The supported map is loaded once by the OffersCubit (never per
+    // rebuild: the countdown ticks rebuild this every second).
+    final matched = <int>{};
+    for (final row in offersState.supportedMap) {
+      final offerId = int.tryParse('${row['offerId'] ?? row['OfferId']}');
+      if (offerId == null) continue;
+      final type = '${row['productTypeId'] ?? row['ProductTypeId'] ?? ''}';
+      final group = '${row['groupId'] ?? row['GroupId'] ?? ''}';
+      final brand = '${row['brandId'] ?? row['BrandId'] ?? ''}';
+      final hit = cars.any(
+        (car) =>
+            (type.isNotEmpty && type == car.type) ||
+            (group.isNotEmpty && group == car.productGroupId) ||
+            (type.isEmpty && group.isEmpty && brand == car.brandDbId),
+      );
+      if (hit) matched.add(offerId);
+    }
+    // Board: the chip names the car («لكامري 2024») when it is known.
+    final active = resolveActiveCar(
+      home.garage,
+      context.select((settings.ThemeCubit c) => c.state.brandKey),
+      context.watch<ActiveCarCubit>().state,
+    );
+    final carLabel = active == null
+        ? null
+        : [
+            (lang == 'ar' ? active.groupAr : active.groupEn) ??
+                active.displayName(lang),
+            active.year ?? '',
+          ].map((x) => x.trim()).where((x) => x.isNotEmpty).join(' ');
+    return _OffersTabsBody(
+      carLabel: carLabel,
+      // Live offers only: expired / not-yet-started never reach the home.
+      offers: offersState.liveOffers(now),
+      now: now,
+      carBrandDbId: themeBrand,
+      matchedOfferIds: matched,
+      lang: lang,
+      title: t.iaOffersForCar,
+      compact: compact,
+      stacked: stacked,
     );
   }
 }
@@ -3268,7 +3389,16 @@ final class _OffersTabsBody extends StatelessWidget {
     required this.lang,
     required this.title,
     this.matchedOfferIds = const {},
+    this.compact = false,
+    this.stacked = false,
+    this.carLabel,
   });
+
+  final bool compact;
+  final bool stacked;
+
+  /// «كامري 2024» for the offer chip; null → «لسيارتك».
+  final String? carLabel;
 
   final List<SiteOffer> offers;
   final DateTime now;
@@ -3284,62 +3414,216 @@ final class _OffersTabsBody extends StatelessWidget {
       create: (_) => _TabCubit(),
       child: Builder(
         builder: (context) {
-          final tab = context.watch<_TabCubit>().state;
-          final filtered =
-              offers.where((o) {
-                  final visible =
-                      carBrandDbId == null || o.visibleForBrand(carBrandDbId);
-                  return switch (tab) {
-                    1 => o.typeId == 2 && visible,
-                    2 => o.typeId == 3 && visible,
-                    // "لك": ONLY offers whose supported cars include one of mine.
-                    _ => visible && matchedOfferIds.contains(o.id),
-                  };
-                }).toList()
-                // "لك": offers matching my car float to the front.
-                ..sort(
-                  (a, b) => (matchedOfferIds.contains(b.id) ? 1 : 0).compareTo(
-                    matchedOfferIds.contains(a.id) ? 1 : 0,
+          // v49: only offers for the user's own car; everything else is
+          // one tap away through «كل العروض».
+          final filtered = offers
+              .where(
+                (o) =>
+                    (carBrandDbId == null || o.visibleForBrand(carBrandDbId)) &&
+                    matchedOfferIds.contains(o.id),
+              )
+              .toList();
+          // Owner R9: never hide the brand's offers — with nothing matched
+          // to the user's car (no supported-map rows, no car yet), the
+          // brand's live offers show without the «لسيارتك» chip.
+          final forCar = filtered.isNotEmpty;
+          if (!forCar) {
+            filtered.addAll(homeFallbackOffers(offers, carBrandDbId, now));
+          }
+          if (filtered.isEmpty) return const SizedBox.shrink();
+          final heading = forCar ? title : t.offersTitle;
+          if (compact) {
+            return _DashOfferCard(
+              offer: filtered.first,
+              now: now,
+              lang: lang,
+              forCar: forCar,
+              // Boards iPad_Home / iPad_Rail_Home: a compact text row.
+              banner:
+                  !ShellNav.sideOf(context) ||
+                  ShellNav.kindOf(context) == ShellNavKind.column,
+            );
+          }
+          if (stacked) {
+            // Fold_Open: «عروض لسيارتك · عرض الكل», then two offer rows.
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SectionHeader(
+                  title: heading,
+                  actionLabel: t.homeViewAll,
+                  onAction: () => context.push(Routes.offers),
+                ),
+                for (final o in filtered.take(2))
+                  Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(
+                      16,
+                      0,
+                      16,
+                      12,
+                    ),
+                    child: _DashOfferCard(
+                      offer: o,
+                      now: now,
+                      lang: lang,
+                      eyebrow: forCar,
+                      forCar: forCar,
+                    ),
                   ),
-                );
+              ],
+            );
+          }
 
+          final tags = offerHeroTags('home', filtered.map((o) => o.slug));
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SectionHeader(
-                title: title,
-                actionLabel: t.homeViewAll,
+                title: heading,
+                actionLabel: t.iaAllOffers,
                 onAction: () => context.push(Routes.offers),
               ),
-              FilterChipsRow(
-                labels: [t.acTabForYou, t.homeVehicleOffers, t.ghMaintOffers],
-                selectedIndex: tab,
-                onSelected: context.read<_TabCubit>().set,
-              ),
-              SizedBox(height: context.rs(12)),
-              if (filtered.isEmpty)
-                Padding(
-                  padding: EdgeInsets.all(context.rs(24)),
-                  child: Center(child: Text(t.offersEmpty)),
-                )
-              else
-                CardRail(
-                  // Compact excerpt-less OfferCard: image + title + timer
-                  // + CTA inside one bordered panel.
-                  height: context.rs(330),
-                  itemWidth: context.rs(310),
-                  itemCount: filtered.length,
-                  itemBuilder: (context, i) => OfferCard(
-                    offer: filtered[i],
-                    lang: lang,
-                    now: now,
-                    forMyCar: matchedOfferIds.contains(filtered[i].id),
-                    expand: true,
+              // Banner cards (~3/4 of the phone, the next one peeks): the
+              // offer's full 16:9 artwork with the «for your car» chip,
+              // then category, title and days left.
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: EdgeInsets.symmetric(horizontal: context.rs(16)),
+                child: IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final (i, o) in filtered.indexed) ...[
+                        if (i > 0) SizedBox(width: context.rs(12)),
+                        SizedBox(
+                          width: offerRailCardWidth(context),
+                          child: _HomeOfferCard(
+                            offer: o,
+                            now: now,
+                            lang: lang,
+                            carLabel: carLabel,
+                            forCar: forCar,
+                            heroTag: tags[i],
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
+              ),
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// Brand-visible offers that have not ended, in catalog order — what the
+/// home shows when none is matched to the user's car.
+@visibleForTesting
+List<SiteOffer> homeFallbackOffers(
+  List<SiteOffer> offers,
+  String? brandDbId,
+  DateTime now,
+) => offers
+    .where((o) => o.visibleForBrand(brandDbId) && o.isLiveAt(now))
+    .take(8)
+    .toList();
+
+/// Route of the home «سجل الصيانة» entry: the tracking hub on its
+/// completed maintenance orders (existing orders-tracking endpoint).
+const serviceHistoryRoute = '${Routes.tracking}?kind=maintenance&done=1';
+
+/// «سجل الصيانة» — one row with the last visit (date · km) that opens the
+/// completed maintenance orders. Shown whenever the user has a car.
+final class ServiceHistoryRow extends StatelessWidget {
+  const ServiceHistoryRow({super.key, required this.home});
+
+  final HomeState home;
+
+  @override
+  Widget build(BuildContext context) {
+    // Remote `home.sections` (REMOTE_CONFIG_SPEC §3.5) may hide it.
+    if (!RemoteHomeSections.visible('serviceHistory')) {
+      return const SizedBox.shrink();
+    }
+    final t = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final lang = context.watch<LocaleCubit>().state.languageCode;
+    final car =
+        resolveActiveCar(
+          home.garage,
+          context.select((settings.ThemeCubit c) => c.state.brandKey),
+          context.watch<ActiveCarCubit>().state,
+        ) ??
+        home.car;
+    final pm = car?.vin == home.car?.vin ? home.nextPm : null;
+    final date = pm?.lastPmDate ?? car?.maintenanceLastDate;
+    final km = pm?.lastPmkm;
+    final sub = [
+      if (date != null)
+        t.acLastVisit(formatDate(date, DatePatterns.yMMMd, lang)),
+      // The periodic step done («صيانة 30,000 كم»), not an odometer.
+      if (km != null && km > 0) t.acNextServiceKm(formatNumber(km)),
+    ].join(' · ');
+    return Semantics(
+      container: true,
+      button: true,
+      child: Container(
+        decoration: softCardDecoration(context, radius: 20),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: Corners.card,
+            // The car's own visits with us; the tracking hub only when
+            // there is no car to ask about.
+            onTap: () => car != null
+                ? showServiceHistorySheet(context, car: car)
+                : context.push(serviceHistoryRoute),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 64),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: context.rs(16),
+                  vertical: context.rs(12),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.history_rounded, color: scheme.primary),
+                    SizedBox(width: context.rs(12)),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            t.hmServiceHistory,
+                            style: TextStyle(
+                              fontSize: context.rf(TypeScale.bodyLarge),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            sub.isEmpty ? t.hmServiceHistorySub : sub,
+                            style: TextStyle(
+                              fontSize: context.rf(TypeScale.small),
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -3349,3 +3633,296 @@ final class _TabCubit extends Cubit<int> {
   _TabCubit() : super(0);
   void set(int i) => emit(i);
 }
+
+/// Board Main «عروض لسيارتك» card: the offer's 16:9 artwork with a white
+/// «لسيارتك» chip, then category, title and days left. The artwork flies
+/// into the offer detail ([heroTag]).
+final class _HomeOfferCard extends StatelessWidget {
+  const _HomeOfferCard({
+    required this.offer,
+    required this.now,
+    required this.lang,
+    this.carLabel,
+    this.forCar = true,
+    this.heroTag,
+  });
+
+  final String? heroTag;
+  final String? carLabel;
+
+  /// False for a brand offer shown without a car match: no «لسيارتك» chip.
+  final bool forCar;
+  final SiteOffer offer;
+  final DateTime now;
+  final String lang;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final end = offer.endDate;
+    final days = end == null || !end.isAfter(now)
+        ? null
+        : offerDaysLeft(end, now);
+    final image = offer.image(lang);
+    final daysStyle = TextStyle(
+      fontSize: context.rf(TypeScale.small),
+      height: 1.4,
+      color: scheme.onSurfaceVariant,
+    );
+    return Semantics(
+      container: true,
+      button: true,
+      child: CardTextScale(
+        child: Container(
+          decoration: softCardDecoration(context, radius: 20),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: Corners.card,
+              onTap: () => showOfferDetailSheet(
+                context,
+                offer.slug,
+                heroTag: heroTag,
+                image: image,
+              ),
+              child: Padding(
+                padding: EdgeInsets.all(context.rs(8)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    OfferImage(
+                      url: image,
+                      altUrl: offer.imageAlt(lang),
+                      heroTag: heroTag,
+                      overlay: forCar
+                          ? PositionedDirectional(
+                              top: 8,
+                              start: 8,
+                              end: 8,
+                              child: Align(
+                                alignment: AlignmentDirectional.topStart,
+                                child: _ForCarChip(
+                                  label: (carLabel ?? '').isEmpty
+                                      ? t.offersForYourCar
+                                      : t.hmForCar(
+                                          joinableCarName(carLabel!, lang),
+                                        ),
+                                ),
+                              ),
+                            )
+                          : null,
+                    ),
+                    Padding(
+                      padding: EdgeInsetsDirectional.fromSTEB(
+                        context.rs(6),
+                        context.rs(10),
+                        context.rs(6),
+                        context.rs(4),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (offer.typeName(lang).isNotEmpty) ...[
+                            Text(
+                              offer.typeName(lang),
+                              maxLines: context.lines(1),
+                              overflow: context.clip,
+                              style: TextStyle(
+                                fontSize: context.rf(11.5),
+                                fontWeight: FontWeight.w700,
+                                color: scheme.primary,
+                              ),
+                            ),
+                            SizedBox(height: context.rs(3)),
+                          ],
+                          Text(
+                            offer.title(lang),
+                            maxLines: context.lines(2),
+                            overflow: context.clip,
+                            style: TextStyle(
+                              fontSize: context.rf(TypeScale.body),
+                              height: 1.35,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          if (days != null || OfferPriceTag.shows(offer)) ...[
+                            SizedBox(height: context.rs(6)),
+                            // Board HomeServiceDue: «متبقٍ 12 يومًا · ⃀ 560»
+                            // (FeatureFlags.offerPrices).
+                            Row(
+                              children: [
+                                if (days != null) ...[
+                                  Icon(
+                                    Icons.schedule_rounded,
+                                    size: context.rs(14),
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                  SizedBox(width: context.rs(4)),
+                                ],
+                                Expanded(
+                                  child: Text(
+                                    days == null ? '' : t.homeDaysLeft(days),
+                                    maxLines: context.lines(1),
+                                    overflow: context.clip,
+                                    style: daysStyle,
+                                  ),
+                                ),
+                                if (OfferPriceTag.shows(offer))
+                                  OfferPriceTag(offer: offer),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The white «لكامري 2024» chip over an offer image (one line; a long
+/// model name ellipsizes inside the image instead of overflowing it).
+final class _ForCarChip extends StatelessWidget {
+  const _ForCarChip({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    decoration: BoxDecoration(
+      color: MediaInk.onMedia,
+      borderRadius: Corners.pill,
+      boxShadow: [
+        BoxShadow(
+          color: MediaInk.scrim.withValues(alpha: 0.2),
+          blurRadius: 6,
+          offset: Offset(0, 2),
+        ),
+      ],
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(
+          Icons.check_rounded,
+          size: 12,
+          color: MediaInk.inkOnLightChip,
+        ),
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text(
+            label,
+            maxLines: context.lines(1),
+            overflow: context.clip,
+            style: TextStyle(
+              fontSize: context.rf(TypeScale.caption),
+              fontWeight: FontWeight.w700,
+              color: MediaInk.inkOnLightChip,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Board HomeServiceDue: «آخر قراءة 44,700 كم · …» with «حدّث العداد»
+/// (opens the odometer sheet, prefilled). Hidden without a
+/// reading.
+final class _OdometerCard extends StatelessWidget {
+  const _OdometerCard({required this.home, required this.lang});
+
+  final HomeState home;
+  final String lang;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final car = home.car;
+    final km = home.nextPm?.currentOdometer ?? car?.meterReading;
+    if (car == null || km == null || km <= 0) return const SizedBox.shrink();
+    final date = home.nextPm?.odometerDate;
+    // No usable reading: the server works it out from the last service
+    // with us — say so instead of «last reading».
+    final fromService = home.nextPm?.odometerSource == 'last_service';
+    final kmText = formatNumber(km);
+    final line = [
+      fromService ? t.svcPlanOdoFromService(kmText) : t.hmOdoLast(kmText),
+      if (date != null) formatDate(date, DatePatterns.monthDay, lang),
+    ].join(' · ');
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        context.rs(16),
+        context.rs(14),
+        context.rs(16),
+        0,
+      ),
+      child: Container(
+        padding: EdgeInsetsDirectional.symmetric(
+          horizontal: context.rs(16),
+          vertical: context.rs(4),
+        ),
+        decoration: softCardDecoration(context, radius: 20),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                line,
+                style: TextStyle(
+                  fontSize: context.rf(TypeScale.small),
+                  height: 1.5,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            TextButton(
+              style: TextButton.styleFrom(
+                minimumSize: const Size(44, 44),
+                foregroundColor: AppPalette.of(context).link,
+                textStyle: TextStyle(
+                  fontFamily: kAppFontFamily,
+                  fontSize: context.rf(TypeScale.label),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              // Straight into the odometer field, prefilled with the
+              // reading shown here (not the general car hub).
+              onPressed: () => showMeterSheet(
+                context,
+                car: car,
+                initialKm: km,
+                onSaved: context.read<RegisteredHomeCubit>().load,
+              ),
+              child: Text(t.hmOdoUpdate),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The app brand is Lexus (no ThemeCubit in scope → Toyota).
+bool _isLexus(BuildContext context) {
+  try {
+    return context.read<settings.ThemeCubit>().state.brandKey == 'lexus';
+  } catch (_) {
+    return false;
+  }
+}
+
+/// The garage's model and group names (both languages, lower-cased) for
+/// the remote popup audience `carModels`.
+Set<String> homeCarModels(HomeState home) => carModelKeys(
+  home.garage.map((c) => [c.modelAr, c.modelEn, c.groupAr, c.groupEn]),
+);
+

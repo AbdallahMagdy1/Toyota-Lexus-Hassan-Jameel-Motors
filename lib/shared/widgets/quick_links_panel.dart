@@ -1,8 +1,10 @@
+import '../layout/text_lines.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/utils/responsive.dart';
 import '../../features/home/presentation/widgets/home_bits.dart'
     show softCardDecoration;
+import '../../core/design/tokens.dart';
 
 /// One quick-link action: icon + label + tap.
 typedef QuickLinkAction = (IconData, String, VoidCallback);
@@ -127,7 +129,7 @@ final class _QuickLinksPanelState extends State<QuickLinksPanel> {
                   height: context.rs(4),
                   decoration: BoxDecoration(
                     color: scheme.onSurface.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(999),
+                    borderRadius: Corners.pill,
                   ),
                   child: Align(
                     alignment: AlignmentDirectional(-1 + 2 * p, 0),
@@ -136,7 +138,7 @@ final class _QuickLinksPanelState extends State<QuickLinksPanel> {
                       height: context.rs(4),
                       decoration: BoxDecoration(
                         color: scheme.primary,
-                        borderRadius: BorderRadius.circular(999),
+                        borderRadius: Corners.pill,
                       ),
                     ),
                   ),
@@ -168,7 +170,7 @@ final class _PrimaryTile extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Material(
       color: scheme.primary,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: Corners.tile,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -183,12 +185,12 @@ final class _PrimaryTile extends StatelessWidget {
               Text(
                 label,
                 textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+                maxLines: context.lines(2),
+                overflow: context.clip,
                 style: TextStyle(
                   fontSize: context.rf(9.5),
                   height: 1.2,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: scheme.onPrimary,
                 ),
               ),
@@ -218,10 +220,10 @@ final class _PlainTile extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Material(
       color: Colors.transparent,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: Corners.media,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: Corners.media,
         child: Container(
           width: context.rs(78),
           padding: EdgeInsets.symmetric(horizontal: context.rs(4)),
@@ -229,18 +231,18 @@ final class _PlainTile extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(icon,
-                  size: context.rs(24),
+                  size: context.rs(IconSizes.l),
                   color: scheme.onSurface.withValues(alpha: 0.85)),
               SizedBox(height: context.rs(6)),
               Text(
                 label,
                 textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+                maxLines: context.lines(2),
+                overflow: context.clip,
                 style: TextStyle(
                   fontSize: context.rf(9.5),
                   height: 1.2,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: scheme.onSurface.withValues(alpha: 0.9),
                 ),
               ),

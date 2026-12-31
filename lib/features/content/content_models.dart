@@ -19,6 +19,9 @@ final class NewsItem extends Equatable {
     this.image,
     this.createdDate,
     this.brandId,
+    this.categoryAr,
+    this.categoryEn,
+    this.readCount,
   });
 
   final int id;
@@ -33,6 +36,18 @@ final class NewsItem extends Equatable {
   final String? image;
   final DateTime? createdDate;
   final int? brandId; // 1 Toyota / 2 Lexus / 3 both
+
+  /// Planned (FeatureFlags.newsCategories): the article's category and its
+  /// read count. Null until the news API returns `categoryAr`,
+  /// `categoryEn` and `readCount`.
+  final String? categoryAr;
+  final String? categoryEn;
+  final int? readCount;
+
+  String? category(String lang) {
+    final c = (lang == 'ar' ? categoryAr : categoryEn) ?? categoryEn ?? categoryAr;
+    return (c == null || c.trim().isEmpty) ? null : c.trim();
+  }
 
   String title(String lang) =>
       (lang == 'ar' ? titleAr : titleEn) ?? titleEn ?? titleAr ?? '';
@@ -58,6 +73,9 @@ final class NewsItem extends Equatable {
         image: _s(j['image']),
         createdDate: _dt(j['createdDate']),
         brandId: _i(j['brandId']),
+        categoryAr: _s(j['categoryAr']),
+        categoryEn: _s(j['categoryEn']),
+        readCount: _i(j['readCount']),
       );
 
   @override
@@ -66,7 +84,13 @@ final class NewsItem extends Equatable {
 
 /// Contact branch — coordinates come from InvSites (never hardcoded).
 final class ContactBranch extends Equatable {
-  const ContactBranch({this.branchId, this.nameAr, this.nameEn, this.latitude, this.longitude});
+  const ContactBranch({
+    this.branchId,
+    this.nameAr,
+    this.nameEn,
+    this.latitude,
+    this.longitude,
+  });
 
   final String? branchId;
   final String? nameAr;
@@ -162,16 +186,54 @@ final class ContactSubject extends Equatable {
   List<Object?> get props => [id];
 }
 
+/// One of the company's social accounts (ContactPageDto.socials, the
+/// website contact page's icons row). Only rows with an http(s) link are
+/// kept by [ContactPage.fromJson].
+final class ContactSocial extends Equatable {
+  const ContactSocial({required this.link, this.nameAr, this.nameEn, this.image});
+
+  final Uri link;
+  final String? nameAr;
+  final String? nameEn;
+
+  /// The dashboard's logo for the network (absolute URL), if any.
+  final String? image;
+
+  String name(String lang) =>
+      ((lang == 'ar' ? nameAr : nameEn) ?? nameEn ?? nameAr ?? '').trim();
+
+  static ContactSocial? fromJson(Map<String, dynamic> j) {
+    final raw = (_s(j['link']) ?? '').trim();
+    final uri = Uri.tryParse(raw);
+    if (uri == null || !(uri.scheme == 'https' || uri.scheme == 'http') ||
+        uri.host.isEmpty) {
+      return null;
+    }
+    final img = (_s(j['image']) ?? '').trim();
+    return ContactSocial(
+      link: uri,
+      nameAr: _s(j['nameAr']),
+      nameEn: _s(j['nameEn']),
+      image: img.isEmpty || img == 'null' ? null : img,
+    );
+  }
+
+  @override
+  List<Object?> get props => [link];
+}
+
 final class ContactPage extends Equatable {
   const ContactPage({
     this.branches = const [],
     this.info = const [],
     this.subjects = const [],
+    this.socials = const [],
   });
 
   final List<ContactBranch> branches;
   final List<ContactInfoRow> info;
   final List<ContactSubject> subjects;
+  final List<ContactSocial> socials;
 
   List<ContactInfoRow> infoFor(String? branchId) => (info
       .where((r) =>
@@ -189,9 +251,14 @@ final class ContactPage extends Equatable {
       branches: parse(j['branches'], ContactBranch.fromJson),
       info: parse(j['info'], ContactInfoRow.fromJson),
       subjects: parse(j['subjects'], ContactSubject.fromJson),
+      socials: (j['socials'] as List<dynamic>? ?? [])
+          .whereType<Map<String, dynamic>>()
+          .map(ContactSocial.fromJson)
+          .nonNulls
+          .toList(),
     );
   }
 
   @override
-  List<Object?> get props => [branches, info, subjects];
+  List<Object?> get props => [branches, info, subjects, socials];
 }

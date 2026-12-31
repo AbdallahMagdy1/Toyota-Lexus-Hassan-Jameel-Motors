@@ -1,4 +1,59 @@
 {
+  "onboardingTermsLead": "By continuing, you agree to the",
+  "onboardingTermsLink": "Terms of Service",
+  "cmpTrackOne": "Complaint status",
+  "cmpTicketLabel": "Ticket no.",
+  "cmpTlReceived": "We received your note",
+  "cmpTlResolve": "Resolution and follow-up with you",
+  "cmpTlClose": "Closed and rated",
+  "cmpBranchReply": "Branch reply",
+  "cmpReplyToBranch": "Reply to the branch",
+  "cmpOpenTicket": "Open ticket",
+  "acFieldCar": "Car",
+  "acFieldModel": "Model",
+  "pfDelBeforeTitle": "Before you delete your account",
+  "pfDelPoint1": "Your cars' service history stays with the branch for warranty purposes.",
+  "pfDelPoint2": "Your coupons and open requests are cancelled.",
+  "pfDelPoint3": "You can create a new account at any time.",
+  "pfDelRetention": "We delete your data within 30 days under the Personal Data Protection Law.",
+  "pfDelConsent": "I understand that deleting the account is permanent and cannot be undone.",
+  "pfDelForever": "Delete my account permanently",
+  "pfDelBack": "Go back",
+  "authSignInPhoneSubtitle": "Enter your mobile number and we'll send you a verification code.",
+  "authSignInWithPassword": "Sign in with password",
+  "authSignInWithCode": "Sign in with a code",
+  "authCreateAccountCta": "Create an account",
+  "finStepBank": "Bank",
+  "finStepPersonal": "Your details",
+  "finStepWork": "Work & income",
+  "finStepDocs": "Documents",
+  "finNextStep": "Next: {label}",
+  "finStepOf": "Step {n} of {total}: {label}",
+  "@finNextStep": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "@finStepOf": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "finEstimateNote": "A preliminary estimate; the bank confirms the final installment after approval.",
+  "authSignInSubtitle": "Enter your mobile number or email to continue.",
+  "authBrowseAsGuest": "Browse as guest",
+  "authOtpChangeNumber": "Change mobile number",
+  "authOtpVerify": "Verify",
   "@@locale": "en",
   "appTitle": "Hassan Jameel",
   "onboardingGetStarted": "Get Started",
@@ -7,8 +62,8 @@
   "onboardingTerms": "By continuing, you agree to our Terms of Service",
   "authWelcomeBack": "Welcome Back",
   "authLoginSubtitle": "Log in to your account",
-  "authEmailOrPhone": "Email, Phone or Identity",
-  "authEmailOrPhoneHint": "you@example.com / 05xxxxxxxx / 1xxxxxxxxx",
+  "authEmailOrPhone": "Email, phone or identity",
+  "authEmailOrPhoneHint": "05xxxxxxxx / you@example.com",
   "authContinue": "Continue",
   "authPassword": "Password",
   "authForgotPassword": "Forgot Password?",
@@ -21,19 +76,27 @@
   "authRequiredField": "This field is required",
   "authInvalidEmail": "Enter a valid email address",
   "authInvalidCredentials": "Invalid email or password.",
-  "authOtpTitle": "Verification code",
-  "authOtpSentTo": "We sent a verification code to",
+  "authOtpTitle": "Enter the verification code",
+  "authOtpSentTo": "We sent a 4-digit code to",
   "authOtpInvalid": "Invalid verification code.",
   "otpVerifiedTitle": "Verified successfully",
   "otpValidFor": "Code valid for {time}",
   "@otpValidFor": {
     "placeholders": {
-      "time": {"type": "String"}
+      "time": {
+        "type": "String"
+      }
     }
   },
   "otpExpired": "The code has expired — request a new one.",
+  "otpWrongRetry": "Wrong code. Enter it again exactly as it arrived in the message.",
   "otpIncorrectTitle": "Incorrect code",
   "otpIncorrectHint": "Check the code and tap to try again.",
+  "otpVerifying": "Verifying…",
+  "otpVerifiedShort": "Verified",
+  "otpCodeLabel": "{count}-digit verification code",
+  "@otpCodeLabel": {"placeholders": {"count": {"type": "int"}}},
+  "mediaModelPhotoMissing": "Model photo not available",
   "authOtpResend": "Resend code",
   "authBack": "Back",
   "authDevOtpHint": "Dev OTP: {code}",
@@ -64,12 +127,13 @@
   "absherOtpInvalid": "Invalid or expired OTP.",
   "absherSessionExpired": "Session expired, please try again.",
   "absherHaveAccount": "I have an account — sign in",
+  "authSessionExpired": "Your session has ended. Please sign in again.",
   "authRegisteredNotice": "Account created via Absher — sign in with your mobile number.",
   "authNotFoundNotice": "No account found for these details — create a new one.",
   "forgotTitle": "Reset password",
-  "forgotSubtitle": "We'll send a verification code to your phone",
+  "forgotSubtitle": "Enter the mobile number registered with us. After verifying, you can set a new password or sign in with Face ID.",
   "forgotPhone": "Phone number",
-  "forgotSendCode": "Send code",
+  "forgotSendCode": "Send the code",
   "forgotSendFailed": "Could not send the code. Check the number.",
   "forgotNewPassword": "New password",
   "forgotConfirmPassword": "Confirm password",
@@ -79,13 +143,13 @@
   "authPasswordTooShort": "Password must be at least 6 characters",
   "authPasswordsDontMatch": "Passwords do not match",
   "authInvalidPhone": "Enter a valid Saudi phone number (05xxxxxxxx)",
-  "authNetworkError": "Cannot reach the server. Check your connection.",
+  "authNetworkError": "Could not connect. Check your internet connection and try again.",
   "authGenericError": "Something went wrong. Please try again.",
   "homeWelcome": "Welcome",
   "homeGuest": "Guest",
   "homeOnlineStore": "Online Store",
-  "homeOnlineStoreSub": "Reserve your car online with home delivery",
-  "homeViewAll": "VIEW ALL",
+  "homeOnlineStoreSub": "Buy your car online with home delivery",
+  "homeViewAll": "View all",
   "homeMeetTheModels": "Meet the models",
   "homeAll": "All",
   "homeProtection": "Protection & Shading",
@@ -94,10 +158,10 @@
   "homeSelectModel": "Select Model",
   "homeServiceType": "Service Type",
   "homeCheckAvailability": "Check Availability",
-  "homeSpareParts": "Genuine Spare Parts",
+  "homeSpareParts": "Genuine spare parts",
   "homeSparePartsSub": "Find parts compatible with your vehicle",
-  "homeAddToCart": "ADD TO CART",
-  "homeUsedCars": "Trusted Used Cars",
+  "homeAddToCart": "Add to cart",
+  "homeUsedCars": "Trusted used cars",
   "homeUsedCarsSub": "Some inspected by Hassan Jameel",
   "homeUsedCarsEmpty": "No cars listed yet — be the first to list yours.",
   "homeListYourCar": "List your car",
@@ -109,7 +173,7 @@
   "homeBook": "Book",
   "homeViewOffer": "View offer",
   "homeReserveNow": "Reserve Now",
-  "homeDaysLeft": "{count} days left",
+  "homeDaysLeft": "{count, plural, =0{Ends today} =1{1 day left} other{{count} days left}}",
   "@homeDaysLeft": {
     "placeholders": {
       "count": {
@@ -125,12 +189,14 @@
   "stateErrorTitle": "Something went wrong",
   "stateErrorBody": "Check your connection and try again.",
   "stateRetry": "Try again",
+  "stateLoadMoreFailed": "Couldn't load more · Try again",
+  "stateShowAll": "Show all",
   "homeSignOut": "Sign Out",
   "homeThemeMode": "Dark mode",
   "settingsLanguage": "العربية",
   "brandToyota": "Toyota",
   "brandLexus": "Lexus",
-  "storeModelsCount": "{count} models available for instant reservation",
+  "storeModelsCount": "{count} models available to buy now",
   "@storeModelsCount": {
     "placeholders": {
       "count": {
@@ -139,8 +205,10 @@
     }
   },
   "storeFilters": "Filters",
-  "storeSearch": "Search a model…",
-  "osHeroGreeting": "Hello {name} 👋",
+  "storeSearchModelOrTrim": "Search a model or trim",
+  "storeOffersNow": "On offer now",
+  "storeSearch": "Search for a car",
+  "osHeroGreeting": "Hello {name}",
   "@osHeroGreeting": {
     "placeholders": {
       "name": {
@@ -148,7 +216,7 @@
       }
     }
   },
-  "osHeroGreetingGuest": "Welcome 👋",
+  "osHeroGreetingGuest": "Welcome",
   "osHeroTitle": "Find your perfect car",
   "storePriceUpTo": "Price up to",
   "storeCategories": "Categories",
@@ -157,23 +225,28 @@
   "storeClearFilters": "Clear all filters",
   "storeApplyFilters": "Show results",
   "storeNoResults": "No cars match your filters.",
-  "storeAvailableOnline": "AVAILABLE ONLINE",
-  "storeFrom": "FROM",
+  "storeAvailableOnline": "Available online",
+  "storeFrom": "From",
+  "carVatPlates": "Incl. 15% VAT and plates",
   "storeVatNote": "Inclusive of 15% VAT, License plate and Registration fees",
   "storeAddToCart": "Add to cart",
   "cartAdded": "Added to cart",
-  "cartTitle": "My Cart",
+  "cartTitle": "Cart",
   "cartMakePayment": "Make Payment",
   "cartEmpty": "Your cart is empty — browse the online store.",
   "cartBrowse": "Browse cars",
-  "cartTabVehicles": "Vehicles cart",
-  "cartTabParts": "Spare parts cart",
+  "cartTabVehicles": "Cars",
+  "cartTabParts": "Parts",
   "favTitle": "Favorites",
   "favEmpty": "No favorites yet — tap the heart on any car.",
+  "favLoadFailed": "Couldn't load your saved cars. Check your connection and try again.",
+  "favGoneTitle": "This car is no longer available",
+  "favGoneRemove": "Remove",
+  "favGoneSimilar": "Similar cars available now",
   "profileTitle": "Profile",
   "drawerSettings": "Settings",
   "sheetPickColor": "Pick a color",
-  "sheetFinancingOptions": "FINANCING OPTIONS",
+  "sheetFinancingOptions": "Financing options",
   "sheetPickBank": "Pick a bank",
   "sheetBanksCount": "{count} banks offer financing for this vehicle.",
   "@sheetBanksCount": {
@@ -183,10 +256,10 @@
       }
     }
   },
-  "bankMonthly": "MONTHLY",
-  "bankDown": "DOWN",
-  "bankAdminFees": "ADMIN FEES",
-  "bankTotal": "TOTAL",
+  "bankMonthly": "Monthly",
+  "bankDown": "Down",
+  "bankAdminFees": "Admin fees",
+  "bankTotal": "Total",
   "bankMonths": "{count} MONTHS",
   "@bankMonths": {
     "placeholders": {
@@ -196,11 +269,15 @@
     }
   },
   "sheetHowToBuy": "How would you like to buy this car?",
-  "sheetSelectYourCar": "Select Your Car",
+  "sheetSelectYourCar": "Select your car",
   "sheetLearnMore": "Learn more",
-  "sheetNext": "NEXT",
-  "ghHeroTitle": "Your New Car Starts Here",
-  "ghHeroSubtitle": "Discover Toyota & Lexus vehicles and finance offers",
+  "sheetNext": "Next",
+  "ghHeroTitle": "Your new car starts here",
+  "ghHeroSubtitle": "Discover {brand} vehicles and finance offers",
+  "@ghHeroSubtitle": {
+    "description": "Guest home hero fallback subtitle: the ACTIVE brand only (Toyota app never names Lexus).",
+    "placeholders": {"brand": {"type": "String"}}
+  },
   "ghBrowseCars": "Browse Cars",
   "ghCalcFinance": "Calculate Finance",
   "ghQuickActions": "Quick Actions",
@@ -238,24 +315,133 @@
   "specFuel": "Fuel",
   "specSeats": "Seats",
   "specCylinders": "Cylinders",
-  "methodReserveTitle": "Quick reservation",
-  "methodReserveBadge": "BEST CHOICE",
+  "methodReserveTitle": "Quick purchase",
+  "methodReserveBadge": "Best choice",
   "methodSignIn": "Sign in",
   "methodRefundable": "Refundable",
   "methodFree": "Free",
   "methodReserveB1": "The fastest way to receive your car",
-  "methodReserveB2": "Locks the price while you complete the purchase",
-  "methodReserveB3": "Reservation period: 1 business day",
+  "methodReserveB2": "Locks the price until you complete the purchase",
+  "methodReserveB3": "The car is held for you for one working day",
   "methodFinanceTitle": "Apply for finance",
-  "methodFinanceB1": "Get a preliminary approval within minutes",
+  "methodFinanceB1": "Initial approval from the bank",
   "methodFinanceB2": "A variety of options that fit your income",
-  "methodFinanceB3": "A finance specialist guides you step by step",
+  "methodFinanceB3": "A finance team helps you step by step",
   "methodContactTitle": "Request a callback",
-  "methodContactB1": "A sales consultant calls you within minutes (work hours)",
-  "methodContactB2": "Help you with car details and the best offers",
+  "methodContactB1": "A sales advisor calls you during working hours",
+  "methodContactB2": "Walks you through the car and the best offers",
   "sheetTerms": "I have read the terms & conditions and privacy policy.",
   "sheetContinue": "Continue",
-  "formApplicant": "Applicant type",
+  "formApplicant": "Customer type",
+  "fieldRequired": "required",
+  "fieldOptional": "optional",
+  "wzTitle": "Buy this car",
+  "wzStepCar": "Car and how to buy",
+  "wzStepDetails": "Your details",
+  "wzStepPay": "Payment",
+  "wzCash": "Cash with a deposit",
+  "wzFinance": "Bank finance",
+  "wzCallback": "Request a call",
+  "wzHowBuy": "How would you like to buy?",
+  "wzYourData": "Your details",
+  "wzYourDataSub": "From your account · used for the contract and Absher later",
+  "wzEdit": "Edit",
+  "wzReserveCta": "Buy with a deposit",
+  "wzStepOf": "Step {n} of {total}",
+  "@wzStepOf": {"placeholders": {"n": {"type": "int"}, "total": {"type": "int"}}},
+  "usTitle": "Usage profiles",
+  "usProfileHeat": "High heat",
+  "usProfileCoast": "Coastal areas",
+  "usProfileHybrid": "Hybrid",
+  "usProfileLow": "Limited use",
+  "usProfileOffroad": "Desert and rough roads",
+  "usProfileSport": "Track driving",
+  "usProfileTow": "Towing and loads",
+  "usProfileFleet": "Fleets and long distances",
+  "usShortHeat": "Heat",
+  "usShortCoast": "Coast",
+  "usShortHybrid": "Hybrid",
+  "usCareOffroad": "Desert-road care",
+  "usCareSport": "Track care",
+  "usCareCoast": "Coastal care",
+  "usSeasonOffroad": "Desert-trip season",
+  "usSeasonSport": "Track season",
+  "usSealOffroad": "Ready for desert trips",
+  "usSealSport": "Ready for the track",
+  "usSealHeat": "Ready for summer",
+  "usSealSeason": "Ready for the season",
+  "usActiveSection": "On for your car",
+  "usAvailableSection": "By how you drive",
+  "usAdd": "Add",
+  "usLater": "Later",
+  "usUndo": "Undo",
+  "usRetry": "Try again",
+  "usStop": "Turn this profile off",
+  "usAddTrackDay": "Add a track day",
+  "usShareCert": "Share the certificate",
+  "usAddCarQ": "How do you mostly use your car?",
+  "usDismissed": "We will not show this suggestion until next season",
+  "usErrTitle": "Could not load your car's profiles",
+  "usErrBody": "Your current maintenance schedule has not changed, and reminders work as usual.",
+  "usConsent": "Only turned on with your consent; you can turn it off any time from My cars.",
+  "usWhatChanges": "What changes in the maintenance schedule",
+  "usSeasonChecks": "Season checks",
+  "usNearer": "Sooner",
+  "usFromTable": "From the service table",
+  "usCertTitle": "Season certificate",
+  "usSchedule": "Schedule",
+  "usChange": "Change",
+  "usDetails": "Details",
+  "usSuggestedFor": "Suggested for your car",
+  "usReminders": "Season reminders",
+  "usRemindersSub": "Before and after the season, at most twice a season",
+  "usBenefitTrip": "A reminder before and after the trip",
+  "usBenefitOffers": "Season offers for your car",
+  "usCertPrivacy": "Shared as an image only: the results and the technician's photos, no link and no VIN",
+  "usFullReport": "Full report",
+  "usTechPhotos": "Technician photos",
+  "usOk": "Good",
+  "usWatch": "Being watched",
+  "usAutoTag": "Automatic",
+  "usNextMaint": "Your next maintenance",
+  "usActivate": "Turn on {care}",
+  "@usActivate": {"placeholders": {"care": {"type": "String"}}},
+  "usActivated": "{care} is on",
+  "@usActivated": {"placeholders": {"care": {"type": "String"}}},
+  "usHomeHeadOffroad": "For desert trips: maintenance for your {car} by its driving conditions",
+  "@usHomeHeadOffroad": {"placeholders": {"car": {"type": "String"}}},
+  "usHomeHeadSport": "For track days: maintenance for your {car} by its driving conditions",
+  "@usHomeHeadSport": {"placeholders": {"car": {"type": "String"}}},
+  "usBasis": "By profile: {basis}",
+  "@usBasis": {"placeholders": {"basis": {"type": "String"}}},
+  "usBenefitSchedule": "{brand} schedule for severe operating conditions",
+  "@usBenefitSchedule": {"placeholders": {"brand": {"type": "String"}}},
+  "usAddCarStep": "Step 2 of 2 · Usage",
+  "usAddCarHint": "Pick one use or more so reminders and the schedule fit how you drive. You can change it later.",
+  "usFitsModel": "Fits your model",
+  "usAutoLine": "Set automatically from your city and model, without location tracking.",
+  "usContinue": "Continue",
+  "usSkip": "Skip",
+  "usTechTitle": "The technician suggests",
+  "usTechPhotos2": "Technician photos",
+  "usBookDoneTitle": "Check booked",
+  "usBookDoneBody": "The season check for this car is booked; the certificate follows the check.",
+  "usBookCheck": "Book the check",
+  "usGuestTitle": "Season checks",
+  "usGuestNudge": "Sign in and we will remind you every season",
+  "usSignIn": "Sign in",
+  "usFleetTitle": "Fleets and long distances",
+  "usFleetOne": "One notification for the fleet",
+  "usFleetPending": "A branch suggestion awaiting your approval",
+  "usFleetApprove": "Approve",
+  "usSeasonFrom": "From the season-start notification · details filled in for you",
+  "usFleetApproved": "On automatically, approved by {name}",
+  "@usFleetApproved": {"placeholders": {"name": {"type": "String"}}},
+  "usFleetDue": "{n, plural, =1{1 car due for a check} other{{n} cars due for a check}}",
+  "@usFleetDue": {"placeholders": {"n": {"type": "int"}}},
+  "usFleetGroup": "{n, plural, =1{1 car} other{{n} cars}} · {due} due",
+  "@usFleetGroup": {"placeholders": {"n": {"type": "int"}, "due": {"type": "int"}}},
+  "wzPickup": "Pickup",
   "formName": "Full name",
   "formPhone": "Mobile number",
   "formEmail": "Email",
@@ -304,26 +490,48 @@
   "errAnswerAll": "Please answer all questions.",
   "formNext": "Next",
   "successTitle": "Request received!",
-  "successReserve": "Your car is reserved — our team will contact you to complete the purchase.",
+  "successReserve": "Your car is secured with the deposit — our team will contact you to complete the purchase.",
   "successFinance": "Your finance request was received — a specialist will contact you shortly.",
   "successContact": "Request received — a sales consultant will call you within work hours.",
   "successRef": "Reference",
   "successClose": "Done",
-  "reserveSignInFirst": "Sign in to complete a quick reservation.",
+  "reserveSignInFirst": "Sign in to complete a quick purchase.",
   "sheetDownPayment": "Down Payment",
   "sheetAmountRequired": "Amount required",
   "offersTitle": "Offers",
   "offersEmpty": "No active offers right now.",
   "offersView": "View offer",
   "offersEnded": "Ended",
-  "offersDay": "DAY",
-  "offersHour": "HOUR",
-  "offersMin": "MIN",
-  "offersSec": "SEC",
+  "offersEndedOn": "Ended on {date}",
+  "@offersEndedOn": {"placeholders": {"date": {"type": "String"}}},
+  "offersEndedNoticeTitle": "This offer ended on {date}",
+  "@offersEndedNoticeTitle": {"placeholders": {"date": {"type": "String"}}},
+  "offersEndedNoticeBody": "It can no longer be booked, and ended offers are not listed. You reached it from an earlier link or notification.",
+  "offersEndedCta": "Offer ended",
+  "offersDay": "Day",
+  "offersHour": "Hour",
+  "offersMin": "Min",
+  "offersSec": "Sec",
   "offersPackages": "Packages",
-  "offersSupportedVehicles": "Supported vehicles",
+  "offersSupportedVehicles": "Choose a trim",
   "offersTerms": "Terms & Conditions",
   "offersApplyFinance": "Apply for finance",
+  "offersBuyWithOffer": "Buy with this offer",
+  "offersRemindMe": "Remind me a day before it ends",
+  "offersReminderTitle": "Offer ends tomorrow: {title}",
+  "@offersReminderTitle": {"placeholders": {"title": {"type": "String"}}},
+  "offersReminderBody": "Tomorrow is the last day. Take a look before it ends.",
+  "rmdSet": "Reminder set",
+  "rmdOnLabel": "We'll remind you · {date}",
+  "@rmdOnLabel": {"placeholders": {"date": {"type": "String"}}},
+  "rmdCancelled": "Reminder cancelled",
+  "rmdDenied": "Notifications are off for the app. Turn them on in Settings to get reminders.",
+  "docsReminderMonthTitle": "{item} for your {car} ends in a month",
+  "@docsReminderMonthTitle": {"placeholders": {"item": {"type": "String"}, "car": {"type": "String"}}},
+  "docsReminderSoonTitle": "{item} for your {car} ends tomorrow",
+  "@docsReminderSoonTitle": {"placeholders": {"item": {"type": "String"}, "car": {"type": "String"}}},
+  "docsReminderBody": "Ends {date}. Renew it in time.",
+  "@docsReminderBody": {"placeholders": {"date": {"type": "String"}}},
   "offersReserve": "Reserve this offer",
   "offersRequest": "Request this offer",
   "offersRate": "Financing rate {rate}",
@@ -334,6 +542,19 @@
       }
     }
   },
+  "offersFinanceNavTitle": "{bank} finance offer",
+  "@offersFinanceNavTitle": {"placeholders": {"bank": {"type": "String"}}},
+  "ordFinAtBank": "With the bank",
+  "ordFinAtBankSub": "We'll notify you as soon as the bank replies",
+  "protDiffAllGlassTint": "Heat tint on all glass",
+  "offersOldPriceA11y": "Price before the offer {price} SAR",
+  "@offersOldPriceA11y": {"placeholders": {"price": {"type": "String"}}},
+  "carInShowroom": "In the showroom",
+  "hmSalesCallbackCar": "A sales advisor will contact you to confirm availability and the final price of the {car}.",
+  "@hmSalesCallbackCar": {"placeholders": {"car": {"type": "String"}}},
+  "offersSentTrack": "Track my requests",
+  "offersSentHome": "Back to home",
+  "offersSentOffer": "Offer",
   "offersSubmitted": "Your request was received — our team will contact you shortly.",
   "offersSubmitFailed": "Something went wrong — please try again.",
   "offersVehicle": "Vehicle",
@@ -342,7 +563,7 @@
   "offersMeter": "Meter reading",
   "offersVinOptional": "VIN (optional)",
   "offersIncome": "Net monthly income",
-  "offersPeriod": "Finance period (months)",
+  "offersPeriod": "Finance period",
   "commonDone": "Done",
   "commonSubmit": "Submit",
   "formFullName": "Full name",
@@ -356,9 +577,9 @@
   "finModeMonthly": "Monthly",
   "finModeModel": "By model",
   "finModeBudget": "By budget",
-  "finMonthlyPayment": "MONTHLY PAYMENT",
-  "finPeriodMonths": "PERIOD (MONTHS)",
-  "finFinalPayment": "FINAL PAYMENT",
+  "finMonthlyPayment": "Monthly payment",
+  "finPeriodMonths": "Period (months)",
+  "finFinalPayment": "Final payment",
   "finSar": "SAR",
   "finMo": "mo",
   "finMaxPrice": "Max price",
@@ -390,7 +611,7 @@
   "finPerMonth": "per month",
   "partsTitle": "Genuine spare parts",
   "partsSubtitle": "Find parts compatible with your vehicle.",
-  "partsSearchHint": "Part name or number...",
+  "partsSearchHint": "Search by name or part number",
   "partsResults": "{count} parts",
   "@partsResults": {
     "placeholders": {
@@ -399,14 +620,47 @@
       }
     }
   },
+  "offerOnThisCar": "Offer on this car",
+  "offerEndsInDays": "{days, plural, =0{Ends today} =1{Ends in 1 day} other{Ends in {days} days}}",
+  "@offerEndsInDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "storeAllServices": "All",
+  "partsMyCarOnly": "Parts for {car} only",
+  "@partsMyCarOnly": {
+    "placeholders": {
+      "car": {
+        "type": "String"
+      }
+    }
+  },
   "partsInStockOnly": "In stock",
   "partsEmpty": "No parts found — try a different search.",
+  "partsSearchFailed": "Couldn't load parts. Check your connection and try again.",
+  "partsClearFilters": "Clear filters",
+  "partsAskAdvisor": "Ask a parts advisor",
+  "partsAskAdvisorText": "Hello, I'm looking for a spare part I couldn't find in the app.",
+  "partsAskAdvisorAbout": "Hello, I'm looking for a spare part I couldn't find in the app: {topic}",
+  "@partsAskAdvisorAbout": {"placeholders": {"topic": {"type": "String"}}},
+  "partsCouponCheckFailed": "Couldn't check the code. Check your connection and try again.",
   "partsSortPriceDesc": "Price: high → low",
   "partsSortPriceAsc": "Price: low → high",
+  "partsDiscountPct": "{pct}% off",
+  "@partsDiscountPct": {
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
   "partsSortNo": "Part number",
-  "partsInStock": "IN STOCK",
-  "partsOutOfStock": "ON ORDER",
-  "partsDetailHint": "Genuine part with dealer warranty. Online payment is coming with the payment module — meanwhile you can buy this part from any Hassan Jameel branch.",
+  "partsInStock": "In stock",
+  "partsOutOfStock": "On order",
+  "partsDetailHint": "Genuine part with dealer warranty. Add it to your cart and pick it up at a Hassan Jameel branch.",
   "protTitle": "Protection & shading",
   "protSubtitle": "Pick your car to load the available packages.",
   "protPickToStart": "Pick your vehicle to start",
@@ -420,6 +674,8 @@
   "protBranch": "Branch",
   "protPickDate": "Pick a date",
   "protNoHours": "No available hours on this day — pick another date.",
+  "hoursLoadFailed": "We couldn't load the times for this day.",
+  "hoursLoadFailedRetry": "Couldn't load times · Try again",
   "protBooked": "Your booking was received — our service team will contact you to confirm.",
   "protConfirmBooking": "Confirm booking",
   "acGoodMorning": "Good morning",
@@ -427,12 +683,12 @@
   "acGoodEvening": "Good evening",
   "acGreetingSub": "Your vehicles are ready for your next journey.",
   "acCarInService": "Your car is in service",
-  "acCarReady": "Your car is ready for pickup 🎉",
+  "acCarReady": "Your car is ready for pickup",
   "acStageReceived": "Received",
   "acStageInProgress": "In progress",
-  "acStageQuality": "Quality check",
+  "acStageQuality": "Final check",
   "acStageReady": "Ready",
-  "acStagePayment": "Payment",
+  "acStagePayment": "Awaiting payment",
   "acAmountDue": "Amount due",
   "acSadad": "Sadad no.",
   "acUpcomingBooking": "Upcoming service appointment",
@@ -440,24 +696,24 @@
   "acNoCarsTitle": "Add your car and follow everything about it",
   "acNoCarsSub": "Maintenance, bookings, invoices and offers made for your car — all in one place.",
   "acMyGarage": "My garage",
-  "acAddCarShort": "ADD CAR",
+  "acAddCarShort": "Add car",
   "acAddCarTitle": "Add your car",
-  "acAddCarSub": "Own a car already? Register it with its VIN. Looking for one? Browse the store.",
-  "acHaveCar": "I own a car — register it",
-  "acNoCar": "I don't have one — browse cars",
+  "acAddCarSub": "Own a car? Register it with its VIN. Looking for one? Browse the store.",
+  "acHaveCar": "I have a car, register it",
+  "acNoCar": "I don't have a car, browse cars",
   "acAddCarCta": "Add my car",
   "acAddCarDone": "Your car was added to your garage.",
   "acVin": "VIN (chassis number)",
-  "acVinHelp": "17 characters — find it on the registration card",
+  "acVinHelp": "17 characters, on the registration card",
   "acPlateOptional": "Plate no. (optional)",
   "acAliasOptional": "Car name (optional)",
   "acDuplicateVin": "This VIN is already in your garage.",
-  "acInvalidVin": "Please complete the fields — the VIN must be 17 characters.",
+  "acInvalidVin": "Complete the VIN: it must be 17 characters.",
   "acUpdateMeter": "Update odometer",
   "acCurrentKm": "Current reading",
   "acInvalidReading": "Please enter a valid reading.",
-  "acLowerReading": "The reading can't be lower than the last recorded one ({latest} KM).",
-  "acLastBranchReading": "Last documented reading: {km} KM",
+  "acLowerReading": "The reading can't be lower than the last recorded one, {latest} km.",
+  "acLastBranchReading": "Last documented reading: {km} km",
   "@acLastBranchReading": {
     "placeholders": {
       "km": {
@@ -473,13 +729,15 @@
     }
   },
   "acChipReady": "Ready",
-  "acNextShort": "Next service {km} KM",
+  "acNextShort": "Next service {km} km",
   "@acNextShort": {
     "placeholders": {
-      "km": {"type": "String"}
+      "km": {
+        "type": "String"
+      }
     }
   },
-  "acNextPm": "Next maintenance at {next} KM — about {remaining} KM to go",
+  "acNextPm": "Next maintenance at {next} km — about {remaining} km to go",
   "@acNextPm": {
     "placeholders": {
       "next": {
@@ -490,7 +748,7 @@
       }
     }
   },
-  "acPmOverdue": "Maintenance overdue — the {next} KM service is due now",
+  "acPmOverdue": "Your {next} km service is due",
   "@acPmOverdue": {
     "placeholders": {
       "next": {
@@ -500,7 +758,7 @@
   },
   "acPmNeedsReading": "Enter your odometer reading to find the right maintenance",
   "acPmNoPlan": "No maintenance plan is available for this model yet.",
-  "acOdometerLine": "Odometer: {km} KM ({source})",
+  "acOdometerLine": "Odometer: {km} km ({source})",
   "@acOdometerLine": {
     "placeholders": {
       "km": {
@@ -537,9 +795,28 @@
   "notifTitle": "Notifications",
   "notifClear": "Clear all",
   "notifEmpty": "No notifications yet.",
+  "notifLoadFailed": "Couldn't load your notifications. Check your connection and try again.",
   "newsTitle": "News",
   "newsSubtitle": "Latest launches, events and announcements.",
   "newsEmpty": "No news yet.",
+  "newsReadTime": "{n, plural, =1{1 min read} other{{n} min read}}",
+  "@newsReadTime": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "newsTextSize": "Text size",
+  "newsNext": "Next: {title}",
+  "@newsNext": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "newsLatest": "Latest",
   "contactTitle": "Contact us",
   "contactSubtitle": "Pick a branch and send us a message — our team will reach out.",
   "contactOpenMaps": "Open in Google Maps",
@@ -558,7 +835,7 @@
   "finStageApproved": "Approved",
   "finStageRejected": "Not approved",
   "trackTitle": "Service tracking",
-  "trackLive": "LIVE",
+  "trackLive": "Live",
   "trackReconnecting": "Reconnecting…",
   "trackEmpty": "No cars in the workshop right now — when your car is checked in, you'll follow it live here.",
   "acAllServicesSub": "Everything Hassan Jameel offers, one tap away.",
@@ -593,7 +870,10 @@
   "calThu": "Thu",
   "calFri": "Fri",
   "calSat": "Sat",
-  "calAvailable": "Available",
+  "calAvailable": "Selected",
+  "@calSlotsCount": {"placeholders": {"count": {"type": "int"}}},
+  "calSlotsCount": "{count, plural, =1{1 slot} other{{count} slots}}",
+  "calFull": "Full",
   "calHoliday": "Holiday",
   "calUnavailable": "Unavailable",
   "mbSubService": "Sub-service",
@@ -605,10 +885,17 @@
   "payMethodTitle": "Payment method",
   "payTinting": "Tinting grade",
   "payConfirm": "Confirm & proceed to payment",
-  "paySuccess": "Payment confirmed — your reservation is booked. 🎉",
+  "paySuccess": "Payment confirmed — your reservation is booked.",
   "payFailed": "Payment was not completed — you can try again.",
+  "payStartFailed": "We couldn't start the payment, and nothing was charged. Please try again.",
+  "payOutOfStock": "This package is not available at the branch right now, and nothing was charged. Please choose another package or try again later.",
+  "reserveNotOnline": "This car is not available for online reservation right now. Please contact us or pick another car.",
+  "payPending": "We received your payment and are confirming it. Please don't pay again — it will show as paid once it is confirmed.",
   "paySadad": "Pay via Sadad with this number:",
   "payGatewayTitle": "Secure payment",
+  "protVinLabel": "Chassis number (VIN)",
+  "protVinHelper": "Needed to create your order. You can find it on the registration card.",
+  "protVinError": "Enter a valid 17-character VIN.",
   "payMyfatoorahTag": "Card / Apple Pay / STC Pay",
   "payTabbyTag": "Split in 4 — no interest",
   "payTamaraTag": "Split up to 12 — sharia-compliant",
@@ -628,7 +915,7 @@
   "profileOn": "On",
   "profileOff": "Off",
   "profilePersonal": "Personal data",
-  "acActiveBadge": "ACTIVE",
+  "acActiveBadge": "Active",
   "svcProtectionSub": "Premium window film and body protection.",
   "svcFinanceSub": "Flexible plans for your next upgrade.",
   "svcOffersSub": "Latest vehicle and maintenance offers.",
@@ -639,9 +926,9 @@
   "svcNewsSub": "The latest Hassan Jameel news.",
   "svcContactSub": "Our branches and ways to reach us.",
   "svcTrackingSub": "Follow your car in the workshop, live.",
-  "protPopular": "POPULAR",
+  "protPopular": "Popular",
   "protSelectPackage": "Select Package",
-  "offersClaim": "Claim Offer Now",
+  "offersClaim": "Claim offer now",
   "protChoose": "Select",
   "protWhyTitle": "Why choose our services?",
   "protWhyUv": "UV Protection",
@@ -652,7 +939,7 @@
   "protWhyInstallSub": "By certified technicians.",
   "protWhyWarranty": "Guaranteed Quality",
   "protWhyWarrantySub": "Warranty on all services.",
-  "protBookNow": "Book Appointment Now",
+  "protBookNow": "Book appointment now",
   "protSelectedCar": "Selected car",
   "protPlate": "Plate number",
   "protOtherModel": "Choose another model",
@@ -677,6 +964,10 @@
   "pcCheckout": "Checkout",
   "pcContinue": "Continue shopping",
   "pcRemove": "Remove",
+  "pcStockMax": "{n} available now",
+  "@pcStockMax": {"placeholders": {"n": {"type": "int"}}},
+  "pcStockRestLater": "{n} available now · the rest in {days, plural, =1{1 day} other{{days} days}}",
+  "@pcStockRestLater": {"placeholders": {"n": {"type": "int"}, "days": {"type": "int"}}},
   "pcAddToCart": "Add to cart",
   "pcInCart": "In cart",
   "pcQty": "Quantity",
@@ -698,17 +989,25 @@
   "pcPayFailed": "Payment was not completed. Please try again.",
   "pcAdded": "Added to cart",
   "pcViewCart": "View cart",
-  "ucTitle": "Trusted Used Cars",
-  "ucSubtitle": "Cars listed by their owners — some inspected by Hassan Jameel for your peace of mind.",
+  "ucTitle": "Used cars",
+  "ucSubtitle": "Cars listed by their owners, some inspected at Hassan Jameel for your peace of mind.",
+  "ucFilterAll": "All",
+  "ucFilterInspected": "Inspected",
+  "ucFilterUnder80k": "Under 80k km",
+  "ucFilter2022": "2022 & newer",
+  "ucFilterNoMatch": "No cars match this filter.",
   "ucSellCta": "List your car",
   "ucEmpty": "No cars listed right now.",
+  "ucLoadFailed": "We couldn't load the used cars.",
+  "ucDetailLoadFailed": "We couldn't load this car's details.",
+  "ucCarNotFound": "This car is no longer listed. It may have been sold.",
   "ucInspected": "Inspected by Hassan Jameel",
   "ucPriceOnContact": "Price on contact",
   "ucKm": "km",
   "ucWhatsapp": "Contact to buy via WhatsApp",
   "ucCarInfo": "Car information",
   "ucInspectionTitle": "Full car inspection",
-  "ucInspectionSub": "A thorough check of every part.",
+  "ucInspectionSub": "A thorough check of every part of the car at Hassan Jameel.",
   "ucSafety": "Safety",
   "ucComfort": "Comfort",
   "ucTech": "Technology",
@@ -726,7 +1025,7 @@
   "ucOrigin": "Origin",
   "ucLicenseDuration": "License duration",
   "ucNotes": "Notes",
-  "ucAddTitle": "Add your used car",
+  "ucAddTitle": "List your used car",
   "ucStepOwner": "Owner",
   "ucStepCar": "Car",
   "ucStepSpecs": "Specifications",
@@ -738,13 +1037,92 @@
   "ucModelName": "Model / trim",
   "ucBodyType": "Body type",
   "ucPrice": "Price (optional)",
-  "ucChassis": "Chassis number",
+  "ucChassis": "Chassis number (VIN)",
   "ucLicenseNo": "Plate / license number",
   "ucLicenseExpiry": "License expiry",
+  "ucLicenseYearsUnit": "{count, plural, =1{year} other{years}}",
+  "@ucLicenseYearsUnit": {
+    "description": "Unit after the licence duration number (Sell4: «3 سنوات»).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "ucReqInspection": "Request a Hassan Jameel inspection",
   "ucAddPhotos": "Add car photos",
   "ucSubmit": "Submit",
   "ucSubmitted": "Request received! We will review the details and contact you on approval.",
+  "ucRefNo": "Request no. {ref}",
+  "@ucRefNo": {
+    "placeholders": {
+      "ref": {
+        "type": "String"
+      }
+    }
+  },
+  "ucInspOk": "Sound",
+  "ucInspIssues": "{count} notes",
+  "@ucInspIssues": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ucInspectedAt": "Inspected at Hassan Jameel",
+  "ucInspectedShort": "Inspected",
+  "ucDetailTitle": "Car details",
+  "ucContactNote": "The seller replies to you directly. We suggest viewing the car at a Hassan Jameel branch.",
+  "ucFeatures": "Features",
+  "ucSellerNotes": "Seller notes:",
+  "ucStepOf": "Step {step} of {total} · {name}",
+  "@ucStepOf": {
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ucIntroOwner": "We review your details and contact you before your car is published.",
+  "ucMileageKm": "Mileage (km)",
+  "ucPriceHint": "Leave it empty to show “Price on contact”.",
+  "ucNotesOptional": "Notes (optional)",
+  "ucReqInspectionSub": "Your car gets an “Inspected” badge after the inspection",
+  "ucIntroPhotos": "Add clear photos from every side. Good photos attract buyers faster.",
+  "ucPhotosAdded": "{count} photos added",
+  "@ucPhotosAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ucIntroReview": "Review the details before sending. You can go back to any step with “Back”.",
+  "ucInspectionRow": "Hassan Jameel inspection",
+  "ucRequested": "Requested",
+  "ucNotRequested": "Not requested",
+  "ucConsent": "By sending, you agree that Hassan Jameel reviews your car details before publishing.",
+  "ucSentTitle": "Request received",
+  "ucSentBody": "We will review the details of {car} and contact you on your mobile once approved.",
+  "@ucSentBody": {
+    "placeholders": {
+      "car": {
+        "type": "String"
+      }
+    }
+  },
+  "ucSentBodyGeneric": "We will review your car details and contact you on your mobile once approved.",
+  "ucPickDate": "Pick a date",
+  "ucRemovePhoto": "Remove photo",
+  "favFrom": "From",
+  "favAvailableNow": "Available now",
   "trkHubTitle": "Order tracking",
   "trkAll": "All",
   "trkKindMaintenance": "Maintenance",
@@ -766,11 +1144,11 @@
   "trkRateTitle": "How did we do?",
   "trkRateBody": "Your car is delivered. Rate the service — it takes a minute.",
   "trkRateCta": "Rate the service",
-  "evalTitle": "Service evaluation",
-  "evalNote": "Anything else you'd like to add?",
-  "evalNoteHint": "Your notes (optional)",
+  "evalTitle": "Rate your visit",
+  "evalNote": "Would you like to add a note? (optional)",
+  "evalNoteHint": "e.g. The advisor was very helpful",
   "evalTellUs": "Tell us more",
-  "evalSubmit": "Submit evaluation",
+  "evalSubmit": "Send rating",
   "evalMissingAnswers": "Please answer all required questions.",
   "evalThanksTitle": "Thank you!",
   "evalThanksBody": "Your evaluation has been recorded. We value your feedback.",
@@ -779,7 +1157,7 @@
   "mbuyType": "Purchase type",
   "mbuyOnline": "Online",
   "mbuyOrder": "Purchase order",
-  "mbuyFastReserve": "Fast reserve",
+  "mbuyFastReserve": "Quick purchase",
   "mbuyCash": "Cash",
   "mbuyDelivery": "Delivery method",
   "mbuyBranch": "Branch pickup",
@@ -823,7 +1201,7 @@
   "pfAccountType": "Account type",
   "pfPhone": "Phone number",
   "pfEmail": "Email",
-  "pfPhoneExists": "Phone number already in use",
+  "pfPhoneExists": "This mobile number is already used by another account",
   "pfEmailExists": "Email already in use",
   "pfIdentityExists": "Identity number already in use",
   "pfOldPassword": "Current password",
@@ -884,9 +1262,9 @@
   "finAbsher": "Autofill from Absher",
   "finAbsherOtp": "Verification code",
   "finAbsherId": "Identity number",
-  "finAbsherMobile": "Mobile (5xxxxxxxx)",
-  "finAbsherBirth": "Date of birth",
-  "finAbsherSend": "Send verification code",
+  "finAbsherMobile": "Mobile number",
+  "finAbsherBirth": "Date of birth (month and year)",
+  "finAbsherSend": "Send the verification code",
   "finAbsherConfirm": "Confirm",
   "finAbsherFilled": "Details filled from Absher",
   "finDocs": "Required documents",
@@ -903,6 +1281,11 @@
   "finUploaded": "Attached",
   "finPickFile": "Choose a file (image or PDF)",
   "finFileTooBig": "Max 4 MB",
+  "docTakePhoto": "Take a photo",
+  "docFromPhotos": "Choose from photos",
+  "docFromFiles": "File (PDF or image)",
+  "docTooBigTakePhoto": "The file is over 4 MB. Take a photo of the document or pick it from your photos and it will be resized automatically.",
+  "docPickFailed": "Couldn't open the camera or photos. Check the permissions in Settings.",
   "finIncome": "Net monthly income",
   "finFirstPayOptional": "Down payment (optional)",
   "finLastPay": "Final payment",
@@ -982,7 +1365,7 @@
   "contactPopWhatsApp": "WhatsApp chat",
   "contactPopCall": "Call us",
   "osOrderDetails": "Order details",
-  "osInclVat": "Including Value Added Tax",
+  "osInclVat": "Including value added tax",
   "osExteriorColor": "Exterior color",
   "osInnerColor": "Inner color",
   "osTotal": "Total",
@@ -995,21 +1378,21 @@
   "linkPrivacy": "privacy policy",
   "termsPrefix": "I have read the ",
   "termsJoin": " and ",
-  "termsSuffix": ".",
-  "finReqLearnTitle": "What are the financing requirements & required documents?",
+  "termsSuffix": " and agree to them.",
+  "finReqLearnTitle": "Finance requirements & documents",
   "finReqLearnMore": "Learn more",
-  "finReqDialogReqs": "Financing requirements:",
-  "finReqDialogDocs": "Required documents:",
+  "finReqDialogReqs": "Finance requirements",
+  "finReqDialogDocs": "Required documents",
   "finReqSaudi": "Saudi",
   "finReqResident": "Resident",
-  "finReqAge": "Client age from 21 years",
-  "finReqWorkDuration": "Employment duration of 95 days",
+  "finReqAge": "Applicant aged 21 or over",
+  "finReqWorkDuration": "At least 95 days in your current job",
   "finReqSalarySaudi": "Salary from SAR 3,000",
   "finReqSalaryResident": "Salary from SAR 5,000",
   "finReqDoc1": "Valid national ID",
   "finReqDoc2": "Valid driving license",
-  "finReqDoc3": "Recent GOSI (insurance) print — no older than 10 days",
-  "finReqDoc4": "Salary certificate attested by the Chamber of Commerce — no older than 2 months",
+  "finReqDoc3": "GOSI print, no older than 10 days",
+  "finReqDoc4": "Salary certificate attested by the Chamber of Commerce, no older than 2 months",
   "finReqDoc5": "Bank statement for the last 3 months",
   "cpcTitle": "Complete your purchase",
   "cpcDepositBanner": "Your deposit is received and your car is reserved. Continue the purchase steps below.",
@@ -1018,7 +1401,7 @@
   "cpcStepContract": "Contract & signature",
   "cpcStepDelivery": "Delivery scheduling",
   "cpcStepPayment": "Remaining payment",
-  "cpcProtectionHint": "Choose any protection & shading packages to add to your car (optional).",
+  "cpcProtectionHint": "We fit it before delivery; its price is added to the remaining amount.",
   "cpcNoPackages": "No protection packages are available for this vehicle. You can continue without adding any.",
   "cpcNoneSelected": "None selected",
   "cpcSelectedCount": "{count} selected",
@@ -1038,19 +1421,19 @@
   "cpcSelectionDone": "Your selection is noted — the next steps will be completed with our team.",
   "cpcCompletePurchase": "Complete purchase",
   "cpcBack": "Back",
-  "cpcSignInFirst": "Sign in to continue your car purchase steps.",
-  "cpcContractTitle": "Sales contract & signature",
+  "cpcSignInFirst": "Sign in to follow the steps of your car purchase.",
+  "cpcContractTitle": "Sales contract",
   "cpcAddons": "Add-ons:",
   "cpcContractPreparing": "Creating your sales order and preparing the contract, please don't close this screen…",
   "cpcContractFailed": "Could not create the sales order.",
   "cpcContractReady": "Your sales contract is ready.",
-  "cpcViewContract": "View contract (PDF)",
+  "cpcViewContract": "Read the contract (PDF)",
   "cpcAgreeContract": "I agree to the terms & conditions of the sales contract.",
   "cpcAgreeFirst": "Please agree to the terms first.",
   "cpcNoIdentity": "Your account has no valid identity number.",
   "cpcSignAbsher": "Sign with Absher",
-  "cpcSignOtpHint": "Enter the Absher verification code sent to your phone",
-  "cpcSignConfirm": "Confirm signature",
+  "cpcSignOtpHint": "We sent a verification code to the phone registered in Absher",
+  "cpcSignConfirm": "Sign the contract",
   "cpcSignResend": "Resend code",
   "cpcSignSendFailed": "Couldn't send the verification code, try again.",
   "cpcSignInvalidOtp": "Invalid verification code.",
@@ -1060,9 +1443,9 @@
   "cpcContinue": "Continue",
   "cpcDeliveryHint": "Choose a date and time to receive your car.",
   "cpcDeliveryLoading": "Loading delivery scheduling…",
-  "cpcDeliveryNotReady": "Delivery scheduling will open once your order is confirmed (usually within one working day). You can continue to payment now and schedule delivery later.",
+  "cpcDeliveryNotReady": "Delivery scheduling will open once your order is confirmed. You can continue to payment now and schedule delivery later.",
   "cpcDeliveryDate": "Date",
-  "cpcDeliveryTimes": "Available times",
+  "cpcDeliveryTimes": "Time",
   "cpcDeliveryNoSlots": "No available times on this day. Try another date.",
   "cpcDeliveryBooked": "Delivery slot booked",
   "cpcDeliveryBookFailed": "Couldn't book the slot, try again.",
@@ -1085,11 +1468,2851 @@
   "cpcTestPaid": "Purchase completed (test mode)",
   "cpcTestPaidHint": "All steps passed successfully without a real charge.",
   "offersFinancingBy": "Financing by",
+  "offersRateLabel": "Finance rate",
+  "offersDefaultMonths": "months, default term",
+  "offersMaxMonths": "months, maximum",
   "pfDeleteNote": "Warning: this will permanently delete your account and hide all your data — it cannot be undone from the app.",
   "pfDeleteDialogTitle": "Delete account?",
   "pfDeleteDialogBody": "Are you sure you want to delete your account? Your data will be hidden from the app and this cannot be undone.",
   "pfCancel": "Cancel",
   "osGrade": "Grade",
   "osModelYear": "Model year",
-  "osVehicleSpecs": "Vehicle specifications"
+  "osVehicleSpecs": "Vehicle specifications",
+  "secFingerprint": "Fingerprint",
+  "secDevicePasscode": "device passcode",
+  "secLockTitle": "App locked",
+  "secUnlockReason": "Unlock Hassan Jameel",
+  "secUnlockWith": "Unlock with {method}",
+  "@secUnlockWith": {
+    "placeholders": {
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "secEnableReason": "Confirm it's you to turn on the lock",
+  "secPromptTitle": "Use {method} next time",
+  "@secPromptTitle": {
+    "placeholders": {
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "secPromptBody": "Open the app with a glance or a touch instead of a code. Your data stays on this phone.",
+  "secPromptEnable": "Use {method}",
+  "@secPromptEnable": {
+    "placeholders": {
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "secPromptLater": "Not now",
+  "pushPrimerTitle": "Know the moment your car is ready",
+  "pushPrimerBody": "Service reminders, your car's workshop stage and invoices. Offers only if you turn them on.",
+  "pushPrimerAllow": "Turn on notifications",
+  "wdNextService": "Next service",
+  "wdKmLeft": "km left",
+  "wdOverdue": "Service overdue",
+  "wdNeedsReading": "Update your odometer",
+  "wdInWorkshop": "Your car is in the workshop",
+  "wdReadyToPay": "Invoice ready to pay",
+  "woReadyForPickup": "The car is ready for pickup",
+  "woPayAtPickup": "Pay now and pick it up straight away, or pay at pickup.",
+  "wdBookService": "Book service",
+  "wdSignIn": "Sign in to see your car",
+  "wdNoCar": "Add your car",
+  "wdUpcomingBooking": "Your next visit",
+  "wdStageReceived": "Received",
+  "wdStageInProgress": "In progress",
+  "wdStageQualityCheck": "Final check",
+  "wdStageReady": "Ready for pickup",
+  "wdStagePayment": "Awaiting payment",
+  "stAccount": "Account",
+  "stAccountDetails": "My details and cars",
+  "stSecurity": "Security and privacy",
+  "stSecurityFooter": "When on, the app asks for you whenever you come back after the set time.",
+  "stLockWith": "Lock with {method}",
+  "@stLockWith": {
+    "placeholders": {
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "stLockUnavailable": "App lock (not available on this phone)",
+  "stLockAfter": "Require unlock",
+  "stLockImmediately": "Immediately",
+  "stLockAfterMinutes": "{count, plural, =1{After 1 minute} other{After {count} minutes}}",
+  "@stLockAfterMinutes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stPrivacyShield": "Hide content in the app switcher",
+  "stNotifications": "Notifications",
+  "stNotifFooter": "Safety and recall notices always reach you.",
+  "stNotifSystemOff": "Notifications are off on this phone",
+  "stTurnOn": "Turn on",
+  "stNotifService": "Service and my car",
+  "stNotifPayments": "Approvals and payments",
+  "stNotifOrders": "Orders and finance",
+  "stNotifMarketing": "Offers and news",
+  "stLiveActivity": "Live tracking on the Lock Screen",
+  "stLiveProgress": "Follow my car in notifications",
+  "stAppearance": "Appearance and language",
+  "stTheme": "Appearance",
+  "stThemeSystem": "Automatic",
+  "stThemeLight": "Light",
+  "stThemeDark": "Dark",
+  "stLangSystem": "Auto",
+  "stLanguage": "Language",
+  "stFeedback": "Touch",
+  "stHaptics": "Haptic feedback",
+  "stHapticsFooter": "A short tap confirms adding to cart, paying and booking.",
+  "stWidgets": "Widgets",
+  "stAddWidget": "Add your car widget",
+  "stWidgetIntro": "The widget shows your car, the next service and your car's workshop stage without opening the app.",
+  "stWidgetIos1": "Touch and hold an empty area of your Home Screen until the apps jiggle.",
+  "stWidgetIos2": "Tap Edit, then Add Widget.",
+  "stWidgetIos3": "Search for Hassan Jameel and pick a size.",
+  "stWidgetIos4": "You can add it to the Lock Screen too, and it shows up in CarPlay automatically.",
+  "stWidgetAndroid1": "Touch and hold an empty area of your Home screen.",
+  "stWidgetAndroid2": "Tap Widgets, then Hassan Jameel.",
+  "stWidgetAndroid3": "Drag the widget where you want it.",
+  "stPrivacy": "Privacy and data",
+  "stPrivacyPolicy": "Privacy policy",
+  "stClearCache": "Clear temporary data",
+  "stCacheCleared": "Temporary data cleared",
+  "stDeleteAccount": "Delete account",
+  "stAbout": "About",
+  "stRateApp": "Rate the app",
+  "stContactUs": "Contact us",
+  "stTerms": "Terms and conditions",
+  "stOpenSourceLicenses": "Open-source licenses",
+  "stVersion": "Version",
+  "stSignOutConfirm": "Sign out of this phone?",
+  "storeTitle": "Store",
+  "navHome": "Home",
+  "navOnlineCars": "Online cars",
+  "navSectionStore": "Store sections",
+  "navSectionAccount": "Account",
+  "navTools": "Tools",
+  "navSearchApp": "Search the app",
+  "navSections": "Sections",
+  "navCtxNotifKinds": "Notification types",
+  "navCtxOrdersFilter": "Filter orders",
+  "navCollapseSidebar": "Collapse sidebar",
+  "navExpandSidebar": "Expand sidebar",
+  "storeSub": "Cars, maintenance, protection and parts",
+  "storeSvcCars": "Cars",
+  "storeSvcProtection": "Protection",
+  "storeSvcMaintenance": "Service",
+  "storeSvcUsed": "Used",
+  "storeSvcFinance": "Finance",
+  "storeSvcParts": "Parts",
+  "partsCategories": "Categories",
+  "pfMyCarsOrders": "My cars & orders",
+  "pfHelp": "Help",
+  "modelRequestQuote": "Request a quote",
+  "acPmTitle": "{km} km service",
+  "acPmLeft": "{km} km left",
+  "acLastVisit": "Last visit {date}",
+  "@acPmTitle": {
+    "placeholders": {
+      "km": {
+        "type": "String"
+      }
+    }
+  },
+  "@acPmLeft": {
+    "placeholders": {
+      "km": {
+        "type": "String"
+      }
+    }
+  },
+  "@acLastVisit": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "pfEdit": "Edit",
+  "trkTabActive": "Active",
+  "trkTabDone": "Completed",
+  "trkFinanceTitle": "Finance request · {bank}",
+  "@trkFinanceTitle": {
+    "placeholders": {
+      "bank": {
+        "type": "String"
+      }
+    }
+  },
+  "acAddCarQuick": "Add a car in seconds",
+  "acAddCarCardSub": "Photograph the registration card or enter the VIN, and we fetch the details and service history automatically.",
+  "acAddCarCardCta": "Scan registration",
+  "mbChange": "Change",
+  "mbSlotTaken": "This time was just booked. Please pick another time.",
+  "mbStepOfTotal": "Step {step} of {total}",
+  "@mbStepOfTotal": {
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "mbTime": "Time",
+  "finAbsherSub": "Name, ID number and mobile",
+  "finReqNo": "Request no. {id}",
+  "@finReqNo": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "notifToday": "Today",
+  "notifThisWeek": "This week",
+  "notifEarlier": "Earlier",
+  "stNavStyle": "Navigation bar",
+  "stGlass": "Liquid glass",
+  "stClassic": "Classic",
+  "stGlassHint": "Liquid glass is the default; it switches to classic automatically when Increase Contrast is on.",
+  "storeSearchHint": "Search for a car, part or package",
+  "storeSearchCars": "Cars",
+  "storeSearchParts": "Parts",
+  "storeSearchServices": "Services",
+  "storeSearchEmpty": "No results — try another word.",
+  "storeBuyOnline": "Buy online",
+  "storeBuyOnlineSub": "Ready cars, clear prices",
+  "storeProtectionSub": "Fitted at the branch, by appointment",
+  "storePartsSub": "Genuine and guaranteed",
+  "modelsAll": "All models",
+  "modelsCount": "{count} models",
+  "@modelsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "a11yBranches": "Branches",
+  "a11yRemoveFavorite": "Remove from favourites",
+  "a11yIncrease": "Increase",
+  "a11yDecrease": "Decrease",
+  "a11yShowPassword": "Show password",
+  "a11yHidePassword": "Hide password",
+  "dashInWorkshop": "In the workshop now",
+  "dashModelYear": "Model year",
+  "dashFullTracking": "Full tracking",
+  "dashContactSub": "Your branch and advisor",
+  "dashMessage": "Message",
+  "ghReadyOnline": "Ready to buy online",
+  "ghRegisterAddCar": "Sign up and add your car",
+  "ghRegisterAddCarSub": "Service reminders, live workshop tracking and offers for your car.",
+  "storeAllModels": "All models",
+  "storeNoOnlineCars": "No online cars right now",
+  "storeNoOnlineCarsBody": "Browse all models or used cars.",
+  "storeNoModels": "No models to show right now",
+  "storeFromShort": "From",
+  "storeOfferEyebrow": "Store offer",
+  "storeOfferDaysLeft": "{count, plural, =0{Ends today} =1{1 day left} other{{count} days left}}",
+  "@storeOfferDaysLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "storePartsMine": "Genuine parts for your car",
+  "storePartsMineSub": "Matched to your car's model and year",
+  "storePartsOther": "Another car?",
+  "storePartsOtherSub": "Choose the model and year to see matching parts",
+  "storePartsSubFit": "Genuine and matched to your car",
+  "storeProtectionSubLong": "Fitted at the branch at a time you choose",
+  "storeUsedCars": "Used cars",
+  "pmTitle": "Payment method",
+  "pmSecure": "Secure payment via MyFatoorah",
+  "pmApplePay": "Apple Pay",
+  "pmApplePaySub": "With a touch of Face ID",
+  "pmCard": "mada or credit card",
+  "pmCardSub": "mada, Visa or Mastercard",
+  "pmStcPay": "STC Pay",
+  "pmStcPaySub": "From your wallet with your mobile number",
+  "pmBnpl": "Split it, interest-free",
+  "pmBnplSub": "4 payments × {amount} with Tabby · or 3 with Tamara",
+  "@pmBnplSub": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "pmSadad": "SADAD",
+  "pmSadadSub": "A bill number you pay from your bank app within 24 hours",
+  "pmUnavailable": "Not available here",
+  "pmWhyDeposit": "The car deposit is paid at once to secure your reservation",
+  "pmWhyCar": "To pay for the car in instalments, request bank financing",
+  "pmWhyNoPath": "Not supported for this order yet",
+  "pmWhyBnplPaused": "Instalments are paused for this order",
+  "pmTabbyChip": "Tabby · 4 payments",
+  "pmTamaraChip": "Tamara · 3 payments",
+  "pmCtaCard": "Pay {amount} by card",
+  "@pmCtaCard": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "pmCtaStcPay": "Pay {amount} with STC Pay",
+  "@pmCtaStcPay": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "pmCtaTabby": "Pay {amount} with Tabby",
+  "@pmCtaTabby": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "pmCtaTamara": "Pay {amount} with Tamara",
+  "@pmCtaTamara": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "pmCtaSadad": "Issue a SADAD number for {amount}",
+  "@pmCtaSadad": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "pmApplePayButton": "Pay with",
+  "pmApplePayButtonLabel": "Pay with Apple Pay",
+  "pmTotalVat": "Total incl. VAT",
+  "pmStripTitle": "Accepted payment methods",
+  "pmStripBnplNote": "Interest-free instalments are not available here · {why}",
+  "@pmStripBnplNote": {
+    "placeholders": {
+      "why": {
+        "type": "String"
+      }
+    }
+  },
+  "pmScreenTitle": "Payment methods",
+  "pmScreenIntro": "Pay the way that suits you. Every payment is secure and encrypted through MyFatoorah, and we issue a tax invoice once you pay.",
+  "pmHowApplePay": "With Face ID from your device wallet",
+  "pmHowCard": "Save your card for next time",
+  "pmHowBnpl": "4 payments with Tabby or 3 with Tamara",
+  "pmWhereTitle": "Where each method works",
+  "pmColParts": "Parts",
+  "pmColService": "Services",
+  "pmColDeposit": "Car deposit",
+  "pmColCar": "Car balance",
+  "pmAvailable": "Available",
+  "pmNotAvailable": "Not available",
+  "pmScreenNote": "The car deposit is paid at once to secure your reservation. To pay for the car itself in instalments, request financing from a bank through the app.",
+  "pmFinanceCta": "Request financing for your car",
+  "pmDepositToday": "Deposit today",
+  "pmPayNow": "You pay now",
+  "trkEmptyActiveTitle": "No current orders",
+  "trkEmptyActiveBody": "When you book a service, order parts or apply for finance, you can follow it here step by step.",
+  "trkEmptyBook": "Book a service",
+  "trkEmptyShowDone": "View completed orders",
+  "trkEmptyDoneTitle": "No completed orders",
+  "trkEmptyDoneBody": "Your orders appear here once they are complete.",
+  "todayWorkOrder": "Work order {no}",
+  "@todayWorkOrder": {
+    "placeholders": {
+      "no": {
+        "type": "String"
+      }
+    }
+  },
+  "hmPartsForMyCar": "Parts for my car",
+  "protPkgDetails": "Package details",
+  "protPickInstallTime": "Choose a fitting time",
+  "pfEditMyData": "Edit my details",
+  "pfBranchesContact": "Branches & contact",
+  "pfComplaints": "Complaints & feedback",
+  "pfCarsCount": "{count, plural, =0{No cars} =1{1 car} other{{count} cars}}",
+  "pfNewCount": "{count} new",
+  "@pfCarsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@pfNewCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mhNotesTitle": "Maintenance notes & details",
+  "mhJourneyTitle": "Your service journey",
+  "mhJourney1": "Book your visit",
+  "mhJourney1Sub": "Pick the service and a time that suits you",
+  "mhJourney2": "We inspect your car",
+  "mhJourney2Sub": "Our technicians check it carefully and thoroughly",
+  "mhJourney3": "We service it",
+  "mhJourney3Sub": "With genuine parts — we ask before any extra item",
+  "mhJourney4": "Collect your car",
+  "mhJourney4Sub": "Pay in the app and pick it up ready",
+  "notifFilterAll": "All",
+  "notifFilterService": "Service",
+  "notifFilterPayments": "Payments",
+  "notifFilterOrders": "Orders",
+  "notifFilterOffers": "Offers",
+  "notifFilterEmpty": "Nothing in this category.",
+  "notifActionTrackCar": "Track the car",
+  "notifActionViewBooking": "View booking",
+  "notifActionViewOffer": "View offer",
+  "notifActionViewInvoice": "View invoice",
+  "notifActionViewReply": "View reply",
+  "notifActionRateVisit": "Rate the visit",
+  "notifActionViewModel": "Discover it",
+  "notifKindApproval": "Awaiting your decision",
+  "notifKindCarStatus": "Car status",
+  "notifKindCarReceived": "Car received",
+  "notifKindReply": "Reply to your feedback",
+  "notifKindBooking": "Booking",
+  "notifKindRating": "Visit rating",
+  "notifKindOffer": "Offer",
+  "notifKindPayment": "Payments",
+  "notifKindLaunch": "New arrival",
+  "notifKindGreeting": "Greetings",
+  "notifKindGeneral": "Notification",
+  "notifDetailEmpty": "Select a notification to see its details",
+  "notifDetailRef": "Reference",
+  "finReqNew": "Apply for new finance",
+  "finReqEmptyBody": "Pick your car and bank, and we follow your request with you step by step until the bank replies.",
+  "finReqStepOf": "Step {n} of {total}: {stage}",
+  "@finReqStepOf": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "stage": {
+        "type": "String"
+      }
+    }
+  },
+  "csHowToBuy": "How would you like to buy?",
+  "csPurchaseMethod": "Purchase method",
+  "csCashTitle": "Cash with deposit",
+  "csDeposit": "Deposit",
+  "csRefundable": "fully refundable",
+  "csFinanceTitle": "Finance",
+  "csFinanceSub": "Offers from {count} banks",
+  "csFinanceSubNoBanks": "Get a preliminary approval",
+  "csCallbackTitle": "Request a call",
+  "csCallbackSub": "An advisor calls you",
+  "csReserveCta": "Buy it",
+  "csFinanceCta": "Start",
+  "csCallbackCta": "Request",
+  "csNextReserve": "Buy it now",
+  "csNextFinance": "Start finance request",
+  "csNextCallback": "Request a call",
+  "@csFinanceSub": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ccEmptyTitle": "No cars in your cart",
+  "ccEmptyBody": "Pick a car in the store, buy it with a refundable deposit, and follow the purchase steps in My orders.",
+  "ccBrowseCars": "Browse cars",
+  "ccTrackReserved": "Bought a car? Track it in My orders",
+  "csDoneTitle": "We received your request",
+  "csDoneContact": "Our advisor calls you during working hours",
+  "csDoneRef": "Request number",
+  "qsTitle": "Your quote request is in",
+  "qsBody": "A sales advisor will call you during working hours with the price and availability.",
+  "qsModelYear": "{year} model",
+  "@qsModelYear": {"placeholders": {"year": {"type": "String"}}},
+  "qsBackToModels": "Back to the models",
+  "csDoneFinanceHint": "Want to start now? You can submit the full finance request in the app.",
+  "csBackToStore": "Back to the store",
+  "csApplyFinance": "Apply for finance",
+  "csReserveTitle": "Complete the purchase",
+  "partsGuestTitle": "Choose your car",
+  "partsGuestSubtitle": "We'll show only the parts that fit it.",
+  "partsGuestModel": "Model",
+  "partsGuestYear": "Model year",
+  "partsGuestTrim": "Trim",
+  "partsGuestNoMatch": "We couldn't find a parts code for this model and year. Browse all parts or search by part number.",
+  "partsGuestSearchByNo": "Know the part number? Search with it",
+  "partsGuestSignIn": "Sign in and we'll pick your car",
+  "partsGuestSignInHint": "And see the parts that fit your registered car",
+  "partsGuestShow": "Show parts for {car}",
+  "@partsGuestShow": {
+    "placeholders": {
+      "car": {
+        "type": "String"
+      }
+    }
+  },
+  "partsGuestPickFirst": "Choose your car's model",
+  "partsGuestBrowseAll": "Browse all parts",
+  "partsGuestChange": "Change",
+  "offersForAnotherCar": "Another car",
+  "offersCoveredByOffer": "Covered by the offer",
+  "finApplyTitle": "Finance request",
+  "finSelectedBank": "Selected bank",
+  "finChangeBank": "Change",
+  "finEstimateLine": "Estimated {amount} a month · rate {rate}",
+  "@finEstimateLine": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "finPrevious": "Previous",
+  "finStepDone": "done",
+  "signUpOneStepTitle": "Create your account in one step",
+  "signUpOneStepSubtitle": "We need your mobile, ID number and birth date to verify you with Absher. You can add your car later.",
+  "signUpCodeTitle": "Enter the verification code",
+  "signUpSendCode": "Send verification code",
+  "iaOffersForCar": "Offers for your car",
+  "iaAllOffers": "All offers",
+  "iaStoreCarsSub": "Buy online at a clear price, or browse every model",
+  "iaSegOnline": "Online",
+  "iaSegOnlineCount": "Online · {count}",
+  "@iaSegOnlineCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "iaSegUsed": "Used",
+  "iaStoreMaintSub": "Book a visit or pick a package",
+  "iaBookMaint": "Book a service visit",
+  "iaBookMaintSub": "Pick the branch and time that suit you",
+  "iaMaintPackages": "Periodic service packages",
+  "iaMaintPackagesSub": "A fixed price per mileage",
+  "iaStoreOffers": "Store offers",
+  "iaGuestCarTitle": "Add your car and track its service",
+  "iaGuestCarBody": "Sign in for service reminders and live workshop tracking",
+  "iaOrdAll": "All",
+  "iaOrdAllCount": "All · {count}",
+  "@iaOrdAllCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "iaOrdMaint": "Service",
+  "iaOrdPurchase": "Purchase",
+  "iaOrdFinance": "Finance",
+  "iaOrdParts": "Parts",
+  "iaJumpTo": "Jump to {section}",
+  "@iaJumpTo": {
+    "placeholders": {
+      "section": {
+        "type": "String"
+      }
+    }
+  },
+  "iaOrdersSignInTitle": "Sign in to follow your orders",
+  "iaOrdersSignInBody": "Track your car's service, purchases and finance requests in one place.",
+  "iaSignIn": "Sign in",
+  "protZoneBumper": "Front bumper",
+  "protZoneHood": "Hood",
+  "protZoneMirrors": "Mirrors",
+  "protZoneWindshield": "Windshield",
+  "protZoneSideWindows": "Side windows",
+  "protZoneRearGlass": "Rear glass",
+  "protZoneHandles": "Door handles",
+  "protZoneSides": "Shoulders and sides",
+  "protZoneWheels": "Wheels",
+  "protZoneRoof": "Roof",
+  "protZoneTrunk": "Trunk",
+  "protLegendOn": "Protected",
+  "protLegendOff": "Not covered",
+  "protCoversParts": "Protects {count} parts",
+  "@protCoversParts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "protFullBody": "Full body",
+  "protWarrantyYears": "{years}-year warranty",
+  "@protWarrantyYears": {
+    "placeholders": {
+      "years": {
+        "type": "int"
+      }
+    }
+  },
+  "protCoverageOf": "{name} coverage",
+  "@protCoverageOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "protPartsProtected": "parts protected",
+  "protCarProtects": "{name} protects: {zones}",
+  "@protCarProtects": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "zones": {
+        "type": "String"
+      }
+    }
+  },
+  "protCarNotCovered": "Not covered: {zones}",
+  "@protCarNotCovered": {
+    "placeholders": {
+      "zones": {
+        "type": "String"
+      }
+    }
+  },
+  "protChooseLevel": "Choose a protection level",
+  "protCompare": "Compare packages",
+  "protAllIncluded": "Everything included",
+  "protTaxInstall": "VAT included · fitted in one day",
+  "protTaxBranchInstall": "VAT included · fitted at the branch",
+  "protFrom": "From",
+  "protForYourCar": "For your car",
+  "protTintOnly": "Heat tint only",
+  "protTintOnlySub": "Pick a shade and preview it first",
+  "protInstallSub": "Fitted at the branch at a time you choose",
+  "protVatNote": "Prices include 15% VAT; the price shown is the price you pay.",
+  "protTintSub": "See the shade before it's fitted",
+  "protTintTitle": "Heat tint",
+  "protTintWith": "With tint {pct}%",
+  "@protTintWith": {
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
+  "protTintWithout": "No tint",
+  "protTintDarkness": "Darkness",
+  "protTintVltNote": "% = light that passes through",
+  "protTintLight": "Light",
+  "protTintMedium": "Medium",
+  "protTintDark": "Dark",
+  "protTintDarkest": "Darkest",
+  "protTintClear": "Clear",
+  "protTintVeryDark": "Very dark",
+  "protTintChoose": "Choose a tint grade",
+  "protTintApproxNote": "Percentages are approximate and vary by film type",
+  "protTintRear": "Rear windows and back glass",
+  "protTintRearSub": "At the chosen shade",
+  "protTintFrontSides": "Front side windows",
+  "protTintFrontSidesSub": "Clear heat film only",
+  "protTintWindshield": "Windshield strip",
+  "protTintWindshieldSub": "Clear top strip",
+  "protTintShaded": "Tinted",
+  "protTintNone": "None",
+  "protTintShowBefore": "Show without tint",
+  "protTintShowAfter": "Show with tint",
+  "protTintSplit": "Comparison divider",
+  "protTintPreviewNote": "Approximate preview; the final shade is chosen at the branch.",
+  "protTintNoService": "No tint service is available for this model yet.",
+  "protTintSelected": "Tinted:",
+  "protSpecWarranty": "Warranty",
+  "protSpecParts": "Protected parts",
+  "protSpecYears": "{years} years",
+  "@protSpecYears": {
+    "placeholders": {
+      "years": {
+        "type": "int"
+      }
+    }
+  },
+  "protWarrantyCardTitle": "Written warranty",
+  "protWarrantyCardBody": "Up to {years} years of warranty as the package states; the certificate comes with your car.",
+  "@protWarrantyCardBody": {
+    "placeholders": {
+      "years": {
+        "type": "int"
+      }
+    }
+  },
+  "protDayTitle": "Installation day",
+  "protDayStep1": "Drop-off at the branch",
+  "protDayStep2": "Wash and surface prep",
+  "protDayStep3": "Film and coating install",
+  "protDayStep4": "Quality check and handover",
+  "protOnCar": "On {car}",
+  "@protOnCar": {
+    "placeholders": {
+      "car": {
+        "type": "String"
+      }
+    }
+  },
+  "protHeroWith": "With the coating: water beads off and light scratches heal",
+  "protHeroWithout": "Unprotected",
+  "protIncludedTitle": "What's included",
+  "mxPaying": "Paying…",
+  "mxPaid": "Paid",
+  "mxReminderAdded": "Reminder added",
+  "mxReminderAddedSub": "We will remind you before your visit",
+  "mxSkip": "Skip",
+  "mxBookingConfirmed": "Appointment confirmed",
+  "foldStageOf": "Stage {n} of {total}",
+  "@foldStageOf": {
+    "description": "Tabletop fold glance: current workshop stage out of all stages",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "hmOdoLast": "Last reading {km} km",
+  "hmOdoUpdate": "Update odometer",
+  "hmPmLeftSentence": "{km} km left.",
+  "partsMatchedFor": "Parts matched to",
+  "partsMatchedForMyCar": "Parts that fit your car",
+  "partsPaneHint": "Picking a part opens its details in this pane; back returns you to the list.",
+  "partsMatchedA11y": "Parts matched to {car}, change car",
+  "partsMatchedChip": "Fits {car}",
+  "partsCountForCar": "{count} parts for your car",
+  "partsInCartOne": "In your cart: {name} × {qty}",
+  "partsInCartMany": "In your cart: {count} parts",
+  "reservePrefilled": "We filled this in from your account — you can edit it.",
+  "modelNotifyOnline": "Notify me when it’s available online",
+  "modelNotifyOnlineSub": "We’ll send you a notification when it can be bought",
+  "csDoneCallOn": "We’ll call you on",
+  "buyDoneInvoice": "Tax invoice (PDF)",
+  "buyDoneCalendar": "Add the appointment to your calendar",
+  "buyDoneDirections": "Directions to the branch",
+  "buyDoneViewOrder": "View order",
+  "buyDoneHome": "Go to home",
+  "buyDoneCalendarTitle": "Collect your car",
+  "cartShopParts": "Shop spare parts",
+  "cartEmptyBody": "Add parts that fit your car, or choose your next car from the store.",
+  "cartEmptyBodyCar": "Add parts that fit your {forCar}, or choose your next car from the store.",
+  "@cartEmptyBodyCar": {
+    "placeholders": {
+      "forCar": {
+        "type": "String"
+      }
+    }
+  },
+  "protDiffFront": "Front stone-chip protection",
+  "protDiffParts": "{name} {count} parts",
+  "@protDiffParts": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "mbDoneTitle": "Booking confirmed",
+  "mbAddToCalendar": "Add to calendar",
+  "mbDirections": "Directions to the branch",
+  "mbChangeOrCancel": "Change or cancel the appointment",
+  "mbBrandDealer": "Hassan Jameel",
+  "mbOpenFailed": "Couldn't open the app",
+  "jcPaidTitle": "Payment received, thank you",
+  "jcOrderNo": "Work order {no}",
+  "refBookingNo": "Booking {no}",
+  "refReceptionNo": "Reception {no}",
+  "jcPickupTitle": "Pick up your car at the branch",
+  "jcPickupSub": "No need to visit the cashier",
+  "jcTaxInvoice": "Tax invoice",
+  "fhSubtitle": "Compare bank offers, apply in the app, and get an initial reply.",
+  "fhFixedRate": "Fixed {rate} a year",
+  "@fhFixedRate": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "fhAllCars": "All cars",
+  "fhUnderMonthly": "Monthly under",
+  "fhHybrid": "Hybrid",
+  "fhRowTerms": "{pct}% down · {months} months",
+  "@fhRowTerms": {
+    "placeholders": {
+      "pct": {
+        "type": "String"
+      },
+      "months": {
+        "type": "String"
+      }
+    }
+  },
+  "fhPerMonth": "per month",
+  "fhStart": "Start finance application",
+  "fhCallMeTitle": "Prefer that we call you?",
+  "fhCallMeBody": "A finance advisor helps you choose a bank",
+  "fhClose": "Close",
+  "fhCalcTitle": "Calculate your installment",
+  "fhCalcMonthly": "Monthly installment",
+  "fhCalcTerms": "{months} months · fixed {rate} with {bank}",
+  "@fhCalcTerms": {
+    "placeholders": {
+      "months": {
+        "type": "String"
+      },
+      "rate": {
+        "type": "String"
+      },
+      "bank": {
+        "type": "String"
+      }
+    }
+  },
+  "fhCalcDown": "Down payment",
+  "fhCalcPeriod": "Term in months",
+  "fhCalcFixedMargin": "Fixed margin {rate}",
+  "@fhCalcFixedMargin": {"placeholders": {"rate": {"type": "String"}}},
+  "fhStartWithBank": "Apply for finance with {bank}",
+  "@fhStartWithBank": {"placeholders": {"bank": {"type": "String"}}},
+  "fhCalcBank": "Bank",
+  "fhCalcLast": "Final payment",
+  "fhCalcNote": "An initial estimate; the bank sets the final installment after approval.",
+  "fhCalcAdvisor": "Prefer an advisor to call you?",
+  "fhLeadTitle": "Request a call",
+  "fhLeadHeading": "A finance advisor will call you",
+  "fhLeadBody": "Leave your number and the advisor will help you choose the right bank and installment. No documents needed now.",
+  "fhLeadCarTerms": "{bank} · {months} months",
+  "@fhLeadCarTerms": {
+    "placeholders": {
+      "bank": {
+        "type": "String"
+      },
+      "months": {
+        "type": "String"
+      }
+    }
+  },
+  "fhLeadEstimate": "per month (estimate)",
+  "fhLeadName": "Name",
+  "fhLeadPhone": "Mobile number",
+  "fhLeadTime": "Best time to call",
+  "fhLeadMorning": "Morning",
+  "fhLeadEvening": "Evening",
+  "fhLeadReady": "Ready now?",
+  "fhLeadFull": "Submit the full finance application",
+  "fhLeadSubmit": "Request the call",
+  "fhLeadSentTitle": "We received your request",
+  "fhLeadSentBody": "A finance advisor will call you at the time you chose.",
+  "fhLeadNameError": "Enter your name",
+  "fhLeadPhoneError": "Enter a valid mobile number starting with 5",
+  "fhLeadFailed": "Couldn't send the request. Please try again.",
+  "cpnsTitle": "My coupons",
+  "cpnsOff": "off",
+  "cpnsUse": "Use it",
+  "cpnsUseLabel": "Use coupon {code}",
+  "@cpnsUseLabel": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "cpnsCodeLabel": "Coupon code",
+  "cpnsCodeHint": "Enter the code",
+  "cpnsApply": "Apply",
+  "cpnsApplied": "Coupon {code} added to your coupons",
+  "@cpnsApplied": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "cpnsInvalid": "This code is invalid or has expired. Check it and try again.",
+  "cpnsExpiresIn": "{count, plural, =0{Expires today} =1{Expires in 1 day} other{Expires in {count} days}}",
+  "@cpnsExpiresIn": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cpnsForVehicle": "for your {name}",
+  "@cpnsForVehicle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cpnsMinOrder": "On orders over",
+  "cpnsEmptyTitle": "No coupons yet",
+  "cpnsEmptyBody": "Coupons you receive from Hassan Jameel will appear here.",
+  "cpnsCopied": "Code {code} copied",
+  "@cpnsCopied": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "cpnsErrorTitle": "Couldn't load your coupons",
+  "cpnsRetry": "Try again",
+  "cpnsRemindMe": "Remind me before it ends",
+  "cpnsReminderTitle": "Your coupon ends tomorrow: {name}",
+  "@cpnsReminderTitle": {"placeholders": {"name": {"type": "String"}}},
+  "pcFromBranch": "From the branch",
+  "pcPickupFree": "Free",
+  "pcDelivery": "Home delivery",
+  "pcDeliveryByAddress": "Fee depends on address",
+  "pcCity": "City",
+  "pcAddress": "Address",
+  "pcGetQuote": "Get the delivery fee",
+  "pcDeliveryFee": "Delivery fee",
+  "pcDeliveryUnavailable": "Delivery isn't available to this address yet",
+  "mhForYourCar": "For your",
+  "mhDueService": "{km} km service",
+  "mhKmLeft": "{km} km left",
+  "mhPackageItems": "Package items",
+  "mhRowPeriodic": "Periodic maintenance",
+  "mhRowPeriodicSub": "On the Toyota schedule",
+  "mhRowRepair": "Inspection and repair",
+  "mhRowRepairSub": "A noise, a dashboard warning or a leak",
+  "mhRowPickup": "Car pickup and delivery",
+  "mhRowPickupSub": "Within Al Khobar and Dammam",
+  "mhRowCurrentVisit": "Your current visit",
+  "stLockRequired": "Asked again: {when}",
+  "@stLockRequired": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "pfFavCount": "{count} saved",
+  "@pfFavCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pfCoupons": "My coupons",
+  "trlTitle": "Car tracking",
+  "trlOrderNo": "Work order {no}",
+  "@trlOrderNo": {
+    "placeholders": {
+      "no": {
+        "type": "String"
+      }
+    }
+  },
+  "trlUpdatedNow": "Updated just now",
+  "trlUpdatedMins": "{n, plural, =1{Updated a minute ago} other{Updated {n} minutes ago}}",
+  "@trlUpdatedMins": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "trlStageReceived": "Received",
+  "trlStageInProgress": "In progress",
+  "trlStageFinalCheck": "Final check",
+  "trlStageReady": "Ready for pickup",
+  "trlStagePayPickup": "Payment and pickup",
+  "trlNow": "Now",
+  "trlExpected": "Expected {time}",
+  "@trlExpected": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "trlDueSoFar": "Due so far",
+  "trlVatIncluded": "VAT included",
+  "trlItemsCount": "{n, plural, =1{1 item} other{{n} items}}",
+  "@trlItemsCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "trlAdvisorRole": "{name}, service advisor",
+  "@trlAdvisorRole": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "trlAdvisor": "Service advisor",
+  "trlAdvisorContactBranch": "Contact the branch",
+  "trlAdvisorReplies": "Usually replies within {n} minutes",
+  "@trlAdvisorReplies": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "trlCallAdvisor": "Call the advisor",
+  "trlWhatsAdvisor": "Message the advisor on WhatsApp",
+  "trlNotFound": "We couldn't find this work order. It may be complete or closed.",
+  "trlLoadError": "Couldn't load your car's status.",
+  "trlStageNow": "{stage} now",
+  "@trlStageNow": {
+    "placeholders": {
+      "stage": {
+        "type": "String"
+      }
+    }
+  },
+  "trlReadyAt": "Ready {time}",
+  "@trlReadyAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "wsdAwaiting": "Awaiting your decision",
+  "wsdSuggested": "The technician suggests: {text}",
+  "@wsdSuggested": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "wsdKeepsEta": "Doesn't change the ready time",
+  "wsdReview": "Review and decide",
+  "wsdSheetLabel": "Extra item awaiting your decision",
+  "wsdLinesTitle": "Work order items",
+  "wsdLineDone": "Done",
+  "wsdLineApproved": "Approved",
+  "wsdLineRejected": "Declined",
+  "wsdFree": "Free",
+  "wsdTotalIfApproved": "Total if you approve",
+  "wsdTotalIfRejected": "Total if you decline",
+  "wsdFootnote": "The technician won't start this item without your approval, and the ready time stays the same.",
+  "wsdReject": "Decline item",
+  "wsdApprove": "Approve · {amount}",
+  "@wsdApprove": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "wsdClose": "Close",
+  "wsdCarSeg": "Car",
+  "wsdPhoto": "Technician's photo of the item",
+  "wsdApprovedTitle": "You approved replacing the {text}",
+  "@wsdApprovedTitle": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "wsdApprovedBody": "We added it to the work order. The ready time is still {time}.",
+  "@wsdApprovedBody": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "wsdApprovedBodyNoEta": "We added it to the work order. The ready time hasn't changed.",
+  "wsdRejectedTitle": "We won't replace the {text} this time",
+  "@wsdRejectedTitle": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "wsdRejectedBody": "We saved the technician's note in your car's file and will remind you on your next visit.",
+  "wsdUndo": "Undo",
+  "wsdVatLine": "Includes 15% VAT",
+  "wsdDueVat": "Amount due · VAT included",
+  "wsdPayHint": "Pay now and pick up your car without waiting",
+  "wsdReviewPay": "Review the invoice and pay {amount}",
+  "@wsdReviewPay": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "wsdPay": "Pay {amount}",
+  "@wsdPay": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "wsdError": "Couldn't save your decision. Please try again.",
+  "wsdConflict": "The technician has already started this item, so the decision can't change now.",
+  "pkgTitle": "Maintenance packages",
+  "pkgForCar": "For your car",
+  "pkgChange": "Change",
+  "pkgMileage": "Mileage",
+  "pkgPackageKm": "{km} km package",
+  "@pkgPackageKm": {
+    "placeholders": {
+      "km": {
+        "type": "String"
+      }
+    }
+  },
+  "pkgDueForCar": "Due for your car",
+  "pkgTierGroup": "Package level",
+  "pkgPricesNote": "Prices include VAT; the price shown is the price you pay.",
+  "pkgBookTier": "Book the {tier} package · {amount}",
+  "@pkgBookTier": {
+    "placeholders": {
+      "tier": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "pkgBook": "Book a service appointment",
+  "pkgPickCar": "Choose your car",
+  "pkgReplace": "Replace",
+  "pkgInspect": "Inspect",
+  "contactCallCenter": "Call our customer centre",
+  "contactCallHours": "During working hours",
+  "contactWhatsApp": "WhatsApp",
+  "contactWhatsAppSub": "Reach us during working hours",
+  "contactCantOpenTitle": "Can't place the call on this device",
+  "contactCantOpenBody": "Copy the number and call from your phone, or message us on WhatsApp.",
+  "contactCopyNumber": "Copy number",
+  "helpWithThis": "Need help with this?",
+  "helpCallCare": "Call customer care",
+  "helpWaAbout": "Hello, I need help with {topic}",
+  "@helpWaAbout": {"placeholders": {"topic": {"type": "String"}}},
+  "helpOrderRef": "order no. {ref}",
+  "@helpOrderRef": {"placeholders": {"ref": {"type": "String"}}},
+  "waHelloAbout": "Hello, I'm contacting you about: {topic}",
+  "@waHelloAbout": {"placeholders": {"topic": {"type": "String"}}},
+  "waJobOrder": "Job order {no}",
+  "@waJobOrder": {"placeholders": {"no": {"type": "String"}}},
+  "waPlate": "Plate {plate}",
+  "@waPlate": {"placeholders": {"plate": {"type": "String"}}},
+  "waUsedCarAbout": "Hello, I'm interested in your listed car: {title}",
+  "@waUsedCarAbout": {"placeholders": {"title": {"type": "String"}}},
+  "contactFormSub": "We reply by email or phone",
+  "contactBranchesShort": "Branches",
+  "cmpSubmitShort": "Send feedback or a complaint",
+  "cmpTrackShort": "Follow up on your earlier feedback",
+  "secLockSubtitle": "Unlock with {method} to continue.",
+  "@secLockSubtitle": {
+    "placeholders": {
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "secOtpFallback": "Sign in with a verification code",
+  "wnTitle": "What's new in this update",
+  "wnItemLockScreen": "Follow your car in the workshop from the Lock Screen",
+  "wnItemFaceId": "Sign in with Face ID, no password",
+  "wnItemApprove": "Approve repairs and pay in the app",
+  "wnSkip": "Skip",
+  "wnStart": "Start",
+  "signUpFullName": "Full name",
+  "signUpFullNameHint": "e.g. Abdullah Alqahtani",
+  "signUpIdentityLabel": "National ID or Iqama number",
+  "signUpIdentityHint": "10 digits",
+  "signUpTerms": "By creating an account you agree to the terms and privacy policy.",
+  "signUpWithApple": "Sign up with Apple",
+  "newsForYou": "For you",
+  "newsMostRead": "Most read",
+  "notifSettingsA11y": "Notification settings",
+  "protTaxTint": "VAT included · two hours at the branch",
+  "mhRowPeriodicSubLexus": "On the Lexus schedule",
+  "mhKmOverdue": "{km} km overdue",
+  "hmLive": "Live",
+  "hmWorkOrderNo": "Work order {no}",
+  "@hmWorkOrderNo": {
+    "placeholders": {
+      "no": {
+        "type": "String"
+      }
+    }
+  },
+  "hmCarNowIn": "{car} is now in",
+  "@hmCarNowIn": {
+    "placeholders": {
+      "car": {
+        "type": "String"
+      }
+    }
+  },
+  "hmYourNamedCarNowIn": "Your {car} is now at",
+  "@hmYourNamedCarNowIn": {"placeholders": {"car": {"type": "String"}}},
+  "hmYourCarNowIn": "Your car is now in",
+  "hmDetails": "Details",
+  "hmVisitOn": "Visit {date}",
+  "@hmVisitOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "hmCarsInWorkshop": "{count, plural, other{{count} cars in the workshop}}",
+  "@hmCarsInWorkshop": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hmSwipeToSwitch": "Swipe to switch",
+  "hmStageNow0": "Reception",
+  "hmStageNow1": "Under repair",
+  "hmStageNow2": "Final check",
+  "hmStageNow3": "Ready for pickup",
+  "hmStageNow4": "Awaiting payment",
+  "hmCouponsSection": "Exclusive coupons",
+  "hmCodeCopied": "Code {code} copied",
+  "@hmCodeCopied": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "hmCopyCode": "Copy code {code}",
+  "@hmCopyCode": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "cpnsEmptyBodyRedeem": "Coupons you receive from Hassan Jameel will appear here. Have a code? Enter it above.",
+  "cpnsYours": "Your coupons",
+  "cpnsAddedNow": "Just added",
+  "cpnsBrowseOffers": "Browse offers",
+  "cpnsWhereToFind": "You'll find codes in Hassan Jameel messages or on the offer cards on Home. The discount applies in the cart or at payment.",
+  "partsCountInCat": "{count} parts in {cat}",
+  "calNew": "New",
+  "calCurrent": "Current",
+  "rsTitle": "Reschedule",
+  "rsCurrent": "Your current appointment",
+  "rsPickTime": "{day} · pick a time",
+  "rsConfirm": "Confirm the new time",
+  "rsCancel": "Cancel booking",
+  "rsCancelQ": "Cancel the booking on {when}?",
+  "rsCancelSub": "You can book again at any time.",
+  "rsKeep": "Keep the booking",
+  "rsNoHours": "No available times on this day.",
+  "rsDone": "Your appointment was rescheduled successfully.",
+  "rsCancelled": "Booking cancelled",
+  "rsFailed": "Could not update the booking. Please try again.",
+  "rsSameDayNotAllowed": "This service can't be moved to today — pick a day from tomorrow.",
+  "rsCancelFailed": "Could not cancel the booking. Please try again.",
+  "evalLater": "Later",
+  "evalLow": "Not satisfied",
+  "evalHigh": "Very satisfied",
+  "evalNext": "Next",
+  "evalStep": "Question {n} of {total}",
+  "hmBookWithOffer": "Book with the offer",
+  "hmStartFinance": "Start a finance request",
+  "hmSendRequest": "Send request",
+  "hmSendRequestFin": "Send the request",
+  "hmMeterKm": "Odometer (km)",
+  "hmPrefDate": "Preferred date",
+  "hmPrefTime": "Preferred time",
+  "hmConsentHint": "Accept the privacy policy at the bottom of the form to send your request",
+  "mbStepCarService": "Car and service",
+  "mbStepWhen": "Appointment",
+  "mbSecCar": "Car",
+  "mbSecService": "Service",
+  "mbOtherCar": "Another car",
+  "mbNextWhen": "Next: pick a time",
+  "mbNextCar": "Next: car details",
+  "mbConfirm": "Confirm booking",
+  "stSignOutBody": "Your cars and orders stay saved in your account for when you sign in again.",
+  "stLockTimeoutFooter": "When on, the app asks for {method} whenever you come back after the set time.",
+  "@stLockTimeoutFooter": {
+    "placeholders": {
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "rsDoneTitle": "Your appointment was moved",
+  "rsDoneBody": "We moved your booking to the new time; everything else stays the same.",
+  "rsNewWhen": "Your new appointment",
+  "ordGuestTitle": "Sign in to follow your orders",
+  "ordGuestBody": "Follow your car's service, purchase, finance and parts orders in one place.",
+  "ordGuestSignUp": "Create an account",
+  "fwHelp": "Help: contact us",
+  "fwDownPct": "Down payment {pct}%",
+  "@fwDownPct": {
+    "placeholders": {
+      "pct": {
+        "type": "String"
+      }
+    }
+  },
+  "fwChooseBank": "Choose the bank",
+  "fwEditPayments": "Edit payments",
+  "fwLowest": "Lowest installment",
+  "lmLowestAmong": "{count, plural, =1{With 1 bank} other{Lowest instalment across {count} banks}}",
+  "@lmLowestAmong": {"placeholders": {"count": {"type": "int"}}},
+  "lmWithBank": "with {bank}",
+  "@lmWithBank": {"placeholders": {"bank": {"type": "String"}}},
+  "lmTermMonths": "{months} months",
+  "@lmTermMonths": {"placeholders": {"months": {"type": "int"}}},
+  "lmDownPct": "{pct} down",
+  "@lmDownPct": {"placeholders": {"pct": {"type": "String"}}},
+  "lmBalloonPct": "{pct} final payment",
+  "@lmBalloonPct": {"placeholders": {"pct": {"type": "String"}}},
+  "lmEstimateNote": "Estimated instalment — the bank sets the final figure",
+  "lmInfoTitle": "Expected monthly instalment",
+  "lmInfoHint": "Instalment details",
+  "lmPerMonthShort": "/mo",
+  "lmPreferInstalments": "Prefer instalments?",
+  "lmBanksCount": "{count, plural, =1{1 bank} other{{count} banks}}",
+  "@lmBanksCount": {"placeholders": {"count": {"type": "int"}}},
+  "lmLowestTotal": "Lowest total cost",
+  "lmOfferWith": "with the {bank} offer",
+  "@lmOfferWith": {"placeholders": {"bank": {"type": "String"}}},
+  "lmOfferSaves": "Below the lowest regular bank instalment by",
+  "lmOfferNotLowest": "Lower instalment available with {bank}:",
+  "@lmOfferNotLowest": {"placeholders": {"bank": {"type": "String"}}},
+  "lmSortLowestMonthly": "Lowest monthly",
+  "lmNoBankForCar": "No bank finances this car right now",
+  "lmBaseTrim": "Base trim",
+  "fwBankTerms": "Fixed {rate} · {months} months",
+  "@fwBankTerms": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      },
+      "months": {
+        "type": "String"
+      }
+    }
+  },
+  "fwEstimateNote": "Estimated figures; the bank sets the final installment after approval.",
+  "fwAbsher": "Fill in from Absher",
+  "fwCustType": "Customer type",
+  "fwIndividual": "Individual",
+  "fwCompany": "Company",
+  "fwNameAr": "Name in Arabic",
+  "fwNameEn": "Name in English",
+  "fwNationalId": "National ID number",
+  "fwGender": "Gender",
+  "fwMale": "Male",
+  "fwFemale": "Female",
+  "fwCity": "City",
+  "fwWhatsapp": "Send me request updates on WhatsApp",
+  "fwJobTitle": "Job title",
+  "fwNetSalary": "Net monthly salary",
+  "fwQuestionsTitle": "Four questions the bank asks",
+  "fwQSimah": "Do you have arrears recorded with SIMAH?",
+  "fwQFines": "Do you have unpaid traffic fines?",
+  "fwFinesAmount": "Fines amount",
+  "fwQMortgage": "Do you have a mortgage?",
+  "fwQOther": "Do you have other financial obligations?",
+  "fwNo": "No",
+  "fwYes": "Yes",
+  "fwSalaryBank": "Bank your salary is paid into",
+  "fwDocsTitle": "Required documents",
+  "fwDocsHint": "Optional for now; attaching them speeds up your request. A PDF or photo, up to 4 MB each.",
+  "fwDocGosi": "GOSI certificate",
+  "fwDocStatement": "Bank statement, last 3 months",
+  "fwAttach": "Attach",
+  "fwChangeDoc": "Change {doc}",
+  "@fwChangeDoc": {
+    "placeholders": {
+      "doc": {
+        "type": "String"
+      }
+    }
+  },
+  "fwAttachDoc": "Attach {doc}",
+  "@fwAttachDoc": {
+    "placeholders": {
+      "doc": {
+        "type": "String"
+      }
+    }
+  },
+  "fwNote": "Note for the finance advisor (optional)",
+  "fwNoteHint": "e.g. I prefer a call after 4:00 pm",
+  "fwConsent": "I agree to share my data with the bank to review the request",
+  "fwAttachedCount": "{n} of {total} documents attached",
+  "@fwAttachedCount": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "fwSend": "Send the finance request",
+  "fwSentTitle": "We sent your finance request",
+  "fwSentRef": "Request {ref} · initial reply to follow",
+  "@fwSentRef": {
+    "placeholders": {
+      "ref": {
+        "type": "String"
+      }
+    }
+  },
+  "fwSentNoRef": "Initial reply to follow",
+  "fwWhatNext": "What happens now?",
+  "fwT1": "You sent the request",
+  "fwToday": "Today",
+  "fwT2": "Document review",
+  "fwT2s": "A finance advisor reviews them",
+  "fwT3": "Initial approval",
+  "fwT3s": "The bank sends it",
+  "fwT4": "Contract signing and delivery",
+  "fwT4s": "We set the delivery date with you",
+  "fwTrack": "Track your request",
+  "fwNameError": "Enter your name",
+  "fwPhoneError": "Enter a valid mobile number",
+  "fwIncomeError": "Enter your net salary",
+  "frWaitingDoc": "Waiting for a document",
+  "frInReview": "In review",
+  "frBankAsked": "The bank asked for {doc}.",
+  "@frBankAsked": {
+    "placeholders": {
+      "doc": {
+        "type": "String"
+      }
+    }
+  },
+  "frAttachDoc": "Attach {doc}",
+  "@frAttachDoc": {
+    "placeholders": {
+      "doc": {
+        "type": "String"
+      }
+    }
+  },
+  "frDocSent": "We sent the document to the bank",
+  "frDocFailed": "Couldn't upload the document. Please try again.",
+  "storeOnlineLoading": "Loading cars",
+  "storeUpTo": "Up to",
+  "storeActiveFilters": "Active filters",
+  "storeOnlineNoResults": "No cars match these filters",
+  "storeOnlineNoResultsBody": "Widen the price range or pick another category.",
+  "storeFilterSearchLabel": "Search",
+  "storeFilterSearchHint": "Search for a model…",
+  "storeSearchTitle": "Store search",
+  "storeSearchClear": "Clear search",
+  "storeSearchPartsLoading": "Searching parts…",
+  "storeSearchNoResultsFor": "No results for “{query}”",
+  "@storeSearchNoResultsFor": {"placeholders": {"query": {"type": "String"}}},
+  "storeSearchDidYouMean": "Did you mean:",
+  "storeSearchBrowseInstead": "Browse instead",
+  "storeSearchNoResults": "No results",
+  "storeSearchNoResultsBody": "Try another word: a car name, a part name or number, or a service like maintenance.",
+  "pickerSearchHint": "Search the list",
+  "pickerNoMatch": "No matches",
+  "calPickDate": "Pick a date",
+  "calNote": "The small number on each day is how many slots are left.",
+  "calPrevMonth": "Previous month",
+  "calNextMonth": "Next month",
+  "methodNeedsSignIn": "Requires sign-in",
+  "reserveSignInTitle": "Sign in first",
+  "reserveSignInBody": "Sign in to finish the quick purchase. We’ll keep your choice and bring you back here.",
+  "reserveOtherMethods": "Other ways to buy",
+  "methodsNotOnline": "This car isn’t available to buy online right now. Request a callback and a sales advisor will help you.",
+  "methodsAcceptHint": "Accept the terms to continue",
+  "formIdentityOrIqama": "National ID or Iqama number",
+  "csFinanceFrom": "From",
+  "csFinanceBanks": "{count} banks",
+  "acRegisterCar": "Register your car",
+  "acAliasHint": "e.g. Family car",
+  "acAddCarDoneTitle": "Your car was added",
+  "acAddCarDoneBody": "{car} is now in My cars. You can book its service and order its parts.",
+  "acAddCarDoneBodyGeneric": "Your car is now in My cars. You can book its service and order its parts.",
+  "acCompleteFields": "Pick the year and the car.",
+  "alHelp": "This name shows in My cars and on Home. Up to 40 characters.",
+  "alSave": "Save",
+  "acMeterHelp": "Branch readings are kept; we show the latest reading with its source.",
+  "acMeterSave": "Save reading",
+  "acNextService": "Next service",
+  "acNextServiceKm": "{km} km service",
+  "acKmLeft": "{km} km left",
+  "acKmOverdue": "{km} km overdue",
+  "acMeterUpdate": "Update",
+  "acMeterUpdateA11y": "Update the odometer reading",
+  "acRenameA11y": "Rename the car",
+  "myCarsCurrent": "Current car",
+  "myCarsCard": "Car card",
+  "myCarsBook": "Book",
+  "myCarsSell": "Sell your car",
+  "myCarsSellSub": "Send its details and photos and we will contact you",
+  "@myCarsWarrantyUntil": {"placeholders": {"date": {"type": "String"}}},
+  "myCarsWarrantyUntil": "Until {date}",
+  "@myCarsNextLine": {"placeholders": {"service": {"type": "String"}, "km": {"type": "String"}}},
+  "myCarsNextLine": "{service} · {km} km left",
+  "acNameCar": "Name the car",
+  "acBookService": "Book a service",
+  "signUpBarTitle": "New account",
+  "forgotBarTitle": "Recover access",
+  "forgotPhoneTitle": "We'll send you a verification code",
+  "protDiffs": "Differences",
+  "protInAllPackages": "In every package",
+  "protOnlyPackage": "{name} only",
+  "@protOnlyPackage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "protAndPackages": "{first} and {last}",
+  "@protAndPackages": {
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
+  "sadadAmountRemaining": "Remaining amount for your car",
+  "sadadAmountDeposit": "Car deposit",
+  "sadadStep1": "Open your bank app and choose “SADAD”.",
+  "sadadStep2": "Enter the number and pay within 24 hours.",
+  "sadadStep3": "We confirm the payment and send you the invoice.",
+  "sadadCopied": "Number copied",
+  "sadadCopy": "Copy number",
+  "gatewayNote": "The payment provider’s page is shown as is inside the app; we come back automatically when the payment completes.",
+  "gatewayMerchant": "Hassan Jameel Motors",
+  "gatewayDepositPurpose": "Reservation deposit",
+  "reserveDepositTitle": "Pay the deposit",
+  "reserveDepositNote": "Fully refundable if you cancel before signing the contract. The rest is paid after signing.",
+  "reserveContinueToPay": "Continue to payment",
+  "depCarPrice": "Car price incl. VAT",
+  "depRemaining": "Remaining after signing",
+  "depNote": "The deposit is deducted from the car price and fully refunded within 5 working days if you cancel before signing the contract.",
+  "depTermsPrefix": "By paying you agree to the",
+  "depTermsLink": "reservation terms",
+  "reservedTitle": "Your car is reserved",
+  "reservedPaid": "Deposit paid",
+  "reservedOrderNo": "Order no.",
+  "reservedNext": "To complete the purchase",
+  "reservedStep1": "Protection & tinting",
+  "reservedStep1Sub": "Pick a package or skip this step",
+  "reservedStep2": "Contract & signing via Absher",
+  "reservedStep2Sub": "E-signature with a code sent to your phone",
+  "reservedStep3": "Delivery appointment",
+  "reservedStep3Sub": "Choose the day and time at the showroom",
+  "reservedStep4": "Pay the remainder",
+  "reservedStep4Sub": "Before the delivery appointment",
+  "reservedLaterNote": "You can continue now or later from “My orders”.",
+  "reservedLater": "Later",
+  "callbackIntro": "Leave your details and a sales advisor will call you during working hours.",
+  "formCarsCount": "Number of cars",
+  "callbackFixErrors": "Fix the highlighted fields to continue",
+  "callbackSubmit": "Request the call",
+  "errPhone9": "The mobile number is 9 digits and starts with 5",
+  "hmCalcInstallment": "Calculate your installment",
+  "hmCalcSub": "Estimate the monthly payment from the down payment and term",
+  "hmFinanceAvailable": "Financing is available on this offer",
+  "brHint": "Pick a branch to open it in Maps.",
+  "brMaps": "Maps",
+  "brAllContact": "All ways to reach us",
+  "brLoadFailed": "Couldn't load the branches.",
+  "brLoading": "Loading branches",
+  "quoteFormLoading": "Loading the form…",
+  "uploadSending": "Uploading photos…",
+  "uploadProgress": "Uploading photos {percent}%",
+  "@uploadProgress": {"placeholders": {"percent": {"type": "String"}}},
+  "uploadCancel": "Cancel",
+  "expiryTitle": "Expiry dates",
+  "expiryCardTitle": "Car reminders",
+  "expiryRegistration": "Registration (Istimara)",
+  "expiryInsurance": "Insurance",
+  "expiryInspection": "Periodic inspection (Fahas)",
+  "expiryDue": "{item} · {car}: expires {date}",
+  "@expiryDue": {"placeholders": {"item": {"type": "String"}, "car": {"type": "String"}, "date": {"type": "String"}}},
+  "expiryPast": "{item} · {car}: expired {date}",
+  "@expiryPast": {"placeholders": {"item": {"type": "String"}, "car": {"type": "String"}, "date": {"type": "String"}}},
+  "expiryEdit": "Edit dates",
+  "expiryNotSet": "Not set",
+  "expiryClear": "Clear",
+  "expirySave": "Save",
+  "expiryHint": "Saved on this phone only. We send you a notification {days} days before each date.",
+  "@expiryHint": {"placeholders": {"days": {"type": "String"}}},
+  "recallTag": "Recall",
+  "recallTagScheduled": "Scheduled",
+  "recallTagScheduledOn": "Scheduled · {date}",
+  "@recallTagScheduledOn": {"placeholders": {"date": {"type": "String"}}},
+  "recallTagHint": "Opens the recall details and booking",
+  "recallSafety": "Safety recall",
+  "recallService": "Service campaign",
+  "recallFreeRepair": "Free repair",
+  "recallStatusOpen": "Open · not repaired yet",
+  "recallStatusScheduled": "Repair booked for {date}",
+  "@recallStatusScheduled": {"placeholders": {"date": {"type": "String"}}},
+  "recallCampaignCode": "Campaign code",
+  "recallAnnounced": "Announced on {date}",
+  "@recallAnnounced": {"placeholders": {"date": {"type": "String"}}},
+  "recallRemedyPending": "The fix isn't available yet. Book and the branch will contact you when it is.",
+  "recallBookFree": "Book the free repair",
+  "recallBook": "Book the repair",
+  "recallBookAgain": "Book another time",
+  "recallBannerSafety": "Safety recall on your {car}",
+  "@recallBannerSafety": {"placeholders": {"car": {"type": "String"}}},
+  "recallBannerNew": "New campaign for your {car}",
+  "@recallBannerNew": {"placeholders": {"car": {"type": "String"}}},
+  "recallDetails": "Details",
+  "recallHide": "Hide",
+  "recallBookedToast": "Repair booked · {date}",
+  "@recallBookedToast": {"placeholders": {"date": {"type": "String"}}},
+  "notifKindRecall": "Recall",
+  "notifActionBookRecall": "Book the free repair",
+  "brRetry": "Try again",
+  "cpcStepsTitle": "Complete the purchase",
+  "cpcProgress": "Step {step} of {total}: {name}",
+  "cpcShortContract": "Contract",
+  "cpcShortDelivery": "Delivery",
+  "cpcShortPayment": "Pay the remainder",
+  "cpcSignInTitle": "Sign in to continue",
+  "cpcNotFoundTitle": "We couldn’t find this reservation",
+  "buyCallDealer": "Call us",
+  "cpcNoProtection": "No protection",
+  "cpcNoProtectionSub": "You can add it later from the store",
+  "cpcAfterDeposit": "Remaining after the deposit",
+  "cpcAfterProtection": "Remaining after protection",
+  "cpcNextContract": "Next: contract",
+  "cpcLineCar": "Car",
+  "cpcTotalVat": "Total incl. VAT",
+  "cpcDepositPaid": "Deposit paid",
+  "cpcRemaining": "Remaining",
+  "cpcSignAbsherTitle": "Sign via Absher",
+  "cpcSignByCode": "Entering the code means you accept the contract",
+  "cpcPayNow": "You pay now",
+  "cpcDeliveryOn": "Delivery {when}",
+  "cpcDoneTitle": "Congratulations, the purchase is complete",
+  "cpcDoneWhen": "We hand over your car {when}",
+  "cpcTotalPaid": "Total paid",
+  "cpcDoneNote": "On delivery day, bring your national ID and we’ll walk you through your car’s features.",
+  "pfPasswordIntro": "Choose a password of at least {count} characters.",
+  "@pfPasswordIntro": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pfOldPasswordLabel": "Current password",
+  "pfOptional": "(optional)",
+  "pfOldPasswordHelper": "Leave it empty if you only sign in with a verification code",
+  "pfContactIntro": "Each field saves on its own. We use your mobile for verification codes and car alerts.",
+  "pfMobileLabel": "Mobile number",
+  "pfSavePhone": "Save mobile",
+  "pfSaveEmail": "Save email",
+  "catSedan": "Sedan",
+  "catSuv": "SUV",
+  "catCoupe": "Coupe",
+  "catCommercial": "Commercial",
+  "catPickup": "Pickup",
+  "catMpv": "MPV",
+  "catHybrid": "Hybrid",
+  "modelsOnRequest": "On request",
+  "modelsInShowroom": "In the showroom · request a quote",
+  "cpcDeliveryNote": "Delivery takes about an hour. Bring your national ID.",
+  "cpcDeliveryConfirmAt": "Confirm delivery: {when}",
+  "finAbsherCardTitle": "Fill in from Absher",
+  "finAbsherIntro": "We fill in your name, ID number and mobile from Absher after verification.",
+  "finAbsherOtpSent": "Enter the verification code Absher sent to {phone}",
+  "finAbsherEdit": "Edit details",
+  "finAbsherBadOtp": "The verification code is wrong. Check it and try again.",
+  "protTintWindowsTitle": "Windows",
+  "protTintWindowsSub": "Choose what to tint",
+  "authPasswordSubtitle": "Enter your account password.",
+  "authSigningInAs": "Signing in as",
+  "authChange": "Change",
+  "forgotNewTitle": "Choose a new password",
+  "forgotNewSubtitle": "We verified your mobile. Choose a password of {count} or more characters.",
+  "@forgotNewSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "forgotStepOf": "Step {step} of {total} · {name}",
+  "@forgotStepOf": {
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "loginPromptTitle": "Sign in to continue",
+  "loginPromptBody": "This service needs an account, so you can follow your bookings and orders in one place.",
+  "loginPromptSignUp": "Create an account",
+  "stWidgetOnIphone": "On iPhone",
+  "stWidgetOnAndroid": "On Android",
+  "stGotIt": "Got it",
+  "pfPhotoHint": "Pinch to zoom · tap anywhere to close",
+  "pfPhotoLabel": "Account photo",
+  "modelTrimsCount": "{count} trims",
+  "modelPriceOnRequest": "Price on request",
+  "modelInShowroom": "Available in the showroom",
+  "cmpPhoto": "Attached photo",
+  "cmpPhotoOf": "Attached photo · {index} of {total}",
+  "@cmpPhotoOf": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "cpcResumeTitle": "Complete buying {car}",
+  "cpcResumeSub": "Deposit paid · next step: protection",
+  "pfGuestTitle": "Welcome to Hassan Jameel",
+  "pfGuestBody": "Sign in to follow your car in the workshop, keep your orders and coupons, and book faster.",
+  "pfGuestBookService": "Book a service",
+  "pcPickupBranch": "Pickup branch",
+  "pcCouponRow": "Coupon",
+  "pcCouponDiscount": "Coupon discount {code}",
+  "pcBranchPickupLine": "Branch pickup",
+  "pcEditContact": "Edit contact details",
+  "mbPickDayFirst": "Pick a day to see the free times.",
+  "hmPendingItem": "An extra item awaits your approval",
+  "hmReadyToday": "Ready today",
+  "hmReadyOn": "Ready",
+  "hmReviewItem": "Review the item",
+  "cpnsActiveCount": "{count, plural, =1{1 active coupon} other{{count} active coupons}}",
+  "@cpnsActiveCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "protScheduleTitle": "Installation appointment",
+  "protChangePackage": "Change package",
+  "protTimeTitle": "Time",
+  "protConfirmSchedule": "Confirm booking",
+  "protSpecThickness": "Film thickness",
+  "protSpecInstall": "Install time",
+  "csFullSpecs": "Full specifications",
+  "csReserveCar": "Buy now",
+  "cmpBoardTitle": "Feedback or complaint",
+  "cmpBoardSub": "Your feedback goes straight to the right team, and we reply.",
+  "cmpTypeLabel": "Type",
+  "cmpWhatHappened": "What happened?",
+  "cmpBodyHintShort": "Write the details here",
+  "cmpAttachBoard": "Attach a photo (optional)",
+  "cmpSendBoard": "Send feedback",
+  "protWarrantyTwo": "2-year warranty",
+  "protZoneShortBumper": "bumper",
+  "protZoneShortHandles": "handles",
+  "protZoneShortSides": "shoulders",
+  "protZoneAllGlass": "all glass",
+  "authOtpResendIn": "Resend in {time}",
+  "@authOtpResendIn": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "cmpPrevious": "Your earlier feedback",
+  "pfNameLabel": "Name",
+  "pfMobileShort": "Mobile",
+  "pfAbsherVerified": "Verified via Absher",
+  "pfAllDetails": "All details",
+  "pfSaveChanges": "Save changes",
+  "pfFullNameRequired": "Enter your first and last name",
+  "wnVersion": "Version {version}",
+  "@wnVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "wnItemLockScreenSub": "The current stage and ready time, without opening the app.",
+  "wnItemFaceIdSub": "Turn it on once in Settings.",
+  "wnItemApproveSub": "Every extra item reaches you with its price before the work.",
+  "protYearsTwo": "2 years",
+  "authPanelTitle": "Your car and all its services in one place",
+  "authPanelBody": "Book service, follow your car in the workshop, and pay your bill from your phone.",
+  "hmNetSalary": "Net monthly salary",
+  "hmMonthlyEstimate": "Estimated monthly installment",
+  "hmCalcDisclaimer": "Estimates only; the bank sets the final installment after approval.",
+  "hmMonths": "{n} months",
+  "@hmMonths": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "pcSumLabel": "Subtotal",
+  "pcTermsAgree": "By paying you agree to the sale and return terms",
+  "pcSavedCoupon": "You saved {amount} with the coupon",
+  "@pcSavedCoupon": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "cpcSignInSteps": "After signing in you finish 4 steps",
+  "mbLastServiceAgo": "{n, plural, =0{Last service this month} =1{Last service a month ago} other{Last service {n} months ago}}",
+  "@mbLastServiceAgo": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "hmSalesCallback": "A sales advisor will contact you to confirm availability and the final price.",
+  "partsWarranty": "Warranty",
+  "partsWarrantyDealer": "Dealer warranty",
+  "mbServiceType": "Service type",
+  "mbConfirmWide": "Confirm booking",
+  "hmSwitchCar": "Switch car",
+  "mbDueNow": "Due now",
+  "mbSubRepair": "Describe the issue; the technician quotes before starting",
+  "mbSubInspect": "A technician finds the cause before any repair",
+  "mbSubBody": "Attach photos of the damage for a closer estimate",
+  "mbIncludes": "{name} includes: {items}",
+  "@mbIncludes": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "hmBookOther": "Another time",
+  "hmForCar": "For {car}",
+  "@hmForCar": {
+    "placeholders": {
+      "car": {
+        "type": "String"
+      }
+    }
+  },
+  "storeSubWide": "Cars, parts, protection, service and finance",
+  "storeSearchHintWide": "Search for a car, part or package",
+  "calOfferFromTomorrow": "Offer bookings start tomorrow.",
+  "protSavingBundles": "Saving bundles",
+  "protSingleServices": "Single services",
+  "protAddons": "Add-ons",
+  "stLockShort": "App lock",
+  "stLockNotHere": "Not available on this phone",
+  "mbAfterInspection": "After inspection",
+  "homeLoading": "Loading your home",
+  "homeNoCarTitle": "Add your car to start",
+  "homeNoCarBody": "With the VIN or a photo of the registration. Then we remind you of service and show the parts and offers that fit your car.",
+  "cpcDonePlace": "Delivery location",
+  "trlNowIn": "{car} is now in",
+  "@trlNowIn": {
+    "placeholders": {
+      "car": {
+        "type": "String"
+      }
+    }
+  },
+  "trlLiveStage": "Live · stage {n} of {total}",
+  "@trlLiveStage": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "trlToday": "Today",
+  "trlWorkOrderNo": "Work order {no}",
+  "@trlWorkOrderNo": {
+    "placeholders": {
+      "no": {
+        "type": "String"
+      }
+    }
+  },
+  "trlStageReceivedShort": "Received",
+  "trlStageReadyShort": "Ready",
+  "trlStageDeliveredShort": "Delivery",
+  "trlCall": "Call",
+  "trlMessage": "Message",
+  "trlDueNow": "Due now",
+  "trlTotalVat": "Total incl. VAT",
+  "trlPayNoWait": "Pay now and pick up without waiting",
+  "trlWithItemAfter": "With the {item} after you approve: {amount}",
+  "@trlWithItemAfter": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "trlPayApple": "Pay with Apple Pay",
+  "wsdAwaitingApproval": "Awaiting your approval",
+  "wsdReviewApprove": "Review & approve",
+  "wsdRejectShort": "Decline",
+  "wsdApproveShort": "Approve",
+  "wsdLineInProgress": "In progress",
+  "wsdPendingCount": "{n} awaiting your approval",
+  "@wsdPendingCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "foldCarNowIn": "Your car is now at",
+  "modelOffersFor": "Offers on the {name}",
+  "@modelOffersFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "modelOffersCount": "{count, plural, =1{1 offer} other{{count} offers}}",
+  "@modelOffersCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "partsFitsOn": "Fits {car}",
+  "@partsFitsOn": {
+    "placeholders": {
+      "car": {
+        "type": "String"
+      }
+    }
+  },
+  "specsCompare": "Compare",
+  "mbAddExtras": "Add odometer reading or a note",
+  "fwStepPersonalFull": "Your details",
+  "fwStepSend": "Send and follow up",
+  "fwPrivacyNote": "We send your details only to the chosen bank to review your request.",
+  "homeHello": "Hello",
+  "homeHelloName": "Hello {name}",
+  "@homeHelloName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeNoCarYet": "No car added yet",
+  "homeNoCarCars": "Cars",
+  "homeNoCarParts": "Spare parts",
+  "hmEmailHint": "Add it if you like",
+  "hmAddLaterHint": "Add it later",
+  "hmNoteHint": "e.g. I prefer pick-up before noon",
+  "hmRequestNo": "Request number",
+  "fwMonthlyObligations": "Monthly obligations",
+  "shareCopied": "Link copied",
+  "modelShare": "Share",
+  "hmOfferLine": "Offer: {offer}",
+  "@hmOfferLine": {
+    "placeholders": {
+      "offer": {
+        "type": "String"
+      }
+    }
+  },
+  "csVatOr": "VAT incl. · or",
+  "csPerMonthEst": "/mo (estimate)",
+  "csTrim": "Grade",
+  "cpcRailDeposit": "Reservation & deposit",
+  "cpcRailProtection": "Protection",
+  "cpcRailPayment": "Payment",
+  "cpcRailReceive": "Handover",
+  "cpcAmounts": "Amounts",
+  "cpcLineProtection": "Protection",
+  "cpcLineTotal": "Total",
+  "cpcOrderRef": "Order {id}",
+  "@cpcOrderRef": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "cpcViewPdf": "View PDF",
+  "cpcSignSentTo": "We sent the code to your Absher-registered mobile",
+  "cpcReadyFrom": "Your car is ready for delivery from {date}",
+  "@cpcReadyFrom": {"placeholders": {"date": {"type": "String"}}},
+  "cpcResendIn": "Resend in {time}",
+  "@cpcResendIn": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "cpcSignFootnote": "By signing you accept the contract terms. Next: the delivery appointment.",
+  "cpcSignFootnoteNext": "Next: the delivery appointment.",
+  "pfCouponsActive": "{count} active",
+  "@pfCouponsActive": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "storePartsForCar": "Parts for your car",
+  "storePartsFitsCar": "Fits your {car}",
+  "@storePartsFitsCar": {
+    "placeholders": {
+      "car": {
+        "type": "String"
+      }
+    }
+  },
+  "storeOnlineCount": "{count, plural, =1{1 car available online} other{{count} cars available online}}",
+  "@storeOnlineCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeOfferForCar": "Offer for your car",
+  "pcPayHeading": "Payment",
+  "pcAllCoupons": "All coupons",
+  "pcCouponApplied": "Applied",
+  "pcCouponLocked": "Not active yet",
+  "pcCouponAddToUnlock": "Add parts worth {amount} to activate it",
+  "@pcCouponAddToUnlock": {"placeholders": {"amount": {"type": "String"}}},
+  "pcCouponEnds": "{count, plural, =0{Ends today} =1{1 day left} other{{count} days left}}",
+  "@pcCouponEnds": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "offTypeCarsChip": "Cars",
+  "offTypeCarsSection": "Car offers",
+  "offTypeCarsLabel": "Cars",
+  "offTypeMaintChip": "Maintenance",
+  "offTypeMaintSection": "Maintenance offers",
+  "offTypeMaintLabel": "Maintenance",
+  "offTypePartsChip": "Parts",
+  "offTypePartsSection": "Parts offers",
+  "offTypePartsLabel": "Parts",
+  "storeSearchModel": "Search models",
+  "pcForCar": "For {car}",
+  "@pcForCar": {
+    "placeholders": {
+      "car": {
+        "type": "String"
+      }
+    }
+  },
+  "cartPartsForCar": "Parts for your {car}",
+  "@cartPartsForCar": {
+    "placeholders": {
+      "car": {
+        "type": "String"
+      }
+    }
+  },
+  "pdTitle": "Your order is confirmed",
+  "pdPaidVia": "You paid {amount} via {method}.",
+  "@pdPaidVia": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "pdPaidViaEmail": "You paid {amount} via {method}, and we emailed you the invoice.",
+  "@pdPaidViaEmail": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "pdPickup": "Pickup",
+  "pdReadyAt": "Ready for pickup",
+  "pdNotify": "We'll notify you when your order is ready.",
+  "pdTrack": "Track order",
+  "offlineBanner": "No internet connection",
+  "offlineRetryShort": "Retry",
+  "offlineUpdatedAt": "Last updated {when}",
+  "@offlineUpdatedAt": {"placeholders": {"when": {"type": "String"}}},
+  "linkNotFoundTitle": "We couldn't find this page",
+  "linkNotFoundBody": "The link may have changed, or what it points to is no longer available.",
+  "linkNotFoundHome": "Back to home",
+  "linkItemGone": "This is no longer available in the app",
+  "draftResumeTitle": "Continue where you left off",
+  "draftResumeBody": "We saved what you entered in this request on your phone.",
+  "draftResume": "Continue",
+  "draftDiscard": "Start over",
+  "offlineStoreTitle": "Couldn't load the store",
+  "offlineHomeTitle": "Couldn't load home",
+  "offlineBody": "Check your internet connection and try again. Your cart and favourites are saved on your device.",
+  "ordGuestWhatTitle": "What you can track here",
+  "ordGuestMaint": "Maintenance",
+  "ordGuestMaintSub": "Your car's workshop stages, extra items and the invoice",
+  "ordGuestBuy": "Purchase",
+  "ordGuestBuySub": "The deposit and the steps to complete your car purchase",
+  "ordGuestFin": "Finance",
+  "ordGuestFinSub": "Your request's status with the bank until it replies",
+  "ordGuestParts": "Parts",
+  "ordGuestPartsSub": "Spare-part orders and the pickup date",
+  "mbHaveAccount": "Have an account?",
+  "mbHaveAccountBody": "Sign in to pick from your saved cars and follow the service directly.",
+  "mbEnterCar": "Enter your car details",
+  "mbMeterHint": "We suggest the service that's due based on the model and odometer.",
+  "pcMyCoupons": "All my coupons",
+  "pcCouponOff": "{code} discount",
+  "@pcCouponOff": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "pcSavedWith": "You saved {amount} with {code}",
+  "@pcSavedWith": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "pcFitsCar": "Fits {car}",
+  "@pcFitsCar": {
+    "placeholders": {
+      "car": {
+        "type": "String"
+      }
+    }
+  },
+  "jcFree": "Free",
+  "storeProtCatPackages": "Protection packages",
+  "storeProtCatPackagesSub": "Nano-ceramic for the body",
+  "storeProtCatTintSub": "Cuts heat by up to 60%",
+  "storeProtCatPpf": "PPF protection",
+  "storeProtCatPpfSub": "Front end and mirrors",
+  "storeProtCatTint": "Tint",
+  "storeProtVatIncluded": "VAT included",
+  "storeProtViewAllSub": "All packages and add-ons",
+  "protCarSheetNote": "We show the packages and prices for the car you pick.",
+  "protPickCarFirst": "Pick the car first",
+  "pdGenuine": "Genuine part",
+  "pdVinVerified": "Checked against your registered car's VIN",
+  "pdInstallTitle": "Fit it at your service visit",
+  "pdInstallSub": "The technician fits it at your next visit",
+  "pdInstallIncluded": "Price includes fitting",
+  "pdOfferCaption": "Offer on this part",
+  "pdOfferFreeInstall": "Free fitting with the offer",
+  "pdOfferDaysLeft": "{n, plural, =0{Ends today} =1{1 day left} other{{n} days left}}",
+  "@pdOfferDaysLeft": {"placeholders": {"n": {"type": "int"}}},
+  "pcInstallLine": "+ Fitting at your service visit",
+  "pdReadyFrom": "{day}, from {time}",
+  "@pdReadyFrom": {"placeholders": {"day": {"type": "String"}, "time": {"type": "String"}}},
+  "buyDoneInvoiceNotReady": "The invoice isn't ready yet. We'll email it as soon as it's issued.",
+  "pmBrandMada": "mada",
+  "pmBrandVisa": "Visa",
+  "pmBrandMaster": "Mastercard",
+  "pmSavedCard": "Saved: {brand} ",
+  "@pmSavedCard": {"placeholders": {"brand": {"type": "String"}}},
+  "partsSortPopular": "Most ordered",
+  "cmpTlWith": "With the {role}",
+  "@cmpTlWith": {"placeholders": {"role": {"type": "String"}}},
+  "cmpBranchManager": "branch manager",
+  "cmpExpectedBy": "Expected by {when}",
+  "@cmpExpectedBy": {"placeholders": {"when": {"type": "String"}}},
+  "cmpExpectedWithin": "{n, plural, =1{Expected within 1 business day} other{Expected within {n} business days}}",
+  "@cmpExpectedWithin": {"placeholders": {"n": {"type": "int"}}},
+  "partsKitDue": "Due for the {km} km service",
+  "@partsKitDue": {"placeholders": {"km": {"type": "String"}}},
+  "partsKitTitle": "Genuine service kit",
+  "partsKitAdded": "Kit added to your cart",
+  "partsKitInCart": "In cart",
+  "partsKitA11y": "{title}, {price} SAR instead of {before}",
+  "@partsKitA11y": {"placeholders": {"title": {"type": "String"}, "price": {"type": "String"}, "before": {"type": "String"}}},
+  "partsCarOfferCaption": "Offer on your car's parts",
+  "partsCarOfferFits": "Covers {car}",
+  "@partsCarOfferFits": {"placeholders": {"car": {"type": "String"}}},
+  "partsCarOfferFreeInstall": "Free fitting",
+  "ofkPieces": "{n, plural, =1{1 part} other{{n} parts}}",
+  "@ofkPieces": {"placeholders": {"n": {"type": "int"}}},
+  "ofkInKit": "in the kit",
+  "ofkPickupHours": "{n, plural, =1{1 hour} other{{n} hours}}",
+  "@ofkPickupHours": {"placeholders": {"n": {"type": "int"}}},
+  "ofkForPickup": "to pickup",
+  "ofkInsteadOf": "instead of ",
+  "ofkCouponCode": "Coupon code",
+  "ofkAutoApplied": "Applied automatically in the cart",
+  "ofkBranches": "Participating branches",
+  "ofkAfterDiscount": "After discount",
+  "ofkShopKit": "Shop the kit",
+  "ofkCaption": "{type} · {days}",
+  "@ofkCaption": {"placeholders": {"type": {"type": "String"}, "days": {"type": "String"}}},
+  "ofDiscountWord": "off",
+  "mbGuestDueTitle": "Your car's due service",
+  "gcInWorkshop": "In the workshop now",
+  "gcReadyAt": "Ready {time}",
+  "@gcReadyAt": {"placeholders": {"time": {"type": "String"}}},
+  "gcServiceIn": "{km} km service in {left} km",
+  "@gcServiceIn": {"placeholders": {"km": {"type": "String"}, "left": {"type": "String"}}},
+  "gcServiceOverdue": "{km} km service, {over} km overdue",
+  "@gcServiceOverdue": {"placeholders": {"km": {"type": "String"}, "over": {"type": "String"}}},
+  "hmCarReadyToday": "your car is ready today at {time}",
+  "@hmCarReadyToday": {"placeholders": {"time": {"type": "String"}}},
+  "hmCarReadyOn": "your car is ready {day} at {time}",
+  "@hmCarReadyOn": {"placeholders": {"day": {"type": "String"}, "time": {"type": "String"}}},
+  "jcReadyAtHour": "Ready at {time}",
+  "@jcReadyAtHour": {"placeholders": {"time": {"type": "String"}}},
+  "dashLastInvoice": "Last invoice · {title}",
+  "@dashLastInvoice": {"placeholders": {"title": {"type": "String"}}},
+  "dashLastInvoiceTitle": "Last invoice",
+  "pfNewsToday": "New today",
+  "pcPickupTodayAfter": "Today after {time}",
+  "@pcPickupTodayAfter": {"placeholders": {"time": {"type": "String"}}},
+  "pcPickupTomorrowAfter": "Tomorrow after {time}",
+  "@pcPickupTomorrowAfter": {"placeholders": {"time": {"type": "String"}}},
+  "pcPickupFromReady": "Pickup at {branch} · ready {when}",
+  "@pcPickupFromReady": {"placeholders": {"branch": {"type": "String"}, "when": {"type": "String"}}},
+  "partsOnOrder": "On order",
+  "partsPickupToday": "pickup today",
+  "partsWithinDays": "{n, plural, =1{within 1 day} other{within {n} days}}",
+  "@partsWithinDays": {"placeholders": {"n": {"type": "int"}}},
+  "homeTileKit": "{km} km kit",
+  "@homeTileKit": {"placeholders": {"km": {"type": "String"}}},
+  "homeTileInstead": "instead of",
+  "mbDoneNote": "We'll remind you a day before. On the day of your visit, follow your car in the app and on the lock screen.",
+  "partsInStockOnlyPhone": "In stock only",
+  "offTypeFinanceChip": "Finance",
+  "offTypeFinanceSection": "Finance offers",
+  "offTypeFinanceLabel": "Finance",
+  "offTypeProtectionChip": "Protection",
+  "offTypeProtectionSection": "Protection offers",
+  "offTypeProtectionPartsSection": "Protection & parts",
+  "offFinanceAnnualRate": "annual rate",
+  "offFinanceMaxMonths": "months max",
+  "offFinanceDownFrom": "Down payment from {pct}",
+  "@offFinanceDownFrom": {"placeholders": {"pct": {"type": "String"}}},
+  "offFinanceMonthlyFrom": "Monthly from",
+  "offFinanceCarMonthlyFrom": "{car} monthly from",
+  "@offFinanceCarMonthlyFrom": {"placeholders": {"car": {"type": "String"}}},
+  "jcRateVisit": "Rate your visit",
+  "jcBackHome": "Back to home",
+  "jcPickupFrom": "Pick up your car from {branch}",
+  "@jcPickupFrom": {"placeholders": {"branch": {"type": "String"}}},
+  "dashWarrantyUntil": "Until {year}",
+  "@dashWarrantyUntil": {"placeholders": {"year": {"type": "String"}}},
+  "dashWarranty": "Warranty",
+  "hmWarrantyEndsSoon": "Warranty ends {date} · book a check before it ends",
+  "@hmWarrantyEndsSoon": {"placeholders": {"date": {"type": "String"}}},
+  "mbNextService": "Next: choose the service",
+  "partsGuestSignInHintKit": "and we'll show the maintenance kit that's due",
+  "foldDirections": "Directions",
+  "foldPrepay": "Pay ahead",
+  "foldReplyIn": "Replies within {n} min",
+  "@foldReplyIn": {"placeholders": {"n": {"type": "int"}}},
+  "dashActiveCoupon": "Active coupon",
+  "dashCouponEndsAfter": "{count, plural, =0{Ends today} =1{Ends in 1 day} other{Ends in {count} days}}",
+  "@dashCouponEndsAfter": {"placeholders": {"count": {"type": "int"}}},
+  "dashInWorkshopShort": "In the workshop",
+  "storeOffersTitle": "Store offers",
+  "storeOffersSub": "Limited-time car and service offers",
+  "hmServiceHistory": "Service history",
+  "hmServiceHistorySub": "Your past visits and invoices",
+  "hmServiceHistoryKm": "at {km} km",
+  "@hmServiceHistoryKm": {"placeholders": {"km": {"type": "String"}}},
+  "schedMonths": "{months, plural, =1{1 month} other{{months} months}}",
+  "@schedMonths": {"placeholders": {"months": {"type": "int"}}},
+  "schedWhicheverFirst": "At {km} km or {months}, whichever comes first",
+  "@schedWhicheverFirst": {"placeholders": {"km": {"type": "String"}, "months": {"type": "String"}}},
+  "schedPassed": "Past",
+  "schedReplacements": "Replace",
+  "schedInspections": "Inspect",
+  "schedOtherItems": "Other items",
+  "schedBookInterval": "Book the {km} km package",
+  "@schedBookInterval": {"placeholders": {"km": {"type": "String"}}},
+  "schedAddReading": "Add your odometer reading to find your next service",
+  "schedAddReadingCta": "Add reading",
+  "schedGeneric": "General {brand} schedule",
+  "@schedGeneric": {"placeholders": {"brand": {"type": "String"}}},
+  "schedIntervals": "Service intervals",
+  "cpSearch": "Search models",
+  "cpCurrent": "Current models",
+  "cpOld": "Previous models",
+  "cpNoMatch": "No model matches your search",
+  "cpSedan": "Sedans",
+  "cpSuv": "SUVs",
+  "cpCoupe": "Sports & coupes",
+  "cpMpv": "Family (MPV)",
+  "cpCommercial": "Commercial & pickups",
+  "cpOther": "Other models",
+  "svcPlanTitle": "Maintenance schedule",
+  "svcPlanOpenA11y": "Opens the maintenance schedule",
+  "svcPlanLoadFailed": "We couldn't load the maintenance schedule.",
+  "svcPlanBook": "Book the {km} km service",
+  "@svcPlanBook": {"placeholders": {"km": {"type": "String"}}},
+  "svcPlanDueNow": "Due now",
+  "svcPlanNeedsReading": "Add your odometer reading to see how far you are from it.",
+  "svcPlanPastPlanTitle": "You've passed the published schedule",
+  "svcPlanPastPlanBody": "Your car is past the last service in its published schedule. Book a visit and the branch will advise your next service.",
+  "svcPlanPastPlanShort": "Past the published schedule",
+  "svcPlanPastPlanAdvise": "The branch will advise your next service.",
+  "svcPlanNoPlan": "There's no published maintenance schedule for this model yet. Book a visit and the branch will advise.",
+  "svcPlanOverdueSentence": "{km} km overdue.",
+  "@svcPlanOverdueSentence": {"placeholders": {"km": {"type": "String"}}},
+  "svcPlanProgressA11y": "Progress to the next service",
+  "svcPlanOdometerNone": "No odometer reading yet",
+  "svcPlanOdometerByBranch": "Recorded at your visit on {date}",
+  "@svcPlanOdometerByBranch": {"placeholders": {"date": {"type": "String"}}},
+  "svcPlanOdometerByYou": "You entered it on {date}",
+  "@svcPlanOdometerByYou": {"placeholders": {"date": {"type": "String"}}},
+  "svcPlanAddReading": "Add reading",
+  "svcPlanBasisTitle": "Work out my next service from",
+  "svcPlanBasisLast": "My last service",
+  "svcPlanBasisOdo": "My odometer",
+  "svcPlanBasisLastHint": "The service after your last one with us ({km} km).",
+  "@svcPlanBasisLastHint": {"placeholders": {"km": {"type": "String"}}},
+  "svcPlanBasisOdoHint": "The first service at or after your odometer reading ({km} km) that isn't done yet.",
+  "@svcPlanBasisOdoHint": {"placeholders": {"km": {"type": "String"}}},
+  "svcPlanBasisNoLast": "No periodic service with us on record yet, so it's worked out from your odometer.",
+  "svcPlanLastTitle": "Last service with us",
+  "svcPlanLastNone": "No periodic service with us on record yet.",
+  "svcPlanLastAtKm": "at {km} km",
+  "@svcPlanLastAtKm": {"placeholders": {"km": {"type": "String"}}},
+  "svcPlanStepsTitle": "Service schedule",
+  "svcPlanStepsSub": "Every service in your car's plan, by mileage",
+  "svcPlanStepDone": "Done with us",
+  "svcPlanStepDoneWithUs": "Done with us · {date}",
+  "@svcPlanStepDoneWithUs": {"placeholders": {"date": {"type": "String"}}},
+  "svcPlanStepPassed": "Passed",
+  "svcPlanStepNotRecorded": "Not on record with us",
+  "svcPlanStepNext": "Next",
+  "svcPlanStepIn": "In {km} km",
+  "@svcPlanStepIn": {"placeholders": {"km": {"type": "String"}}},
+  "partsGuestAllTrims": "All trims",
+  "partsGuestTrimOptional": "Trim (optional)",
+  "shLoadFailed": "We couldn't load your service history.",
+  "shEmpty": "No previous services with us on record for this car yet.",
+  "shCount": "{count} visits",
+  "@shCount": {"placeholders": {"count": {"type": "String"}}},
+  "shVisit": "Service visit",
+  "shLatest": "Latest",
+  "shSar": "SAR",
+  "svcPlanOdoFromService": "At last service {km} km",
+  "@svcPlanOdoFromService": {"placeholders": {"km": {"type": "String"}}},
+  "svcPlanOdometerByService": "From your last service with us on {date}",
+  "@svcPlanOdometerByService": {"placeholders": {"date": {"type": "String"}}},
+  "galZoomHint": "Pinch or double-tap to zoom",
+  "galPhotosTab": "Photos",
+  "galColorsTab": "Colours",
+  "bioSignInWith": "Sign in with {method}",
+  "@bioSignInWith": {"placeholders": {"method": {"type": "String"}}},
+  "bioContinueAs": "Continue as {name}",
+  "@bioContinueAs": {"placeholders": {"name": {"type": "String"}}},
+  "bioReason": "Sign in to Hassan Jameel",
+  "bioOrCode": "or sign in with a code",
+  "bioRevoked": "Face ID / fingerprint sign-in is no longer set up on this phone. Sign in with the code, then turn it on again in Settings.",
+  "secSignInSetupFailed": "The lock is on, but signing in with Face ID / fingerprint couldn't be set up. Try again later.",
+  "offersValidity": "Offer period",
+  "offersValidFromTo": "{from} – {to}",
+  "@offersValidFromTo": {"placeholders": {"from": {"type": "String"}, "to": {"type": "String"}}},
+  "offersValidUntil": "Valid until {date}",
+  "@offersValidUntil": {"placeholders": {"date": {"type": "String"}}},
+  "offersImagesA11y": "Offer images",
+  "carCardOfferChip": "Offer",
+  "carCardOrFrom": "or from",
+  "carCardPerMonth": "/mo",
+  "carOffersHeading": "Offers on this car",
+  "carOfferSave": "Save",
+  "carOnlineStock": "{count, plural, =1{Available online: 1 car} other{Available online: {count} cars}}",
+  "@carOnlineStock": {"placeholders": {"count": {"type": "int"}}},
+  "carAboutModel": "About the model",
+  "carFinanceIt": "Finance",
+  "offersSaveWord": "Save",
+  "offersSavingA11y": "Save {amount} riyals, {pct} percent",
+  "@offersSavingA11y": {"placeholders": {"amount": {"type": "String"}, "pct": {"type": "int"}}},
+  "offersCoversYourCar": "Covers your car",
+  "offersNotYourCar": "Doesn't cover your car ({car}) — covers {range}",
+  "@offersNotYourCar": {"placeholders": {"car": {"type": "String"}, "range": {"type": "String"}}},
+  "offersNotYourCarShort": "Doesn't cover your car ({car})",
+  "@offersNotYourCarShort": {"placeholders": {"car": {"type": "String"}}},
+  "offersNotStarted": "The offer starts on {date}",
+  "@offersNotStarted": {"placeholders": {"date": {"type": "String"}}},
+  "offersPricesNoteHidden": "Our advisor confirms the final price when we contact you.",
+  "offersPkgIncludes": "Includes",
+  "ofkCouponFailed": "The offer code couldn't be applied, so the total below has no offer discount.",
+  "ofkCartTotal": "Cart total",
+  "ofkGoToCart": "Continue to cart",
+  "ofkNoStacking": "One coupon per order; it can’t be combined with another coupon.",
+  "pcCouponRemoved": "Coupon {code} was removed because the cart changed and it no longer applies.",
+  "@pcCouponRemoved": {"placeholders": {"code": {"type": "String"}}},
+  "copiedGeneric": "Copied",
+  "copyLabel": "Copy {label}",
+  "@copyLabel": {"placeholders": {"label": {"type": "String"}}},
+  "copiedLabel": "{label} copied",
+  "@copiedLabel": {"placeholders": {"label": {"type": "String"}}},
+  "cpyVin": "VIN",
+  "cpyPlate": "Plate number",
+  "cpyOrderNo": "Order number",
+  "cpyRequestNo": "Request number",
+  "cpyJobCardNo": "Job card number",
+  "cpyBookingRef": "Booking reference",
+  "cpySadadNo": "SADAD number",
+  "cpyInvoiceNo": "Invoice number",
+  "cpyTaxNo": "Tax number",
+  "cpyPaymentRef": "Payment reference",
+  "cpyFinanceReqNo": "Finance request number",
+  "cpyTicketNo": "Ticket number",
+  "cpyComplaintNo": "Complaint number",
+  "cpyCouponCode": "Code",
+  "cpyIban": "IBAN",
+  "cpyPhone": "Phone number",
+  "cpyReference": "Reference number",
+  "ofnMore": "{count, plural, =1{1 more offer} other{{count} more offers}}",
+  "@ofnMore": {"placeholders": {"count": {"type": "int"}}},
+  "carOffersHeading": "Offers on this car",
+  "carBenefitsHeading": "Benefits included with this car",
+  "carBenefitsOtherOffers": "More offers on this car",
+  "carBenefitsA11y": "Benefits: {list}",
+  "@carBenefitsA11y": {"placeholders": {"list": {"type": "String"}}},
+  "carBenefitWorth": "Worth",
+  "carBenefitFinanceRate": "{rate}% financing",
+  "@carBenefitFinanceRate": {"placeholders": {"rate": {"type": "String"}}},
+  "carBenefitNoDownPayment": "No down payment",
+  "carBenefitFreeMaintenance": "Free maintenance",
+  "carBenefitFreeMaintenanceFor": "Free maintenance for {span}",
+  "@carBenefitFreeMaintenanceFor": {"placeholders": {"span": {"type": "String"}}},
+  "carBenefitMaintenanceDiscount": "{pct}% off maintenance",
+  "@carBenefitMaintenanceDiscount": {"placeholders": {"pct": {"type": "String"}}},
+  "carBenefitWarranty": "Extended warranty",
+  "carBenefitWarrantyFor": "Extended warranty for {span}",
+  "@carBenefitWarrantyFor": {"placeholders": {"span": {"type": "String"}}},
+  "carBenefitWarrantyPlainFor": "Warranty for {span}",
+  "@carBenefitWarrantyPlainFor": {"placeholders": {"span": {"type": "String"}}},
+  "carBenefitFreeProtection": "Free protection",
+  "carBenefitFreeTint": "Free tint",
+  "carBenefitProtectionDiscount": "{pct}% off protection",
+  "@carBenefitProtectionDiscount": {"placeholders": {"pct": {"type": "String"}}},
+  "carBenefitYears": "{count, plural, =1{1 year} other{{count} years}}",
+  "@carBenefitYears": {"placeholders": {"count": {"type": "int"}}},
+  "carBenefitMonths": "{count, plural, =1{1 month} other{{count} months}}",
+  "@carBenefitMonths": {"placeholders": {"count": {"type": "int"}}},
+  "carBenefitVisits": "{count, plural, =1{1 visit} other{{count} visits}}",
+  "@carBenefitVisits": {"placeholders": {"count": {"type": "int"}}},
+  "carBenefitKm": "{km} km",
+  "@carBenefitKm": {"placeholders": {"km": {"type": "String"}}},
+  "cpColorInPrice": "Included in the price",
+  "cpColorsCount": "{count, plural, =1{1 colour} other{{count} colours}}",
+  "@cpColorsCount": {"placeholders": {"count": {"type": "int"}}},
+  "cpModelPhotos": "Model photos · {count}",
+  "@cpModelPhotos": {"placeholders": {"count": {"type": "int"}}},
+  "cpRealPhotos": "This car's photos",
+  "cpRealPhotosCount": "This car's photos · {count}",
+  "@cpRealPhotosCount": {"placeholders": {"count": {"type": "int"}}},
+  "cpRealCaption": "Photos of this exact car",
+  "cpStockNumber": "Stock no.",
+  "cpRealEmptyTitle": "This car's photos are coming soon",
+  "cpRealEmptyBody": "The branch uploads photos of this exact car (by its VIN) before delivery. Until then you see the model photos.",
+  "cpRealPhotoN": "Photo {index} of {count}",
+  "@cpRealPhotoN": {"placeholders": {"index": {"type": "int"}, "count": {"type": "int"}}},
+  "cpRealViewerTitle": "This car's photos · {index} / {count}",
+  "@cpRealViewerTitle": {"placeholders": {"index": {"type": "int"}, "count": {"type": "int"}}},
+  "cpRealViewerNote": "A real photo of this car",
+  "cpRealSetsLabel": "Choose the car and colour",
+  "cpRealSetN": "Car {index}",
+  "@cpRealSetN": {"placeholders": {"index": {"type": "int"}}},
+  "cpAboutOpenModel": "All model details",
+  "cpAboutEmpty": "No description for this model yet.",
+  "cpShowroomOnly": "In the showroom only for now — we confirm the price and availability when we call you.",
+  "cpNotOnline": "Not available online yet",
+  "cpBuyNow": "Buy now",
+  "cpAvailableInColor": "Available in {color}",
+  "@cpAvailableInColor": {"placeholders": {"color": {"type": "String"}}},
+  "cpAvailableAsTrim": "Available as {trim} in {color}",
+  "@cpAvailableAsTrim": {"placeholders": {"trim": {"type": "String"}, "color": {"type": "String"}}},
+  "cpViewOnlineCars": "{count, plural, =1{View the car available online} other{View the {count} cars available online}}",
+  "@cpViewOnlineCars": {"placeholders": {"count": {"type": "int"}}},
+  "cpOnlineNoPrice": "Available to buy online — its price shows in the checkout steps.",
+  "cpBuyOnlineSub": "Available to buy online",
+  "carBenefitInSalesOffer": "{benefit} with the «{offer}» purchase offer",
+  "@carBenefitInSalesOffer": {"placeholders": {"benefit": {"type": "String"}, "offer": {"type": "String"}}},
+  "carBenefitWithPurchase": "{benefit} with the car purchase",
+  "@carBenefitWithPurchase": {"placeholders": {"benefit": {"type": "String"}}},
+  "ksEngine": "Engine",
+  "ksPower": "Power (hp)",
+  "ksTorque": "Torque",
+  "ksTransmission": "Transmission",
+  "ksDrive": "Drive",
+  "ksEconomy": "Fuel economy",
+  "ksSeats": "Seats",
+  "ksFuel": "Fuel",
+  "specsCompareTrims": "Compare trims",
+  "specsSearchHint": "Search the specifications",
+  "specsNoMatch": "No specification matches your search.",
+  "specsIncluded": "Included",
+  "specsDiffOnly": "Differences only",
+  "specsShowAll": "All specifications",
+  "specsCompareNote": "Only the specifications the trims' data sends appear here.",
+  "specsNoDifference": "The trims do not differ in the available specifications.",
+  "specsRowCount": "{count, plural, =1{1 item} other{{count} items}}",
+  "@specsRowCount": {"placeholders": {"count": {"type": "int"}}},
+  "ksCylinders": "{count, plural, =1{1 cylinder} other{{count} cylinders}}",
+  "@ksCylinders": {"placeholders": {"count": {"type": "int"}}},
+  "galPhotoOf": "Photo {index} of {count}",
+  "@galPhotoOf": {"placeholders": {"index": {"type": "int"}, "count": {"type": "int"}}},
+  "galViewAll": "View all photos ({count})",
+  "@galViewAll": {"placeholders": {"count": {"type": "int"}}},
+  "galAllPhotos": "All photos",
+  "galGroupExterior": "Exterior",
+  "galGroupInterior": "Interior",
+  "galGroupDetails": "Details",
+  "carGeneralOffersHeading": "General finance and purchase offers ({count})",
+  "@carGeneralOffersHeading": {"placeholders": {"count": {"type": "int"}}},
+  "cpInterior": "Interior: {name}",
+  "@cpInterior": {"placeholders": {"name": {"type": "String"}}},
+  "cpDownPaymentFrom": "Lowest finance down payment",
+  "cpReservationDeposit": "Reservation deposit",
+  "carPurchaseOffersHeading": "Purchase offers on this car ({count})",
+  "@carPurchaseOffersHeading": {"placeholders": {"count": {"type": "int"}}},
+  "cpMoreSpecs": "Show specifications",
+  "clBudgetTitle": "Your monthly budget",
+  "clUpTo": "Up to {amount}",
+  "@clUpTo": {"placeholders": {"amount": {"type": "String"}}},
+  "clUpToMonthly": "up to {amount}/month",
+  "@clUpToMonthly": {"placeholders": {"amount": {"type": "String"}}},
+  "clAllBudgets": "all budgets",
+  "clHasOffer": "Has an offer",
+  "clOnline": "Online",
+  "clCars": "{count, plural, =1{1 car} other{{count} cars}}",
+  "@clCars": {"placeholders": {"count": {"type": "int"}}},
+  "clRealChip": "Real photos · {count}",
+  "@clRealChip": {"placeholders": {"count": {"type": "int"}}},
+  "clSort": "Sort",
+  "clSortTitle": "Sort by",
+  "clSortBest": "Best match",
+  "clSortPriceAsc": "Price: low to high",
+  "clSortPriceDesc": "Price: high to low",
+  "clSortMonthly": "Monthly: low to high",
+  "clSortNewest": "Model year: newest",
+  "clSortNote": "Cars without a price or a monthly figure come last. The order applies at once.",
+  "hPendingPayTitle": "Order awaiting payment",
+  "hPendingPayBody": "You already have an unpaid order for this car. Complete its payment instead of starting a new order.",
+  "hPendingPayCta": "Complete payment",
+  "hCartRemoved": "{car} removed from your cart",
+  "@hCartRemoved": {"placeholders": {"car": {"type": "String"}}},
+  "hWhatsNew": "What's new",
+  "hSendFeedback": "Send feedback",
+  "hFeedbackSubject": "App feedback",
+  "hFeedbackIntro": "Write your feedback here:",
+  "hShare": "Share",
+  "hShareEstimate": "Share estimate",
+  "hSignUpIdWhy": "We use your ID number to verify you through Absher and create your account.",
+  "hCartPriceChanged": "Price changed · was {old}",
+  "@hCartPriceChanged": {"placeholders": {"old": {"type": "String"}}},
+  "hCartUnavailable": "No longer available online",
+  "mbCallBranch": "Call the branch",
+  "trlVisitAbout": "About this visit",
+  "trlOdometerIn": "Odometer at check-in",
+  "trlYouReported": "What you reported",
+  "trlPaidSoFar": "Paid so far {amount}",
+  "@trlPaidSoFar": {"placeholders": {"amount": {"type": "String"}}},
+  "finReqDownPayment": "Down payment",
+  "finReqTerm": "Term",
+  "finReqTeamNote": "Note from our finance team",
+  "cntFollowUs": "Follow us",
+  "paAvailableAt": "In stock at {branch}",
+  "@paAvailableAt": {"placeholders": {"branch": {"type": "String"}}},
+  "paFewLeftAt": "Only {count} left at {branch}",
+  "@paFewLeftAt": {"placeholders": {"count": {"type": "int"}, "branch": {"type": "String"}}},
+  "paNotAtBranch": "Not in stock at {branch}",
+  "@paNotAtBranch": {"placeholders": {"branch": {"type": "String"}}},
+  "paUnavailable": "Not in stock at our branches right now",
+  "paAvailableIn": "{days, plural, =1{Available in 1 day} other{Available in {days} days}}",
+  "@paAvailableIn": {"placeholders": {"days": {"type": "int"}}},
+  "paOtherBranches": "Other branches",
+  "paDeliveryDays": "{days, plural, =1{Delivered in 1 day to {city}} other{Delivered in {days} days to {city}}}",
+  "@paDeliveryDays": {"placeholders": {"days": {"type": "int"}, "city": {"type": "String"}}},
+  "paDeliveryRange": "Delivered in {min}–{max} days to {city}",
+  "@paDeliveryRange": {"placeholders": {"min": {"type": "int"}, "max": {"type": "int"}, "city": {"type": "String"}}},
+  "paDeliveryHours": "{hours, plural, =1{Delivered within 1 hour to {city}} other{Delivered within {hours} hours to {city}}}",
+  "@paDeliveryHours": {"placeholders": {"hours": {"type": "int"}, "city": {"type": "String"}}},
+  "paNoDeliveryTo": "No delivery estimate for {city} yet",
+  "@paNoDeliveryTo": {"placeholders": {"city": {"type": "String"}}},
+  "paPickCity": "Choose your city",
+  "paCityTitle": "Delivery city",
+  "consentTitle": "Help us improve the app",
+  "consentBody": "We collect anonymous usage data (never your name or number) to improve the experience. You can change this in Settings.",
+  "consentAccept": "Agree",
+  "consentDecline": "No, thanks",
+  "stShareUsage": "Share usage data",
+  "stShareUsageCaption": "Anonymous, never your name or number",
+  "woAmountDue": "Amount due",
+  "acStagePaymentShort": "Payment",
+  "woStageProcessing": "In progress",
+  "opPhaseAwaitingDocs": "Awaiting documents",
+  "opPhaseCompleted": "Completed",
+  "opUploadDocs": "Upload documents",
+  "rcPreviewBadge": "Preview",
+  "rcPreviewBadgeA11y": "Preview mode is on: unpublished content is shown",
+  "rcPreviewExit": "End preview",
+  "rcPreviewExitCaption": "Show published content only",
+  "rcPreviewStarted": "Preview started",
+  "rcPreviewInvalid": "This preview link isn't valid",
+  "rcPopupClose": "Close",
+  "rcNoticeDismiss": "Hide notice",
+  "rcNoticeA11y": "Notice",
+  "rcUpdateTitle": "Update the app to continue",
+  "rcUpdateBody": "A newer version of the app is needed to keep using its services.",
+  "rcUpdateNow": "Update now",
+  "rcUpdateSoft": "A newer version of the app is available",
+  "rcUpdateSoftAction": "Update",
+  "rcUpdateSoftDismiss": "Not now",
+  "rcStoreOpenFailed": "Couldn't open the store. Update the app from the App Store or Google Play.",
+  "rcUnavailableTitle": "This service is temporarily unavailable",
+  "rcUnavailableBody": "You can keep using the rest of the app meanwhile.",
+  "rcUnavailableHome": "Back to Home",
+  "rcSplashSkip": "Skip",
+  "rcGreetingThanks": "Thank you",
+  "rcOccasionLook": "Occasion look",
+  "rcUsualLook": "Back to my usual look",
+  "rcUsualLookDone": "Back to your usual look",
+  "protPayTitle": "Payment",
+  "protYourBooking": "Your booking",
+  "protSumPackage": "Package",
+  "protSumCar": "Car",
+  "protSumWhen": "Appointment",
+  "protSumEdit": "Edit",
+  "mhWhatsIncluded": "What does the package include?",
+  "mhCarSchedule": "Your car's service plan",
+  "mhNextKm": "Next: {km} km",
+  "mhSelfAdded": "Added by you",
+  "mhOdoBranch": "Last odometer reading {km} km by the branch",
+  "mhOdoYours": "Last odometer reading {km} km from you",
+  "mhUpdateIt": "Update",
+  "mhBook": "Book",
+  "mhNoPmTitle": "We don't know its next service yet",
+  "mhNoPmBodyNeutral": "Enter the odometer reading so the branch can set the service that is due and when.",
+  "mhNoPmBody": "We have no service record for it. Enter the odometer reading so the branch can set the service that is due and when.",
+  "mhEnterReading": "Enter the odometer reading",
+  "mhBookChooseSelf": "Book a service and choose it yourself",
+  "mhWhyNoDate": "Why is no date shown?",
+  "mhWhyNoDate1": "We don't show estimated kilometres or months: the next service comes from the branch record or from an odometer reading.",
+  "mhWhyNoDate2": "Need help? Our advisor will set the right service for you.",
+  "mhNoVisitsTitle": "No visits recorded yet",
+  "mhNoVisitsBody": "Your visits to Hassan Jameel branches will appear here.",
+  "mhOdoKm": "{km} km",
+  "pcCartTitle": "Parts cart",
+  "pcCartFor": "For {car} · branch pickup",
+  "storeSearchAllN": "All {n}",
+  "storeSearchCarsN": "Cars {n}",
+  "storeSearchPartsN": "Parts {n}",
+  "storeSearchServicesN": "Services {n}",
+  "favSavedCount": "{n, plural, =1{1 saved car} other{{n} saved cars}}",
+  "notifUnreadLine": "{n, plural, =1{1 unread} other{{n} unread}} · read when you open its page",
+  "notifMarkAllRead": "Mark all read",
+  "cfCompareBanks": "{count, plural, =1{Calculate your instalment} other{Compare {count} banks}}",
+  "@cfCompareBanks": {"placeholders": {"count": {"type": "int"}}},
+  "cfBestBank": "Best bank for you:",
+  "cfRate": "rate {rate}",
+  "@cfRate": {"placeholders": {"rate": {"type": "String"}}},
+  "cfTerm": "Term",
+  "cfYears": "{count, plural, =1{1 year} other{{count} years}}",
+  "@cfYears": {"placeholders": {"count": {"type": "int"}}},
+  "fbModeCalc": "Calculate instalment",
+  "fbModeBudget": "My monthly budget",
+  "fbQuestion": "How much do you want to pay a month?",
+  "fbEstimate": "estimate",
+  "fbCarsWithin": "{count, plural, =0{No cars within your budget} =1{1 car within your budget} other{{count} cars within your budget}}",
+  "@fbCarsWithin": {"placeholders": {"count": {"type": "int"}}},
+  "fbInStore": "In the store",
+  "fbNote": "The instalment is an estimate; the bank confirms it after your request.",
+  "lmCarPriceNote": "Estimate from the car price and the bank's settings",
+  "@lmCarPriceNote": {},
+  "cfNoPriceTitle": "Calculate your monthly instalment",
+  "cfNoPriceBody": "{count, plural, =1{This car is priced on request. Enter the price from your quote to estimate the instalment.} other{This car is priced on request. Enter the price from your quote to estimate the instalment with {count} banks.}}",
+  "@cfNoPriceBody": {"placeholders": {"count": {"type": "int"}}},
+  "cfNoPriceCta": "Enter the price and calculate",
+  "fhCalcPriceLabel": "Car price incl. VAT",
+  "fhCalcPriceHint": "e.g. your quoted price",
+  "fhCalcPriceEmpty": "Enter the car price to see each bank's monthly instalment.",
+  "offersDetailsNav": "Offer details",
+  "docsTitle": "Car documents and reminders",
+  "docsEndsOn": "Ends {date} · we remind you a month before",
+  "@docsEndsOn": {"placeholders": {"date": {"type": "String"}}},
+  "docsAddHint": "Add the expiry date and we'll remind you",
+  "docsAddInspection": "Add the date · and book an inspection before it",
+  "docsReminderOn": "Reminder ✓",
+  "docsAdd": "Add",
+  "docsLocalNote": "Dates are kept on this phone only and used for reminders.",
+  "offersOfferPrice": "Offer price",
+  "fhCalcMonthlyWith": "Monthly with {bank}",
+  "@fhCalcMonthlyWith": {"placeholders": {"bank": {"type": "String"}}},
+  "ksUnitHp": "hp",
+  "ksUnitSeats": "seats",
+  "ksUnitKmL": "km/L",
+  "finNoPricedCars": "No cars with finance prices for this brand right now.",
+  "finBankOfferFrom": "Offers from {rate} on selected cars",
+  "@finBankOfferFrom": {
+    "description": "Bank card badge: the bank runs a finance-rate offer on some cars (mig 376). rate = lowest offer rate, e.g. 3.3%.",
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "finOfferUntil": "until {date}",
+  "@finOfferUntil": {
+    "description": "Last day of a bank offer, dd/MM/yyyy.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "finCarOfferRate": "Offer {rate}",
+  "@finCarOfferRate": {
+    "description": "Chip on a car / bank row: this car is financed at a bank-offer rate.",
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "listShowAllCount": "Show all ({count})",
+  "@listShowAllCount": {"placeholders": {"count": {"type": "int"}}},
+  "listShowLess": "Show less",
+  "listShowMoreA11y": "Show {count} more: {items}",
+  "@listShowMoreA11y": {"placeholders": {"count": {"type": "int"}, "items": {"type": "String"}}},
+  "storeOfferSlideA11y": "Offer {n} of {total}: {title}",
+  "@storeOfferSlideA11y": {"placeholders": {"n": {"type": "int"}, "total": {"type": "int"}, "title": {"type": "String"}}},
+  "bkMyBookings": "My bookings",
+  "bkEntryTitle": "Offer and service bookings",
+  "bkEntrySub": "See the status of each booking",
+  "bkEntryActive": "Active: {count}",
+  "@bkEntryActive": {"placeholders": {"count": {"type": "int"}}},
+  "bkFilterAll": "All",
+  "bkFilterOffers": "Offers",
+  "bkFilterMaint": "Service",
+  "bkKindOffer": "Offer booking",
+  "bkKindMaint": "Service booking",
+  "bkRef": "Booking no. {ref}",
+  "@bkRef": {"placeholders": {"ref": {"type": "String"}}},
+  "bkRefLabel": "Booking number",
+  "bkSlot": "Appointment",
+  "bkBranch": "Branch",
+  "bkCar": "Car",
+  "bkRequestedOn": "Requested",
+  "bkEmptyTitle": "No bookings yet",
+  "bkEmptyBody": "Offer and service bookings you send show here with their status.",
+  "bkBrowseOffers": "Browse offers",
+  "bkDetailTitle": "Booking details",
+  "bkProgress": "Booking status",
+  "bkStageReceived": "Received",
+  "bkStageContacted": "We contacted you",
+  "bkStageConfirmed": "Confirmed",
+  "bkStageVisited": "Visit done",
+  "bkStageMissed": "Missed appointment",
+  "bkStageCancelled": "Cancelled",
+  "bkTimeline": "Booking history",
+  "bkSmsSent": "We sent you a message",
+  "bkCancel": "Cancel booking",
+  "bkCancelTitle": "Cancel this booking?",
+  "bkCancelBody": "You can tell us why (optional).",
+  "bkCancelReasonHint": "Reason (optional)",
+  "bkCancelKeep": "Keep booking",
+  "bkCancelConfirm": "Cancel booking",
+  "bkCancelDone": "Booking cancelled",
+  "bkCancelFailed": "Could not cancel the booking. Try again.",
+  "bkRebook": "Book again",
+  "bkNotFoundTitle": "Booking not found",
+  "bkNotFoundBody": "It can take a few minutes to show. All your bookings are in My bookings.",
+  "bkOpenList": "View my bookings",
+  "bkTrackThis": "Track my booking"
 }

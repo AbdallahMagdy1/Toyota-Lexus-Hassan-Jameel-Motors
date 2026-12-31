@@ -2,6 +2,9 @@
 /// /maintenance page + /maintenance/periodic dataset.
 library;
 
+import '../../maintenance_packages/domain/package_models.dart'
+    show ItemAction, kmOfLabel;
+
 /// One row of the periodic payload (`DataType` "Detail" = a km tab,
 /// "Note" = one of the four footnote blocks). Mirrors the website's
 /// MaintenancePeriodicRowDto verbatim.
@@ -233,3 +236,124 @@ List<(String, List<String>)> parsePeriodicNoteTable(String content) {
   }
   return out;
 }
+
+/// Lexus model families («LX 600», «RX», «ES 350» …) — how a model-named
+/// periodic tab is told apart from a Toyota one (the payload has no brand).
+const _lexusFamilies = {
+  'LBX', 'UX', 'NX', 'RX', 'RZ', 'GX', 'LX', 'TX', 'ES', 'IS', 'LS', 'LC',
+  'RC', 'LM', 'CT', 'GS', 'HS', 'SC', 'LFA',
+};
+
+/// True when [label] (the tab's English name) names a Lexus model.
+bool isLexusModelLabel(String label) {
+  final first = label.trim().toUpperCase().split(RegExp(r'[\s\-]+')).first;
+  final family = RegExp('^[A-Z]+').stringMatch(first) ?? '';
+  return _lexusFamilies.contains(family);
+}
+
+/// The periodic tabs for the app brand: mileage tabs («10,000 KM») are
+/// shared; a model-named tab (SUPRA, GR86, URBAN CRUISER, LX …) shows only
+/// in its own brand's app, so Toyota and Lexus never mix.
+///
+/// OEM owner-manual order: mileage intervals ascending (5,000 → 100,000+),
+/// one tab per mileage, then the model-named tabs. With [model] (the active
+/// car's model name, either language) a model tab shows only when it names
+/// that car's model.
+List<PeriodicRow> periodicForBrand(
+  List<PeriodicRow> rows,
+  String brandKey, {
+  String? model,
+}) {
+  final lexus = brandKey == 'lexus';
+  final kept = rows.where((r) {
+    if (periodicKm(r) != null) return true;
+    final label = r.maintenanceEn ?? r.maintenanceAr ?? '';
+    if (isLexusModelLabel(label) != lexus) return false;
+    return model == null || model.trim().isEmpty || modelTabMatches(label, model);
+  }).toList();
+  return orderPeriodic(kept);
+}
+
+/// The mileage of a periodic tab («10,000 KM» → 10000); null for a
+/// model-named tab (SUPRA, GR86, LX 600 …).
+int? periodicKm(PeriodicRow r) {
+  final en = (r.maintenanceEn ?? '').toUpperCase().replaceAll('KM', '');
+  if (RegExp('[A-Z]').hasMatch(en)) return null;
+  return kmOfLabel(r.maintenanceEn ?? r.maintenanceAr ?? '');
+}
+
+String _norm(String s) => s.toUpperCase().replaceAll(RegExp(r'[\s\-_]+'), '');
+
+/// Whether a model tab («URBAN CRUISER», «LX 600») names [model]
+/// («Urban Cruiser 2024», «LX600»).
+bool modelTabMatches(String tabLabel, String model) {
+  final a = _norm(tabLabel), b = _norm(model);
+  if (a.isEmpty || b.isEmpty) return false;
+  return b.contains(a) || a.contains(b);
+}
+
+/// Ascending mileage with duplicates dropped (first row of a mileage wins),
+/// then model tabs in payload order, de-duplicated by label.
+List<PeriodicRow> orderPeriodic(List<PeriodicRow> rows) {
+  final byKm = <int, PeriodicRow>{};
+  final models = <String, PeriodicRow>{};
+  for (final r in rows) {
+    final km = periodicKm(r);
+    if (km != null) {
+      byKm.putIfAbsent(km, () => r);
+    } else {
+      models.putIfAbsent(_norm(r.maintenanceEn ?? r.maintenanceAr ?? ''), () => r);
+    }
+  }
+  final kms = byKm.keys.toList()..sort();
+  return [for (final k in kms) byKm[k]!, ...models.values];
+}
+
+/// Where a mileage interval stands for the car.
+enum IntervalStatus { passed, due, upcoming }
+
+/// The car's NEXT due interval in [rows] (ordered by [orderPeriodic]):
+/// the tab whose mileage is the server's next-PM mileage (NextPM
+/// `nextPmkm`). Owner rule (AS_Hub_NoPM «لا نخمّن»): the app never derives
+/// the due service from the odometer or the last visit — the branch system
+/// decides it. Null when the server sent no next-PM mileage or it is not
+/// one of the schedule's tabs.
+int? dueIntervalIndex(List<PeriodicRow> rows, {int? nextPmKm}) {
+  if (nextPmKm == null || nextPmKm <= 0) return null;
+  final i = [for (final r in rows) periodicKm(r)].indexOf(nextPmKm);
+  return i >= 0 ? i : null;
+}
+
+/// [i]'s status against the due interval; model tabs and unknown mileage
+/// are always [IntervalStatus.upcoming] (normal).
+IntervalStatus intervalStatus(List<PeriodicRow> rows, int i, int? due) {
+  if (due == null || i < 0 || i >= rows.length) return IntervalStatus.upcoming;
+  if (periodicKm(rows[i]) == null) return IntervalStatus.upcoming;
+  if (i == due) return IntervalStatus.due;
+  return i < due ? IntervalStatus.passed : IntervalStatus.upcoming;
+}
+
+final _replaceRe = RegExp(r'(تغيير|استبدال|تبديل|replace|change|renew)',
+    caseSensitive: false);
+final _inspectRe = RegExp(
+    r'(فحص|تفقد|تفقّد|اختبار|معايرة|تدوير|تنظيف|inspect|check|test|rotate|clean)',
+    caseSensitive: false);
+
+/// Owner-manual tag of one schedule line: «تغيير/استبدال …» = replace,
+/// «فحص/تفقد …» = inspect (whichever verb comes first); untagged otherwise.
+ItemAction actionOfItem(String text) {
+  final r = _replaceRe.firstMatch(text)?.start;
+  final i = _inspectRe.firstMatch(text)?.start;
+  if (r == null && i == null) return ItemAction.none;
+  if (i == null || (r != null && r <= i)) return ItemAction.replace;
+  return ItemAction.inspect;
+}
+
+/// Every line of a parsed tab, flat, in schedule order.
+List<String> periodicItems(List<PeriodicSection> sections) => [
+      for (final s in sections) ...[
+        if (s.items.isEmpty && s.subgroups.isEmpty) s.title,
+        ...s.items,
+        for (final g in s.subgroups) ...g.items,
+      ],
+    ];

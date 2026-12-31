@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
 import '../../core/di/injector.dart';
+import '../../core/design/tokens.dart';
+import '../../core/theme/app_palette.dart';
 import '../../core/utils/responsive.dart';
-import '../../features/home/presentation/widgets/home_bits.dart';
+import 'app_media.dart';
 import '../../features/onboarding/data/onboarding_repository.dart';
 import '../../features/onboarding/domain/onboarding_slide.dart';
 import '../../features/settings/bloc/theme_cubit.dart';
@@ -144,7 +146,7 @@ final class _SlopeHeroState extends State<SlopeHero> {
                 clipper: SlopeClipper(rtl: rtl),
                 child: Stack(fit: StackFit.expand, children: [
                   if (bg != null) ...[
-                    HomeImage(url: bg, fit: BoxFit.cover, logicalWidth: 480),
+                    AppMedia(kind: MediaKind.backdrop, url: bg, decodeWidth: 480),
                     // Subtle dark scrim so the white text stays legible.
                     DecoratedBox(
                       decoration: BoxDecoration(
@@ -152,8 +154,8 @@ final class _SlopeHeroState extends State<SlopeHero> {
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
                           colors: [
-                            Colors.black.withValues(alpha: 0.5),
-                            Colors.black.withValues(alpha: 0.18),
+                            MediaInk.scrim.withValues(alpha: 0.5),
+                            MediaInk.scrim.withValues(alpha: 0.18),
                           ],
                         ),
                       ),
@@ -165,8 +167,8 @@ final class _SlopeHeroState extends State<SlopeHero> {
                           begin: AlignmentDirectional.topStart,
                           end: AlignmentDirectional.bottomEnd,
                           colors: [
-                            Color.lerp(scheme.primary, Colors.black, 0.2)!,
-                            Color.lerp(scheme.primary, Colors.black, 0.55)!,
+                            Color.lerp(scheme.primary, MediaInk.scrim, 0.2)!,
+                            Color.lerp(scheme.primary, MediaInk.scrim, 0.55)!,
                           ],
                         ),
                       ),
@@ -187,10 +189,10 @@ final class _SlopeHeroState extends State<SlopeHero> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: context.rf(11),
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 3,
-                      color: Colors.white.withValues(alpha: 0.75),
+                      fontSize: context.rf(TypeScale.caption),
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0,
+                      color: MediaInk.onMediaMuted,
                     ),
                   ),
                   SizedBox(height: context.rs(6)),
@@ -199,11 +201,11 @@ final class _SlopeHeroState extends State<SlopeHero> {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: context.rf(30),
+                      fontSize: context.rf(TypeScale.hero),
                       height: 1.05,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       letterSpacing: -0.6,
-                      color: Colors.white,
+                      color: MediaInk.onMedia,
                     ),
                   ),
                 ],
@@ -251,11 +253,11 @@ final class SlopeBarButton extends StatelessWidget {
         height: context.rs(34),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.16),
+          color: MediaInk.onMedia.withValues(alpha: 0.16),
           shape: BoxShape.circle,
-          border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
+          border: Border.all(color: MediaInk.onMedia.withValues(alpha: 0.35)),
         ),
-        child: Icon(icon, size: 18, color: Colors.white),
+        child: Icon(icon, size: IconSizes.m, color: MediaInk.onMedia),
       ),
     );
   }

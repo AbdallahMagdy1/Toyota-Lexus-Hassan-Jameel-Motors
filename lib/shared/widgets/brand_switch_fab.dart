@@ -1,7 +1,10 @@
+import '../../core/utils/motion.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/design/tokens.dart';
+import '../../core/theme/app_palette.dart';
 import '../../core/utils/responsive.dart';
 import '../../features/settings/bloc/theme_cubit.dart';
 import '../../l10n/app_localizations.dart';
@@ -15,18 +18,26 @@ final class ContactFab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    // Bottom-END (design review #3): at the start edge it sat over the
+    // first "Offers for you" chip, which can't scroll out from under it.
+    // Chip rows carry end padding (FilterChipsRow) so their last chip can
+    // always be scrolled clear of the button. 48pt target (floor: 44).
     return PositionedDirectional(
-      start: context.rs(14),
+      end: context.rs(14),
       bottom: context.rs(96),
-      child: FloatingActionButton.small(
-        heroTag: 'contact-fab',
-        backgroundColor: scheme.primary,
-        foregroundColor: scheme.onPrimary,
-        shape: const CircleBorder(),
-        elevation: 0,
-        highlightElevation: 0,
-        onPressed: () => _showContactPopup(context),
-        child: const Icon(Icons.headset_mic_rounded, size: 20),
+      child: SizedBox.square(
+        dimension: 48,
+        child: FloatingActionButton(
+          tooltip: AppLocalizations.of(context).contactTitle,
+          heroTag: 'contact-fab',
+          backgroundColor: scheme.primary,
+          foregroundColor: scheme.onPrimary,
+          shape: const CircleBorder(),
+          elevation: 0,
+          highlightElevation: 0,
+          onPressed: () => _showContactPopup(context),
+          child: const Icon(Icons.headset_mic_rounded, size: IconSizes.l),
+        ),
       ),
     );
   }
@@ -40,7 +51,7 @@ void _showContactPopup(BuildContext context) {
     context: context,
     barrierDismissible: true,
     barrierLabel: 'contact',
-    barrierColor: Colors.black.withValues(alpha: 0.28),
+    barrierColor: MediaInk.scrim.withValues(alpha: 0.28),
     transitionDuration: const Duration(milliseconds: 240),
     pageBuilder: (ctx, _, _) => const _ContactPopupCard(),
     transitionBuilder: (ctx, anim, _, child) {
@@ -50,10 +61,10 @@ void _showContactPopup(BuildContext context) {
         opacity: anim,
         child: ScaleTransition(
           scale: Tween<double>(begin: 0.86, end: 1).animate(curved),
-          // bottom-start, resolved for RTL (ScaleTransition needs Alignment).
+          // bottom-end, resolved for RTL (ScaleTransition needs Alignment).
           alignment: Directionality.of(ctx) == TextDirection.rtl
-              ? Alignment.bottomRight
-              : Alignment.bottomLeft,
+              ? Alignment.bottomLeft
+              : Alignment.bottomRight,
           child: child,
         ),
       );
@@ -70,21 +81,20 @@ final class _ContactPopupCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final t = AppLocalizations.of(context);
 
     return SafeArea(
       child: Align(
-        alignment: AlignmentDirectional.bottomStart,
+        alignment: AlignmentDirectional.bottomEnd,
         child: Padding(
           padding: EdgeInsetsDirectional.only(
-            start: context.rs(14),
-            bottom: context.rs(148),
-            end: context.rs(40),
+            start: context.rs(40),
+            bottom: context.rs(156),
+            end: context.rs(14),
           ),
           child: Material(
-            color: isDark ? const Color(0xFF1A1C21) : Colors.white,
-            borderRadius: BorderRadius.circular(22),
+            color: scheme.surface,
+            borderRadius: Corners.card,
             clipBehavior: Clip.antiAlias,
             child: ConstrainedBox(
               constraints: BoxConstraints(maxWidth: context.rs(292)),
@@ -110,13 +120,13 @@ final class _ContactPopupCard extends StatelessWidget {
                           width: context.rs(40),
                           height: context.rs(40),
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.16),
+                            color: scheme.onPrimary.withValues(alpha: 0.16),
                             shape: BoxShape.circle,
                             border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.35)),
+                                color: scheme.onPrimary.withValues(alpha: 0.35)),
                           ),
-                          child: const Icon(Icons.headset_mic_rounded,
-                              color: Colors.white, size: 20),
+                          child: Icon(Icons.headset_mic_rounded,
+                              color: scheme.onPrimary, size: IconSizes.m),
                         ),
                         SizedBox(width: context.rs(10)),
                         Expanded(
@@ -125,10 +135,10 @@ final class _ContactPopupCard extends StatelessWidget {
                             children: [
                               Text(
                                 t.contactPopTitle,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w800,
+                                style: TextStyle(
+                                  color: scheme.onPrimary,
+                                  fontSize: context.rf(TypeScale.body),
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                               SizedBox(height: context.rs(2)),
@@ -137,8 +147,8 @@ final class _ContactPopupCard extends StatelessWidget {
                                   Container(
                                     width: 8,
                                     height: 8,
-                                    decoration: const BoxDecoration(
-                                      color: Color(0xFF35D07F),
+                                    decoration: BoxDecoration(
+                                      color: AppPalette.of(context).success,
                                       shape: BoxShape.circle,
                                     ),
                                   ),
@@ -147,8 +157,8 @@ final class _ContactPopupCard extends StatelessWidget {
                                     t.contactPopOnline,
                                     style: TextStyle(
                                       color:
-                                          Colors.white.withValues(alpha: 0.9),
-                                      fontSize: 11.5,
+                                          scheme.onPrimary.withValues(alpha: 0.9),
+                                      fontSize: context.rf(TypeScale.small),
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
@@ -158,9 +168,10 @@ final class _ContactPopupCard extends StatelessWidget {
                           ),
                         ),
                         IconButton(
+ tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                           onPressed: () => Navigator.of(context).pop(),
-                          icon: const Icon(Icons.close_rounded,
-                              color: Colors.white, size: 20),
+                          icon: Icon(Icons.close_rounded,
+                              color: scheme.onPrimary, size: IconSizes.m),
                         ),
                       ],
                     ),
@@ -171,7 +182,7 @@ final class _ContactPopupCard extends StatelessWidget {
                     child: Column(
                       children: [
                         _ContactActionTile(
-                          color: const Color(0xFF25D366),
+                          color: AppPalette.of(context).success,
                           icon: Icons.chat_rounded,
                           title: t.contactPopWhatsApp,
                           subtitle: _phone,
@@ -223,15 +234,12 @@ final class _ContactActionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Material(
-      color: isDark
-          ? Colors.white.withValues(alpha: 0.05)
-          : const Color(0xFFF6F7F9),
-      borderRadius: BorderRadius.circular(16),
+      color: AppPalette.of(context).systemFill,
+      borderRadius: Corners.tile,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: Corners.tile,
         child: Padding(
           padding: EdgeInsets.symmetric(
               horizontal: context.rs(12), vertical: context.rs(10)),
@@ -244,7 +252,7 @@ final class _ContactActionTile extends StatelessWidget {
                   color: color.withValues(alpha: 0.14),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(icon, color: color, size: 18),
+                child: Icon(icon, color: color, size: IconSizes.m),
               ),
               SizedBox(width: context.rs(10)),
               Expanded(
@@ -255,15 +263,15 @@ final class _ContactActionTile extends StatelessWidget {
                       title,
                       style: TextStyle(
                         color: scheme.onSurface,
-                        fontSize: 13,
+                        fontSize: context.rf(TypeScale.label),
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     Text(
                       subtitle,
                       style: TextStyle(
-                        color: scheme.onSurface.withValues(alpha: 0.55),
-                        fontSize: 11.5,
+                        color: scheme.onSurfaceVariant,
+                        fontSize: context.rf(TypeScale.small),
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -271,7 +279,7 @@ final class _ContactActionTile extends StatelessWidget {
                 ),
               ),
               Icon(Icons.arrow_forward_ios_rounded,
-                  size: 13, color: scheme.onSurface.withValues(alpha: 0.35)),
+                  size: IconSizes.s, color: scheme.onSurface.withValues(alpha: 0.35)),
             ],
           ),
         ),
@@ -292,14 +300,13 @@ final class BrandSwitchCapsule extends StatelessWidget {
     final brandKey = context.watch<ThemeCubit>().state.brandKey;
     final cubit = context.read<ThemeCubit>();
     final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isLexus = brandKey == 'lexus';
 
     Widget roundel(String asset, bool active, String toBrand) =>
-        GestureDetector(
+        Semantics(button: true, child: GestureDetector(
           onTap: () => cubit.setBrand(toBrand),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 240),
+            duration: context.motion(const Duration(milliseconds: 240)),
             curve: Curves.easeOutCubic,
             width: context.rs(38),
             height: context.rs(38),
@@ -316,14 +323,14 @@ final class BrandSwitchCapsule extends StatelessWidget {
                     opacity: 0.45,
                     child: Image.asset(asset, fit: BoxFit.contain)),
           ),
-        );
+        ));
 
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 240),
+      duration: context.motion(const Duration(milliseconds: 240)),
       padding: EdgeInsets.all(context.rs(4)),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF181B21) : Colors.white,
-        borderRadius: BorderRadius.circular(999),
+        color: scheme.surface,
+        borderRadius: Corners.pill,
         border: Border.all(color: scheme.outline.withValues(alpha: 0.5)),
       ),
       child: Column(

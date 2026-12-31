@@ -1,5 +1,7 @@
+import '../../../shared/data/car_signals.dart' show OnlineStockIndex;
 import 'package:dio/dio.dart';
 
+import '../../../core/brand/brand_scope.dart';
 import '../../../core/constants/api_paths.dart';
 import '../../../core/network/api_client.dart';
 import '../domain/home_models.dart';
@@ -37,7 +39,10 @@ final class HomeRepository {
             .where((m) => brandKey == 'lexus' ? isLexus(m) : !isLexus(m))
             .toList();
       }
-      return HomeFeed.fromJson(data);
+      final feed = HomeFeed.fromJson(scopeHomeFeedJson(data, brandKey));
+      // Model cards price from these units (one rule with the car page).
+      OnlineStockIndex.remember(feed.onlineVehicles);
+      return feed;
     } catch (_) {
       return null;
     }
@@ -79,4 +84,25 @@ final class HomeRepository {
       return const [];
     }
   }
+}
+
+/// Brand pass over every list of the home aggregate (models, offers, used
+/// cars, parts) — shared/unknown rows stay, the other brand's rows go.
+Map<String, dynamic> scopeHomeFeedJson(Map<String, dynamic> j, String brand) {
+  // Copy rather than mutate in place: decoded/literal maps may be covariantly
+  // typed (e.g. Map<String, List<Map<String, Object>>>), so writing a
+  // List<Map<String, dynamic>> back into them throws.
+  final out = Map<String, dynamic>.of(j);
+  for (final k in ['vehicles', 'usedCars', 'spareParts']) {
+    if (out[k] is List) out[k] = scopeJsonList(out[k], brand);
+  }
+  final offers = out['offers'];
+  if (offers is Map) {
+    final o = Map<String, dynamic>.from(offers);
+    for (final k in ['vehicleAndFinance', 'maintenanceAndParts']) {
+      if (o[k] is List) o[k] = scopeJsonList(o[k], brand);
+    }
+    out['offers'] = o;
+  }
+  return out;
 }

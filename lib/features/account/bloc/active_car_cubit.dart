@@ -17,6 +17,9 @@ final class ActiveCarCubit extends Cubit<String?> {
     _prefs.setString(_key, vin);
     emit(vin);
   }
+
+  /// Sign-out: the stored VIN was removed with the personal data.
+  void reset() => emit(null);
 }
 
 /// Garage scoped to the active brand theme (Lexus theme → Lexus cars only).

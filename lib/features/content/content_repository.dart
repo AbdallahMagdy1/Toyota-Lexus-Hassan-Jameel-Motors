@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 
 import '../../core/constants/api_paths.dart';
 import '../../core/network/api_client.dart';
+import '../../core/network/load_failure.dart';
 import 'content_models.dart';
 
 /// News + Contact — the website's /news and /contact cycles.
@@ -12,16 +13,28 @@ final class ContentRepository {
 
   Future<List<NewsItem>> news() async {
     try {
+      return await newsOrThrow();
+    } on LoadFailure {
+      return const [];
+    }
+  }
+
+  /// [news] for the news screen: a failed load throws [LoadFailure]
+  /// (error + retry) instead of reading as «لا توجد أخبار» (r31 #28).
+  Future<List<NewsItem>> newsOrThrow() async {
+    try {
       final res = await _api.get<Map<String, dynamic>>(
         ApiPaths.news,
         query: {'page': 1, 'pageSize': 50},
       );
+      final failure = LoadFailure.fromStatus(res.statusCode);
+      if (failure != null) throw failure;
       return ((res.data?['items'] as List<dynamic>?) ?? [])
           .whereType<Map<String, dynamic>>()
           .map(NewsItem.fromJson)
           .toList();
-    } on DioException {
-      return const [];
+    } on DioException catch (e) {
+      throw LoadFailure.fromDio(e);
     }
   }
 

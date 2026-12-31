@@ -8,17 +8,19 @@ import '../../../core/utils/responsive.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../settings/bloc/locale_cubit.dart';
 import '../../settings/bloc/theme_cubit.dart';
+import '../../../shared/layout/fold_posture.dart';
 import '../../../shared/widgets/app_header.dart';
 import '../../../shared/widgets/app_states.dart';
-import '../../../shared/widgets/tab_swipe.dart';
+import '../../../shared/widgets/offline_state.dart';
+import '../../../shared/widgets/skeleton.dart';
 import '../../account/presentation/registered_home_view.dart';
 import '../../auth/bloc/auth_bloc.dart';
 import '../../coupons/presentation/coupon_banner_carousel.dart';
-import '../../guest_home/presentation/guest_home_view.dart';
 import '../bloc/home_cubit.dart';
 import 'widgets/home_bits.dart';
 import 'widgets/offer_hero_slider.dart';
 import 'widgets/section_rails.dart';
+import '../../../shared/navigation/shell_nav.dart';
 
 /// Home — the website home, section for section:
 /// offers hero slider → online store → models + category filter →
@@ -34,22 +36,25 @@ final class HomeScreen extends StatelessWidget {
     // Guests get the browse-first home; registered users get "Your Car,
     // Your Journey" — the backend's home-state resolves the dynamic card
     // for both with-car and without-car users.
+    // v49 IA: guests have no personal home. The router redirects /home to
+    // the store; if a guest still lands here (auth state restored after
+    // the redirect ran), hand over to the store on the next frame.
     final Widget body = status == AuthStatus.guest
-        ? const GuestHomeView()
+        ? const _GuestToStore()
         : status == AuthStatus.authenticated
-            ? const RegisteredHomeView()
+            // Fold_Open_Narrow (690x830 beside the rail): the two panes
+            // of the open fold, not the narrowed phone window.
+            ? const FoldWindowRestore(child: RegisteredHomeView())
             : BlocProvider(
                 // New cubit (and fresh feed) whenever the brand switches.
                 key: ValueKey('home-$brandKey'),
                 create: (_) => HomeCubit(sl(), brandKey: brandKey),
                 child: const _HomeView(),
               );
-    // Home ↔ brand tab: flinging toward the brand-logo tab (next in the
-    // bottom-nav order) opens the store, like paging between the two tabs.
-    return TabSwipe(
-      onNext: () => context.go(Routes.store),
-      child: body,
-    );
+    // No fling-to-switch-tabs here (owner decision): a sideways fling
+    // outside the car carousel switched tabs by accident. Tabs switch from
+    // the tab bar only.
+    return body;
   }
 }
 
@@ -67,13 +72,19 @@ final class _HomeView extends StatelessWidget {
         children: [
           const AppHeader(),
           Expanded(
-            child: switch (state.status) {
+            // MOTION_V49 #5: content fades in over 250 ms with a 4 px rise.
+            child: SkeletonSwap(stateKey: state.status, child: switch (state.status) {
               HomeStatus.loading => const _HomeSkeleton(),
-              HomeStatus.error => AppErrorState(
+              HomeStatus.error => OfflineAwareError(
+                  offlineTitle: t.offlineHomeTitle,
+                  onRetry: cubit.load,
+                  onContact: () => context.push(Routes.contact),
+                  fallback: AppErrorState(
                   title: t.stateErrorTitle,
                   message: t.stateErrorBody,
                   retryLabel: t.stateRetry,
                   onRetry: cubit.load,
+                ),
                 ),
               HomeStatus.ready => RefreshIndicator(
                   onRefresh: cubit.refresh,
@@ -204,7 +215,7 @@ final class _HomeView extends StatelessWidget {
                           title: t.homeUsedCars,
                           subtitle: t.homeUsedCarsSub,
                           actionLabel: t.homeViewAll,
-                          onAction: () => _soon(context),
+                          onAction: () => context.push(Routes.usedCars),
                         ),
                       ),
                       SliverToBoxAdapter(
@@ -243,21 +254,16 @@ final class _HomeView extends StatelessWidget {
                         ),
                       ],
 
-                      SliverToBoxAdapter(child: SizedBox(height: context.rs(140))),
+                      SliverToBoxAdapter(
+                          child: SizedBox(
+                              height: ShellNav.barClearance(context))),
                     ],
                   ),
                 ),
-            },
+            }),
           ),
         ],
     );
-  }
-
-  static void _soon(BuildContext context) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-          SnackBar(content: Text(AppLocalizations.of(context).homeComingSoonFeature)));
   }
 }
 
@@ -324,4 +330,27 @@ final class _HomeSkeleton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A guest who still reaches /home (auth restored after the redirect ran)
+/// is handed to the store exactly once per mount; nothing personal is
+/// built or fetched meanwhile.
+final class _GuestToStore extends StatefulWidget {
+  const _GuestToStore();
+
+  @override
+  State<_GuestToStore> createState() => _GuestToStoreState();
+}
+
+final class _GuestToStoreState extends State<_GuestToStore> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) GoRouter.maybeOf(context)?.go(Routes.store);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }

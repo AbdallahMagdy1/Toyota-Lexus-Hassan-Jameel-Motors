@@ -1,23 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:intl/intl.dart' show DateFormat;
 
 import '../../../../core/di/injector.dart';
 import '../../../../core/utils/responsive.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_states.dart';
+import '../../../../shared/widgets/hj_car_icon.dart';
 import '../../../notifications/notifications.dart' hide ServerNotification;
 import '../../../settings/bloc/locale_cubit.dart';
 import '../../bloc/profile_cubit.dart';
 import '../../domain/profile_models.dart';
 import '../widgets/profile_bits.dart';
+import '../../../../core/format/app_dates.dart';
+import '../../../../core/design/tokens.dart';
+import '../../../../shared/icons/hj_icons.dart';
 
 /// الإشعارات — one sheet, two sections: the device push inbox (the existing
-/// NotificationsCubit data, marked read on open — same behavior as
-/// showNotificationsSheet) followed by the SERVER history from
+/// NotificationsCubit data) followed by the SERVER history from
 /// /api/app/account/notifications/{guid} (Web_Notify, bilingual).
+/// Opening the sheet reads nothing (NAV_AUDIT #16): each push row is
+/// marked when it is really on screen ([ViewedOnShow]), like the inbox.
 void showProfileNotificationsSheet(BuildContext context, ProfileCubit cubit) {
-  sl<NotificationsCubit>().markAllRead();
+  sl<NotificationsCubit>().beginVisit();
   showProfileSheet<void>(
     context,
     builder: (_) => MultiBlocProvider(
@@ -39,6 +43,9 @@ final class _NotificationsSheet extends StatefulWidget {
 
 final class _NotificationsSheetState extends State<_NotificationsSheet> {
   List<ServerNotification>? _history;
+
+  /// The server history was asked for (null after it = couldn't load).
+  bool _triedHistory = false;
   bool _loading = true;
 
   @override
@@ -57,9 +64,34 @@ final class _NotificationsSheetState extends State<_NotificationsSheet> {
     final history = await cubit.repo.notifications(guid);
     if (!mounted) return;
     setState(() {
+      _triedHistory = true;
       _history = history;
       _loading = false;
     });
+  }
+
+  /// Push row [n] was on screen: it is read; the badge clears once every
+  /// push row of the sheet was seen.
+  Future<void> _viewed(AppNotification n, List<AppNotification> all) async {
+    final c = sl<NotificationsCubit>();
+    await c.markViewed(n.id, date: n.date, push: true);
+    if (all.every((x) => c.wasViewed(x.id))) await c.clearBadge();
+  }
+
+  /// Mockup row icon by what the notification is about (ink, no roundel).
+  static Object _iconFor(String text) {
+    final s = text.toLowerCase();
+    bool has(List<String> k) => k.any(s.contains);
+    if (has(['موعد', 'حجز', 'booking', 'appointment'])) {
+      return Icons.calendar_today_outlined;
+    }
+    if (has(['موافق', 'فاتور', 'دفع', 'approval', 'invoice', 'pay'])) {
+      return Icons.description_outlined;
+    }
+    if (has(['عرض', 'خصم', 'offer', 'discount', '%'])) {
+      return HjGlyph.offer;
+    }
+    return Icons.notifications_none_rounded;
   }
 
   Widget _tile({
@@ -67,64 +99,134 @@ final class _NotificationsSheetState extends State<_NotificationsSheet> {
     required String title,
     required String body,
     required DateTime? date,
-    IconData icon = Icons.notifications_active_outlined,
+    required String lang,
+    bool unread = false,
   }) {
     final scheme = Theme.of(context).colorScheme;
+    final now = DateTime.now();
+    final sameDay = date != null &&
+        date.year == now.year &&
+        date.month == now.month &&
+        date.day == now.day;
+    final when = date == null
+        ? ''
+        : sameDay
+            ? formatDate(date, DatePatterns.hm24, 'en')
+            : now.difference(date).inDays < 7
+                ? formatDate(date, DatePatterns.weekday, lang)
+                : formatDate(date, DatePatterns.numeric, 'en');
+    // Mockup: flat row on white — unread dot, type icon, bold title, muted
+    // body, time at the end; hairline between rows.
     return Container(
-      margin: EdgeInsets.only(bottom: context.rs(8)),
-      padding: EdgeInsets.all(context.rs(12)),
+      padding: EdgeInsets.symmetric(
+          horizontal: context.rs(14), vertical: context.rs(14)),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: scheme.outline.withValues(alpha: 0.5)),
+        color: scheme.surface,
+        border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: context.rs(34),
-            height: context.rs(34),
-            decoration: BoxDecoration(
-              color: scheme.primary.withValues(alpha: 0.1),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, size: 16, color: scheme.primary),
+          SizedBox(
+            width: context.rs(10),
+            child: unread
+                ? Padding(
+                    padding: EdgeInsets.only(top: context.rs(7)),
+                    child: Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                          color: scheme.primary, shape: BoxShape.circle),
+                    ),
+                  )
+                : null,
           ),
-          SizedBox(width: context.rs(10)),
+          SizedBox(width: context.rs(6)),
+          iconGlyph(_iconFor('$title $body'),
+              size: 22, color: scheme.onSurfaceVariant),
+          SizedBox(width: context.rs(12)),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(title,
                     style: TextStyle(
-                        fontSize: context.rf(12.5),
+                        fontSize: context.rf(TypeScale.bodyLarge),
                         fontWeight: FontWeight.w800)),
                 if (body.isNotEmpty)
                   Padding(
-                    padding: EdgeInsets.only(top: context.rs(2)),
+                    padding: EdgeInsets.only(top: context.rs(3)),
                     child: Text(body,
                         style: TextStyle(
-                            fontSize: context.rf(11.5),
+                            fontSize: context.rf(12.5),
                             height: 1.4,
-                            color:
-                                scheme.onSurface.withValues(alpha: 0.65))),
-                  ),
-                if (date != null)
-                  Padding(
-                    padding: EdgeInsets.only(top: context.rs(3)),
-                    child: Text(
-                      DateFormat('yyyy/MM/dd – HH:mm').format(date),
-                      textDirection: TextDirection.ltr,
-                      style: TextStyle(
-                          fontSize: context.rf(9.5),
-                          color: scheme.onSurface.withValues(alpha: 0.45)),
-                    ),
+                            color: scheme.onSurfaceVariant)),
                   ),
               ],
             ),
           ),
+          if (when.isNotEmpty) ...[
+            SizedBox(width: context.rs(10)),
+            Text(when,
+                style: TextStyle(
+                    fontSize: context.rf(11.5),
+                    color: scheme.onSurfaceVariant)),
+          ],
         ],
       ),
     );
+  }
+
+  List<(String, List<Widget>)> _groups(
+    AppLocalizations t,
+    String lang,
+    List<AppNotification> local,
+    List<ServerNotification> history,
+  ) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final rows = <(DateTime?, Widget)>[
+      for (final n in local)
+        (
+          n.date,
+          ViewedOnShow(
+            key: ValueKey('push-${n.id}'),
+            onShown: () => _viewed(n, local),
+            child: _tile(
+                context: context,
+                title: n.title(lang),
+                body: n.body(lang),
+                date: n.date,
+                lang: lang,
+                unread: sl<NotificationsCubit>().isNewPush(n.id)),
+          ),
+        ),
+      for (final n in history)
+        (
+          n.createdDate,
+          _tile(
+              context: context,
+              title: n.title(lang),
+              body: n.body(lang),
+              date: n.createdDate,
+              lang: lang),
+        ),
+    ]..sort((a, b) =>
+        (b.$1 ?? DateTime(2000)).compareTo(a.$1 ?? DateTime(2000)));
+    final g = <String, List<Widget>>{
+      t.notifToday: [],
+      t.notifThisWeek: [],
+      t.notifEarlier: [],
+    };
+    for (final (d, w) in rows) {
+      final key = d == null || d.isBefore(today.subtract(const Duration(days: 6)))
+          ? t.notifEarlier
+          : !d.isBefore(today)
+              ? t.notifToday
+              : t.notifThisWeek;
+      g[key]!.add(w);
+    }
+    return [for (final e in g.entries) (e.key, e.value)];
   }
 
   @override
@@ -137,7 +239,10 @@ final class _NotificationsSheetState extends State<_NotificationsSheet> {
         .state
         .$1;
     final history = _history ?? const <ServerNotification>[];
-    final empty = !_loading && local.isEmpty && history.isEmpty;
+    // r31 #28: the server history could not load (null after loading) —
+    // say so with a retry; never «لا توجد إشعارات» for a failure.
+    final failed = !_loading && _history == null && _triedHistory;
+    final empty = !_loading && !failed && local.isEmpty && history.isEmpty;
 
     Widget sectionLabel(String s) => Padding(
           padding: EdgeInsetsDirectional.only(
@@ -145,10 +250,10 @@ final class _NotificationsSheetState extends State<_NotificationsSheet> {
           child: Text(
             s,
             style: TextStyle(
-                fontSize: context.rf(11),
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.6,
-                color: scheme.onSurface.withValues(alpha: 0.5)),
+                fontSize: context.rf(TypeScale.caption),
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0,
+                color: scheme.onSurfaceVariant),
           ),
         );
 
@@ -156,6 +261,18 @@ final class _NotificationsSheetState extends State<_NotificationsSheet> {
       title: t.pfNotifications,
       icon: Icons.notifications_none_rounded,
       children: [
+        if (failed)
+          AppErrorState(
+            key: const ValueKey('notifications-error'),
+            title: t.stateErrorTitle,
+            message: t.stateErrorBody,
+            retryLabel: t.stateRetry,
+            onRetry: () {
+              setState(() => _loading = true);
+              _load();
+            },
+            compact: true,
+          ),
         if (empty)
           Padding(
             padding: EdgeInsets.symmetric(vertical: context.rs(48)),
@@ -167,45 +284,25 @@ final class _NotificationsSheetState extends State<_NotificationsSheet> {
                 SizedBox(height: context.rs(10)),
                 Text(t.pfNoNotifications,
                     style: TextStyle(
-                        fontSize: context.rf(13),
-                        color: scheme.onSurface.withValues(alpha: 0.55))),
+                        fontSize: context.rf(TypeScale.label),
+                        color: scheme.onSurfaceVariant)),
               ],
             ),
           )
         else ...[
-          if (local.isNotEmpty) ...[
-            sectionLabel(t.notifTitle),
-            for (final n in local)
-              _tile(
-                context: context,
-                title: n.title(lang),
-                body: n.body(lang),
-                date: n.date,
-              ),
-            SizedBox(height: context.rs(8)),
-          ],
-          sectionLabel(t.pfNotifications),
-          if (_loading)
+          if (_loading && local.isEmpty)
             SkeletonList(itemCount: 3, itemHeight: context.rs(64))
-          else if (history.isEmpty)
-            Padding(
-              padding: EdgeInsets.symmetric(vertical: context.rs(18)),
-              child: Center(
-                child: Text(t.pfNoNotifications,
-                    style: TextStyle(
-                        fontSize: context.rf(12.5),
-                        color: scheme.onSurface.withValues(alpha: 0.5))),
-              ),
-            )
           else
-            for (final n in history)
-              _tile(
-                context: context,
-                title: n.title(lang),
-                body: n.body(lang),
-                date: n.createdDate,
-                icon: Icons.campaign_outlined,
-              ),
+            // Mockup: one list grouped by Today / This week / Earlier.
+            for (final (label, items) in _groups(t, lang, local, history))
+              if (items.isNotEmpty) ...[
+                sectionLabel(label),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: Column(children: items),
+                ),
+                SizedBox(height: context.rs(14)),
+              ],
         ],
       ],
     );

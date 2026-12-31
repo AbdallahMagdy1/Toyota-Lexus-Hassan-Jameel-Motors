@@ -1,4 +1,10 @@
+import '../../core/theme/theme_reveal.dart';
+import '../../core/theme/theme_factory.dart' show brandInkOf;
+import '../widgets/sedan_illustration.dart' show ModelPhotoIcon;
+import '../layout/text_lines.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
+import 'package:animated_theme_switcher/animated_theme_switcher.dart'
+    show ThemeSwitcher;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -12,8 +18,12 @@ import '../../features/settings/bloc/store_links_cubit.dart';
 import '../../features/settings/bloc/theme_cubit.dart';
 import '../../features/settings/data/store_links_repository.dart';
 import '../../l10n/app_localizations.dart';
+import '../widgets/hj_car_icon.dart';
 import '../widgets/user_avatar.dart';
 
+import '../../shared/widgets/brand_logo.dart';
+import '../../core/design/tokens.dart';
+import '../icons/hj_icons.dart';
 /// Open/close state of the side menu.
 final class MenuCubit extends Cubit<bool> {
   MenuCubit() : super(false);
@@ -43,13 +53,11 @@ final class SideMenu extends StatelessWidget {
 
     // Panel palette — near-black glass in dark mode, white panel in light.
     final panel = isDark
-        ? const Color(0xFF191B21).withValues(alpha: 0.98)
-        : Colors.white;
-    final fg = isDark ? Colors.white : const Color(0xFF17181C);
+        ? scheme.surface.withValues(alpha: 0.98)
+        : scheme.surface;
+    final fg = scheme.onSurface;
     final muted = fg.withValues(alpha: 0.55);
-    final highlight = isDark
-        ? Colors.white.withValues(alpha: 0.12)
-        : const Color(0xFF17181C).withValues(alpha: 0.06);
+    final highlight = fg.withValues(alpha: isDark ? 0.12 : 0.06);
 
     void go(String route) {
       context.read<MenuCubit>().dismiss();
@@ -67,38 +75,41 @@ final class SideMenu extends StatelessWidget {
           child: Text(
             text.toUpperCase(),
             style: TextStyle(
-              fontSize: context.rf(10),
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.4,
+              fontSize: context.rf(TypeScale.micro),
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0,
               color: muted.withValues(alpha: 0.45),
             ),
           ),
         );
 
-    Widget item(IconData icon, String label, String route) {
+    Widget item(Object icon, String label, String route) {
       final selected = location == route;
       return Padding(
         padding: EdgeInsets.only(bottom: context.rs(2)),
         child: Material(
           color: selected ? highlight : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: Corners.control,
           child: InkWell(
             onTap: () => go(route),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: Corners.control,
             child: Padding(
               padding: EdgeInsets.symmetric(
                   horizontal: context.rs(14), vertical: context.rs(11)),
               child: Row(
                 children: [
-                  Icon(icon,
+                  iconGlyph(icon,
                       size: 18, color: fg.withValues(alpha: selected ? 1 : 0.75)),
                   SizedBox(width: context.rs(12)),
-                  Text(
-                    label,
-                    style: TextStyle(
-                      color: fg.withValues(alpha: selected ? 1 : 0.85),
-                      fontSize: context.rf(13.5),
-                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        color: fg.withValues(alpha: selected ? 1 : 0.85),
+                        fontSize: context.rf(13.5),
+                        fontWeight:
+                            selected ? FontWeight.w700 : FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],
@@ -131,7 +142,7 @@ final class SideMenu extends StatelessWidget {
           padding: EdgeInsets.only(bottom: context.rs(2)),
           child: Material(
             color: Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: Corners.control,
             child: InkWell(
               onTap: () async {
                 context.read<MenuCubit>().dismiss();
@@ -140,7 +151,7 @@ final class SideMenu extends StatelessWidget {
                   await launchUrl(uri, mode: LaunchMode.externalApplication);
                 }
               },
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: Corners.control,
               child: Padding(
                 padding: EdgeInsets.symmetric(
                     horizontal: context.rs(14), vertical: context.rs(10)),
@@ -198,7 +209,7 @@ final class SideMenu extends StatelessWidget {
                     UserAvatar(
                       size: context.rs(34),
                       background: scheme.primary.withValues(alpha: 0.16),
-                      foreground: scheme.primary,
+                      foreground: brandInkOf(scheme),
                     ),
                     SizedBox(width: context.rs(10)),
                     Expanded(
@@ -207,20 +218,26 @@ final class SideMenu extends StatelessWidget {
                         children: [
                           Text(
                             display,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                            maxLines: context.lines(1),
+                            overflow: context.clip,
                             style: TextStyle(
                                 color: fg,
                                 fontSize: context.rf(13.5),
-                                fontWeight: FontWeight.w800),
+                                fontWeight: FontWeight.w700),
                           ),
-                          Text(
-                            subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style:
-                                TextStyle(color: muted, fontSize: context.rf(10.5)),
-                          ),
+                          // An e-mail breaks only after «@» or «.».
+                          Builder(builder: (context) {
+                            final sub = TextStyle(
+                                color: muted, fontSize: context.rf(10.5));
+                            return auth.user?.email != null
+                                ? EmailText(subtitle, style: sub)
+                                : Text(
+                                    subtitle,
+                                    maxLines: context.lines(1),
+                                    overflow: context.clip,
+                                    style: sub,
+                                  );
+                          }),
                         ],
                       ),
                     ),
@@ -250,21 +267,21 @@ final class SideMenu extends StatelessWidget {
                       groupLabel(lang == 'ar' ? 'القائمة' : 'Menu'),
                       item(Icons.home_rounded,
                           lang == 'ar' ? 'الرئيسية' : 'Home', Routes.home),
-                      item(Icons.storefront_outlined, t.homeOnlineStore,
+                      item(HjGlyph.store, t.homeOnlineStore,
                           Routes.onlineStore),
-                      item(Icons.directions_car_outlined, t.homeMeetTheModels,
+                      item(const BrandMarkIcon(), t.homeMeetTheModels,
                           Routes.models),
-                      item(Icons.car_rental_outlined, t.ucTitle,
+                      item(const ModelPhotoIcon(), t.ucTitle,
                           Routes.usedCars),
-                      item(Icons.local_offer_outlined, t.offersTitle,
+                      item(HjGlyph.offer, t.offersTitle,
                           Routes.offers),
                       item(Icons.account_balance_outlined, t.finTitle,
                           Routes.finance),
-                      item(Icons.settings_suggest_outlined, t.partsTitle,
+                      item(HjGlyph.parts, t.partsTitle,
                           Routes.parts),
-                      item(Icons.shield_outlined, t.protTitle,
+                      item(HjGlyph.shieldCheck, t.protTitle,
                           Routes.protection),
-                      item(Icons.build_circle_outlined, t.mhTitle,
+                      item(HjGlyph.tool, t.mhTitle,
                           Routes.maintenance),
                       item(Icons.newspaper_outlined, t.newsTitle, Routes.news),
                       item(Icons.support_agent_outlined, t.contactTitle,
@@ -315,21 +332,35 @@ final class SideMenu extends StatelessWidget {
                             fontWeight: FontWeight.w600),
                       ),
                     ),
-                    Switch(
+                    Directionality(
+  // Board `.toggle`: ON = knob on the physical right, in Arabic too.
+  textDirection: TextDirection.ltr,
+  // The same circular reveal as Settings › المظهر, from the toggle.
+  child: ThemeSwitcher.switcher(
+                    builder: (context, switcher) => Switch(
                       // EFFECTIVE brightness, not the stored mode: on first
                       // launch the mode is `system`, so a device in dark
                       // rendered the app dark while `mode == dark` was
                       // false — the toggle looked off and needed two taps.
                       value: isDark,
                       activeThumbColor: scheme.primary,
-                      onChanged: (v) => context
-                          .read<ThemeCubit>()
-                          .setMode(v ? ThemeMode.dark : ThemeMode.light),
+                      onChanged: (v) {
+                        final cubit = context.read<ThemeCubit>();
+                        ThemeReveal.run(
+                          switcher,
+                          toDark: v,
+                          apply: () => cubit.setMode(
+                            v ? ThemeMode.dark : ThemeMode.light,
+                          ),
+                        );
+                      },
                     ),
+                  ),
+),
                   ],
                 ),
               ),
-              item(Icons.settings_outlined, t.drawerSettings, Routes.profile),
+              item(Icons.settings_outlined, t.drawerSettings, Routes.settings),
               SizedBox(height: context.rs(4)),
             ],
           ),

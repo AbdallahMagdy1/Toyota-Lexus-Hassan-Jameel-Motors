@@ -1,5 +1,11 @@
+import '../../../../shared/widgets/segment_style.dart';
+import '../../../../shared/layout/text_lines.dart';
+import '../../../../core/utils/motion.dart';
+import '../../../../core/analytics/funnel_events.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+
+import '../../../../core/theme/theme_factory.dart' show kAppFontFamily;
 
 import '../../../../core/utils/responsive.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -8,6 +14,8 @@ import '../../../home/domain/home_models.dart';
 import '../../../home/presentation/widgets/home_bits.dart';
 import '../../../vehicles/domain/vehicle_models.dart' show EquipmentRow;
 import '../../domain/online_specs.dart';
+import '../../../../shared/widgets/app_media.dart';
+import '../../../../core/design/tokens.dart';
 
 /// "تفاصيل السيارة" — the website OnlineDetail VehicleDetailsCard: key stats
 /// (hp / cylinders / fuel / seats) + grade, model year and the selected
@@ -21,7 +29,11 @@ final class OnlineVehicleDetailsCard extends StatelessWidget {
     required this.grade,
     required this.lang,
     this.interiorImage,
+    this.showRows = true,
   });
+
+  /// False: the stat strip alone (Fold_OnlineCar, under the price).
+  final bool showRows;
 
   final SliderVehicle? detail;
   final OnlineVehicle vehicle;
@@ -37,19 +49,16 @@ final class OnlineVehicleDetailsCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final d = detail;
 
-    final stats = <(IconData, String, String)>[
-      if (d?.hp != null) (Icons.speed_rounded, '${d!.hp!.round()}', t.specHp),
-      if (d?.cylinders != null)
-        (Icons.settings_rounded, '${d!.cylinders}', t.specCylinders),
-      if ((d?.petrol ?? '').trim().isNotEmpty)
-        (Icons.local_gas_station_rounded, d!.petrol!.trim(), t.specFuel),
-      if (d?.seatsNumber != null)
-        (Icons.people_alt_outlined, '${d!.seatsNumber}', t.specSeats),
+    final stats = <(String, String)>[
+      if (d?.hp != null) ('${d!.hp!.round()}', t.specHp),
+      if (d?.cylinders != null) ('${d!.cylinders}', t.specCylinders),
+      if ((d?.petrol ?? '').trim().isNotEmpty) (d!.petrol!.trim(), t.specFuel),
+      if (d?.seatsNumber != null) ('${d!.seatsNumber}', t.specSeats),
     ];
 
     final (exterior, interior) = splitColorName(color?.name(lang) ?? '');
     final year = (d?.year ?? vehicle.year ?? '').trim();
-    final rows = <(String, Widget)>[
+    final allRows = <(String, Widget)>[
       if ((grade ?? '').trim().isNotEmpty) (t.osGrade, _value(context, grade!.trim())),
       if (year.isNotEmpty) (t.osModelYear, _value(context, year)),
       if (exterior != null)
@@ -65,66 +74,69 @@ final class OnlineVehicleDetailsCard extends StatelessWidget {
         ),
     ];
 
+    final rows = showRows ? allRows : const <(String, Widget)>[];
     if (stats.isEmpty && rows.isEmpty) return const SizedBox.shrink();
 
-    return Container(
-      padding: EdgeInsets.all(context.rs(16)),
-      decoration: softCardDecoration(context, radius: 22),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            t.acCarDetails,
-            style: TextStyle(
-              fontSize: context.rf(10),
-              fontWeight: FontWeight.w700,
-              letterSpacing: 1.6,
-              color: scheme.onSurface.withValues(alpha: 0.5),
+    // Mockup: the stat strip is its own white card, then the details
+    // rows in a second card 18pt below.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (stats.isNotEmpty) SpecStatsRow(stats: stats),
+        if (stats.isNotEmpty && rows.isNotEmpty)
+          SizedBox(height: context.rs(18)),
+        if (rows.isNotEmpty)
+          Container(
+            padding: EdgeInsetsDirectional.fromSTEB(
+                context.rs(16), context.rs(14), context.rs(16), context.rs(4)),
+            decoration: softCardDecoration(context, radius: 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  t.acCarDetails,
+                  style: TextStyle(
+                    fontSize: context.rf(TypeScale.small),
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                SizedBox(height: context.rs(4)),
+                for (final (i, r) in rows.indexed)
+                  Container(
+                    constraints: const BoxConstraints(minHeight: 44),
+                    padding: EdgeInsets.symmetric(vertical: context.rs(10)),
+                    decoration: BoxDecoration(
+                      border: i == rows.length - 1
+                          ? null
+                          : Border(
+                              bottom:
+                                  BorderSide(color: scheme.outlineVariant)),
+                    ),
+                    child: Row(children: [
+                      Text(r.$1,
+                          style: TextStyle(
+                              fontSize: context.rf(TypeScale.label),
+                              color: scheme.onSurfaceVariant)),
+                      SizedBox(width: context.rs(14)),
+                      Expanded(
+                        child: Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: r.$2),
+                      ),
+                    ]),
+                  ),
+              ],
             ),
           ),
-          if (stats.isNotEmpty) ...[
-            SizedBox(height: context.rs(12)),
-            Row(children: [
-              for (final (i, s) in stats.indexed) ...[
-                if (i > 0) SizedBox(width: context.rs(8)),
-                Expanded(child: _StatTile(icon: s.$1, value: s.$2, label: s.$3)),
-              ],
-            ]),
-          ],
-          if (rows.isNotEmpty) ...[
-            SizedBox(height: context.rs(6)),
-            for (final (i, r) in rows.indexed)
-              Container(
-                padding: EdgeInsets.symmetric(vertical: context.rs(11)),
-                decoration: BoxDecoration(
-                  border: i == rows.length - 1
-                      ? null
-                      : Border(
-                          bottom: BorderSide(
-                              color: scheme.outline.withValues(alpha: 0.35))),
-                ),
-                child: Row(children: [
-                  Text(r.$1,
-                      style: TextStyle(
-                          fontSize: context.rf(12),
-                          color: scheme.onSurface.withValues(alpha: 0.55))),
-                  SizedBox(width: context.rs(14)),
-                  Expanded(
-                    child: Align(
-                        alignment: AlignmentDirectional.centerEnd, child: r.$2),
-                  ),
-                ]),
-              ),
-          ],
-        ],
-      ),
-    ).animate().fadeIn(duration: 300.ms);
+      ],
+    ).animate().fadeIn(duration: context.motion(300.ms));
   }
 
   Widget _value(BuildContext context, String v) => Text(
         v,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
+        maxLines: context.lines(2),
+        overflow: context.clip,
         textAlign: TextAlign.end,
         style: TextStyle(fontSize: context.rf(12.5), fontWeight: FontWeight.w700),
       );
@@ -142,9 +154,9 @@ final class OnlineVehicleDetailsCard extends StatelessWidget {
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: hex == null ? null : Color(hex),
-            border: Border.all(color: scheme.outline.withValues(alpha: 0.5)),
+            border: Border.all(color: scheme.outlineVariant),
           ),
-          child: hasImage ? HomeImage(url: image, fit: BoxFit.cover) : null,
+          child: hasImage ? AppMedia(kind: MediaKind.swatch, url: image) : null,
         ),
         SizedBox(width: context.rs(8)),
       ],
@@ -153,45 +165,66 @@ final class OnlineVehicleDetailsCard extends StatelessWidget {
   }
 }
 
-final class _StatTile extends StatelessWidget {
-  const _StatTile({required this.icon, required this.value, required this.label});
+/// Mockup stat strip — bold value over a small muted caption, the stats
+/// split by thin vertical hairlines, on one white 18pt-radius card. Shared
+/// by the online car sheet and the model page. Only real values are passed
+/// in; an empty list renders nothing.
+final class SpecStatsRow extends StatelessWidget {
+  const SpecStatsRow({super.key, required this.stats});
 
-  final IconData icon;
+  /// (value, label) pairs, in display order.
+  final List<(String, String)> stats;
+
+  @override
+  Widget build(BuildContext context) {
+    if (stats.isEmpty) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: EdgeInsets.symmetric(
+          horizontal: context.rs(4), vertical: context.rs(14)),
+      decoration: softCardDecoration(context, radius: 18),
+      child: IntrinsicHeight(
+        child: Row(children: [
+          for (final (i, s) in stats.indexed) ...[
+            if (i > 0)
+              VerticalDivider(
+                  width: 1, thickness: 1, color: scheme.outlineVariant),
+            Expanded(child: _StatTile(value: s.$1, label: s.$2)),
+          ],
+        ]),
+      ),
+    );
+  }
+}
+
+final class _StatTile extends StatelessWidget {
+  const _StatTile({required this.value, required this.label});
+
   final String value;
   final String label;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: EdgeInsets.symmetric(
-          horizontal: context.rs(6), vertical: context.rs(10)),
-      decoration: BoxDecoration(
-        color: scheme.onSurface.withValues(alpha: 0.04),
-        borderRadius: BorderRadius.circular(16),
+    return MergeSemantics(
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: context.rs(4)),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Text(value,
+              maxLines: context.lines(1),
+              overflow: context.clip,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  fontSize: context.rf(TypeScale.title), fontWeight: FontWeight.w800)),
+          SizedBox(height: context.rs(2)),
+          Text(label,
+              maxLines: context.lines(1),
+              overflow: context.clip,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  fontSize: context.rf(TypeScale.small), color: scheme.onSurfaceVariant)),
+        ]),
       ),
-      child: Column(children: [
-        Container(
-          width: context.rs(32),
-          height: context.rs(32),
-          decoration: BoxDecoration(
-            color: scheme.primary.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(icon, size: 16, color: scheme.primary),
-        ),
-        SizedBox(height: context.rs(6)),
-        Text(value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: context.rf(13.5), fontWeight: FontWeight.w800)),
-        Text(label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-                fontSize: context.rf(9),
-                color: scheme.onSurface.withValues(alpha: 0.5))),
-      ]),
     );
   }
 }
@@ -245,7 +278,7 @@ final class _OnlineSpecsSectionState extends State<OnlineSpecsSection> {
           style: TextStyle(
             fontSize: context.rf(10.5),
             fontWeight: FontWeight.w700,
-            letterSpacing: 1.6,
+            letterSpacing: 0,
             color: scheme.primary,
           ),
         ),
@@ -254,7 +287,7 @@ final class _OnlineSpecsSectionState extends State<OnlineSpecsSection> {
           t.osVehicleSpecs,
           style: TextStyle(
               fontSize: context.rf(21),
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
               letterSpacing: -0.4),
         ),
         if (widget.subtitle.isNotEmpty) ...[
@@ -264,7 +297,7 @@ final class _OnlineSpecsSectionState extends State<OnlineSpecsSection> {
             textDirection: TextDirection.ltr,
             style: TextStyle(
                 fontSize: context.rf(11.5),
-                color: scheme.onSurface.withValues(alpha: 0.55)),
+                color: scheme.onSurfaceVariant),
           ),
         ],
         SizedBox(height: context.rs(14)),
@@ -285,15 +318,22 @@ final class _OnlineSpecsSectionState extends State<OnlineSpecsSection> {
               ),
           ]),
         ),
-        SizedBox(height: context.rs(8)),
+        SizedBox(height: context.rs(12)),
 
+        // Mockup: the active section's rows sit on one white 20pt card
+        // with hairline separators between rows.
         AnimatedSwitcher(
-          duration: const Duration(milliseconds: 220),
-          child: Column(
+          duration: context.motion(const Duration(milliseconds: 220)),
+          child: Container(
             key: ValueKey(idx),
-            children: [
-              for (final l in sec.lines) _SpecLineRow(line: l),
-            ],
+            padding: EdgeInsets.symmetric(horizontal: context.rs(16)),
+            decoration: softCardDecoration(context, radius: 20),
+            child: Column(
+              children: [
+                for (final (i, l) in sec.lines.indexed)
+                  _SpecLineRow(line: l, last: i == sec.lines.length - 1),
+              ],
+            ),
           ),
         ),
       ],
@@ -317,42 +357,55 @@ final class _SpecTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final fg = selected ? scheme.onPrimary : scheme.onSurface.withValues(alpha: 0.7);
-    return Material(
-      color: selected ? scheme.primary : Colors.transparent,
-      shape: StadiumBorder(
-        side: BorderSide(
-            color: selected ? scheme.primary : scheme.outline.withValues(alpha: 0.6)),
-      ),
-      child: InkWell(
-        customBorder: const StadiumBorder(),
-        onTap: onTap,
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-              horizontal: context.rs(14), vertical: context.rs(8)),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Text(title,
-                style: TextStyle(
-                    fontSize: context.rf(12),
-                    fontWeight: FontWeight.w700,
-                    color: fg)),
-            SizedBox(width: context.rs(6)),
-            Container(
-              padding: EdgeInsets.symmetric(
-                  horizontal: context.rs(6), vertical: context.rs(1)),
-              decoration: BoxDecoration(
-                color: selected
-                    ? Colors.white.withValues(alpha: 0.2)
-                    : scheme.primary.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Text('$count',
-                  style: TextStyle(
-                      fontSize: context.rf(9.5),
-                      fontWeight: FontWeight.w800,
-                      color: selected ? scheme.onPrimary : scheme.primary)),
+    // Mockup selection language: white chip, ink ring when selected,
+    // hairline ring otherwise — no brand fills.
+    return Semantics(
+      selected: selected,
+      child: Material(
+        color: scheme.surface,
+        shape: StadiumBorder(
+          side: BorderSide(
+              color: selected ? scheme.onSurface : scheme.outlineVariant,
+              width: selected ? 2 : 1),
+        ),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: context.rs(14)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text(title,
+                    style: TextStyle(
+                        fontFamily: kAppFontFamily,
+                        fontSize: context.rf(TypeScale.label),
+                        fontWeight: FontWeight.w700,
+                        color: selected
+                            ? scheme.onSurface
+                            : scheme.onSurfaceVariant)),
+                SizedBox(width: context.rs(6)),
+                Container(
+                  padding: EdgeInsets.symmetric(
+                      horizontal: context.rs(6), vertical: context.rs(1)),
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? scheme.onSurface
+                        : scheme.surfaceContainerHighest,
+                    borderRadius: Corners.pill,
+                  ),
+                  child: Text('$count',
+                      style: TextStyle(
+                          fontFamily: kAppFontFamily,
+                          fontSize: context.rf(TypeScale.micro),
+                          fontWeight: FontWeight.w700,
+                          color: selected
+                              ? scheme.surface
+                              : scheme.onSurfaceVariant)),
+                ),
+              ]),
             ),
-          ]),
+          ),
         ),
       ),
     );
@@ -360,41 +413,46 @@ final class _SpecTab extends StatelessWidget {
 }
 
 final class _SpecLineRow extends StatelessWidget {
-  const _SpecLineRow({required this.line});
+  const _SpecLineRow({required this.line, this.last = false});
 
   final OnlineSpecLine line;
+
+  /// The card's last row drops its bottom hairline.
+  final bool last;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final border = Border(
-        bottom: BorderSide(color: scheme.outline.withValues(alpha: 0.35)));
+    final border = last
+        ? null
+        : Border(bottom: BorderSide(color: scheme.outlineVariant));
     final value = line.value;
 
     if (value != null) {
       return Container(
-        padding: EdgeInsets.symmetric(vertical: context.rs(11)),
+        padding: EdgeInsets.symmetric(vertical: context.rs(12)),
         decoration: BoxDecoration(border: border),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
             child: Text(line.label,
                 style: TextStyle(
-                    fontSize: context.rf(12),
-                    color: scheme.onSurface.withValues(alpha: 0.6))),
+                    fontSize: context.rf(TypeScale.label),
+                    color: scheme.onSurfaceVariant)),
           ),
           SizedBox(width: context.rs(14)),
-          Flexible(
+          // Value pinned to the end edge (Specs board).
+          Expanded(
             child: Text(value,
                 textAlign: TextAlign.end,
                 style: TextStyle(
-                    fontSize: context.rf(12), fontWeight: FontWeight.w700)),
+                    fontSize: context.rf(TypeScale.label), fontWeight: FontWeight.w700)),
           ),
         ]),
       );
     }
 
     return Container(
-      padding: EdgeInsets.symmetric(vertical: context.rs(11)),
+      padding: EdgeInsets.symmetric(vertical: context.rs(12)),
       decoration: BoxDecoration(border: border),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Container(
@@ -402,7 +460,7 @@ final class _SpecLineRow extends StatelessWidget {
           height: context.rs(20),
           margin: EdgeInsets.only(top: context.rs(1)),
           decoration: BoxDecoration(
-            color: scheme.primary.withValues(alpha: 0.14),
+            color: scheme.surfaceContainerHighest,
             shape: BoxShape.circle,
           ),
           child: Icon(Icons.check_rounded, size: 13, color: scheme.primary),
@@ -415,4 +473,307 @@ final class _SpecLineRow extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// Specs board: a full page — back + «المواصفات», a trim segment (each
+/// trim of the payload, then «قارن») when the payload has several trims,
+/// one white card per section (title row, then label / value rows), and
+/// «احجز السيارة» pinned at the bottom when the car can be reserved online.
+final class OnlineSpecsPage extends StatefulWidget {
+  const OnlineSpecsPage({
+    super.key,
+    required this.rows,
+    required this.lang,
+    this.onReserve,
+    this.allRows = const [],
+  });
+
+  /// This car's own trim rows.
+  final List<EquipmentRow> rows;
+  final String lang;
+
+  /// The whole equipments payload (every trim of the model). With two or
+  /// more trims the page shows the trim segment and the compare view.
+  final List<EquipmentRow> allRows;
+
+  /// Null hides the reserve CTA (car not buyable online).
+  final VoidCallback? onReserve;
+
+  static Future<void> open(BuildContext context,
+          {required List<EquipmentRow> rows,
+          required String lang,
+          List<EquipmentRow> allRows = const [],
+          VoidCallback? onReserve}) =>
+      Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(
+        builder: (_) => OnlineSpecsPage(
+            rows: rows, lang: lang, allRows: allRows, onReserve: onReserve),
+      ));
+
+  @override
+  State<OnlineSpecsPage> createState() => _OnlineSpecsPageState();
+}
+
+final class _OnlineSpecsPageState extends State<OnlineSpecsPage> {
+  late final List<SpecTrim> _trims = groupSpecTrims(widget.allRows);
+
+  /// Selected trim index; `_trims.length` = the compare view.
+  late int _sel = () {
+    final own = widget.rows.isEmpty ? null : widget.rows.first;
+    final i = _trims.indexWhere((g) => g.rows.contains(own));
+    return i < 0 ? 0 : i;
+  }();
+
+  bool get _multi => _trims.length > 1;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final lang = widget.lang;
+    final compare = _multi && _sel >= _trims.length;
+    final rows = _multi && !compare ? _trims[_sel].rows : widget.rows;
+    final sections = buildOnlineSpecSections(rows, lang);
+    Widget card(String title, List<Widget> children) => Container(
+          margin: EdgeInsets.only(bottom: context.rs(14)),
+          padding: EdgeInsets.symmetric(horizontal: context.rs(16)),
+          decoration: BoxDecoration(
+            color: scheme.surface,
+            borderRadius: Corners.card,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                padding: EdgeInsets.symmetric(vertical: context.rs(14)),
+                decoration: BoxDecoration(
+                  border:
+                      Border(bottom: BorderSide(color: scheme.outlineVariant)),
+                ),
+                child: Semantics(
+                  container: true,
+                  header: true,
+                  child: Text(title,
+                      style: TextStyle(
+                          fontSize: context.rf(TypeScale.body),
+                          fontWeight: FontWeight.w700)),
+                ),
+              ),
+              ...children,
+            ],
+          ),
+        );
+    return Scaffold(
+      body: SafeArea(
+        child: Column(children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+                context.rs(8), context.rs(6), context.rs(8), context.rs(6)),
+            child: Row(children: [
+              IconButton(
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                onPressed: () => Navigator.of(context).maybePop(),
+                style: IconButton.styleFrom(
+                    backgroundColor: scheme.surface,
+                    minimumSize: const Size(44, 44)),
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+              ),
+              Expanded(
+                child: Semantics(
+                  container: true,
+                  header: true,
+                  child: Text(t.tabSpecs,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          fontSize: context.rf(TypeScale.title),
+                          fontWeight: FontWeight.w700)),
+                ),
+              ),
+              const SizedBox(width: 44),
+            ]),
+          ),
+          if (_multi)
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                  context.rs(16), 0, context.rs(16), context.rs(6)),
+              child: _TrimSegment(
+                labels: [for (final g in _trims) g.name, t.specsCompare],
+                selected: _sel,
+                onSelect: (i) {
+                  if (i == _trims.length && _sel != i) {
+                    FunnelEvents.carCompare(
+                      kind: 'online',
+                      trims: _trims.length,
+                    );
+                  }
+                  setState(() => _sel = i);
+                },
+              ),
+            ),
+          Expanded(
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(
+                  context.rs(16), context.rs(8), context.rs(16), context.rs(24)),
+              children: compare
+                  ? _compareCards(context, card)
+                  : [
+                      for (final sec in sections)
+                        card(sec.title, [
+                          for (final (i, l) in sec.lines.indexed)
+                            _SpecLineRow(
+                                line: l, last: i == sec.lines.length - 1),
+                        ]),
+                    ],
+            ),
+          ),
+          if (widget.onReserve != null)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: scheme.surface,
+                border:
+                    Border(top: BorderSide(color: scheme.outlineVariant)),
+              ),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(context.rs(16), context.rs(12),
+                    context.rs(16),
+                    context.rs(12) + MediaQuery.paddingOf(context).bottom),
+                child: FilledButton(
+                  onPressed: () {
+                    Navigator.of(context).maybePop();
+                    widget.onReserve!();
+                  },
+                  style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52)),
+                  child: Text(t.csReserveCar),
+                ),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+
+  /// Compare view: per section, each spec label with every trim's value
+  /// side by side (a feature bullet reads ✓ / —).
+  List<Widget> _compareCards(
+      BuildContext context, Widget Function(String, List<Widget>) card) {
+    final scheme = Theme.of(context).colorScheme;
+    final per = [
+      for (final g in _trims) buildOnlineSpecSections(g.rows, widget.lang)
+    ];
+    final titles = <String>[];
+    for (final secs in per) {
+      for (final s in secs) {
+        if (!titles.contains(s.title)) titles.add(s.title);
+      }
+    }
+    String? valueOf(int trim, String title, String label) {
+      for (final s in per[trim]) {
+        if (s.title != title) continue;
+        for (final l in s.lines) {
+          if (l.label == label) return l.value ?? '✓';
+        }
+      }
+      return null;
+    }
+
+    final out = <Widget>[
+      // Trim names over the value columns.
+      Padding(
+        padding: EdgeInsets.fromLTRB(
+            context.rs(16), 0, context.rs(16), context.rs(10)),
+        child: ExcludeSemantics(
+          child: Row(children: [
+            for (final g in _trims)
+              Expanded(
+                child: Text(g.name,
+                    style: TextStyle(
+                        fontSize: context.rf(TypeScale.label),
+                        fontWeight: FontWeight.w800)),
+              ),
+          ]),
+        ),
+      ),
+    ];
+    for (final title in titles) {
+      final labels = <String>[];
+      for (final secs in per) {
+        for (final s in secs.where((s) => s.title == title)) {
+          for (final l in s.lines) {
+            if (!labels.contains(l.label)) labels.add(l.label);
+          }
+        }
+      }
+      out.add(card(title, [
+        for (final (i, label) in labels.indexed)
+          Semantics(
+            container: true,
+            label: [
+              label,
+              for (final (k, g) in _trims.indexed)
+                '${g.name}: ${valueOf(k, title, label) ?? '—'}',
+            ].join('، '),
+            child: ExcludeSemantics(
+              child: Container(
+                padding: EdgeInsets.symmetric(vertical: context.rs(12)),
+                decoration: BoxDecoration(
+                  border: i == labels.length - 1
+                      ? null
+                      : Border(
+                          bottom: BorderSide(color: scheme.outlineVariant)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(label,
+                        style: TextStyle(
+                            fontSize: context.rf(TypeScale.small),
+                            color: scheme.onSurfaceVariant)),
+                    SizedBox(height: context.rs(4)),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (var k = 0; k < _trims.length; k++)
+                          Expanded(
+                            child: Text(valueOf(k, title, label) ?? '—',
+                                style: TextStyle(
+                                    fontSize: context.rf(TypeScale.label),
+                                    fontWeight: FontWeight.w700)),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ]));
+    }
+    return out;
+  }
+}
+
+/// Specs board trim segment: grey track, white thumb on the selected
+/// item; every item a 44pt+ button that reports its selected state.
+final class _TrimSegment extends StatelessWidget {
+  const _TrimSegment({
+    required this.labels,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final List<String> labels;
+  final int selected;
+  final ValueChanged<int> onSelect;
+
+  /// The shared segmented control (raised thumb + check + bold,
+  /// `selected`); stacks when a label would wrap in its share.
+  @override
+  Widget build(BuildContext context) => SegmentTrack(
+    labels: labels,
+    selected: selected,
+    radius: Corners.media,
+    optionRadius: Corners.control,
+    hPadding: context.rs(6),
+    onSelected: onSelect,
+  );
 }

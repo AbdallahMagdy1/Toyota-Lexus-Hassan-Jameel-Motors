@@ -27,6 +27,18 @@ final class CartItem extends Equatable {
   final String? image;
   final double? price;
 
+  CartItem withPrice(double? p) => CartItem(
+        slug: slug,
+        productId: productId,
+        colorId: colorId,
+        modelTypeId: modelTypeId,
+        year: year,
+        nameEn: nameEn,
+        nameAr: nameAr,
+        image: image,
+        price: p,
+      );
+
   String name(String lang) => (lang == 'ar' ? nameAr : nameEn) ?? nameEn ?? nameAr ?? '';
 
   factory CartItem.fromVehicle(OnlineVehicle v, {CarColor? color}) => CartItem(

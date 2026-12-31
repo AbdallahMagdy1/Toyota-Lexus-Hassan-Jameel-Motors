@@ -1,3 +1,5 @@
+import '../../../../shared/layout/text_lines.dart';
+import '../../../../core/theme/app_palette.dart' show MediaInk;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -6,7 +8,8 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/page_dots.dart';
 import '../../../settings/bloc/theme_cubit.dart';
 import '../../domain/home_models.dart';
-import 'home_bits.dart';
+import '../../../../shared/widgets/app_media.dart';
+import '../../../../core/design/tokens.dart';
 
 /// Top-of-page offers slider — the "25% Off Weekly Specials!" reference
 /// style: a rounded brand-primary panel with the copy on the start side and
@@ -69,8 +72,8 @@ final class _HeroCard extends StatelessWidget {
 
     return RepaintBoundary(
       child: Material(
-        color: const Color(0xFF17181C),
-        borderRadius: BorderRadius.circular(20),
+        color: MediaInk.panel,
+        borderRadius: Corners.card,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () {},
@@ -78,22 +81,18 @@ final class _HeroCard extends StatelessWidget {
             fit: StackFit.expand,
             children: [
               // The offer artwork fills the whole card.
-              HomeImage(
-                url: offer.image(lang),
-                fit: BoxFit.cover,
-                logicalWidth: MediaQuery.sizeOf(context).width,
-              ),
+              AppMedia(kind: MediaKind.offerCover, url: offer.image(lang), decodeWidth: MediaQuery.sizeOf(context).width),
               // Transparent legibility overlay so titles read over the art.
-              const DecoratedBox(
+              DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     stops: [0.0, 0.45, 1.0],
                     colors: [
-                      Color(0x59000000),
-                      Color(0x26000000),
-                      Color(0xCC000000),
+                      MediaInk.scrim.withValues(alpha: 0.35),
+                      MediaInk.scrim.withValues(alpha: 0.15),
+                      MediaInk.scrim.withValues(alpha: 0.8),
                     ],
                   ),
                 ),
@@ -109,15 +108,15 @@ final class _HeroCard extends StatelessWidget {
                             horizontal: context.rs(9), vertical: context.rs(4)),
                         decoration: BoxDecoration(
                           color: brandColor,
-                          borderRadius: BorderRadius.circular(999),
+                          borderRadius: Corners.pill,
                         ),
                         child: Text(
                           offer.typeName(lang),
                           style: TextStyle(
                             color: brand.foregroundFor(Theme.of(context).brightness),
                             fontSize: context.rf(9.5),
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.5,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0,
                           ),
                         ),
                       ),
@@ -130,15 +129,15 @@ final class _HeroCard extends StatelessWidget {
                     padding: EdgeInsets.symmetric(
                         horizontal: context.rs(9), vertical: context.rs(4)),
                     decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.4),
-                      borderRadius: BorderRadius.circular(999),
+                      color: MediaInk.scrim.withValues(alpha: 0.4),
+                      borderRadius: Corners.pill,
                       border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.25)),
+                          color: MediaInk.onMedia.withValues(alpha: 0.25)),
                     ),
                     child: Text(
                       t.homeDaysLeft(days),
                       style: TextStyle(
-                        color: Colors.white,
+                        color: MediaInk.onMedia,
                         fontSize: context.rf(9.5),
                         fontWeight: FontWeight.w700,
                       ),
@@ -156,23 +155,23 @@ final class _HeroCard extends StatelessWidget {
                   children: [
                     Text(
                       offer.title(lang),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                      maxLines: context.lines(2),
+                      overflow: context.clip,
                       style: TextStyle(
-                        color: Colors.white,
-                        fontSize: context.rf(16),
+                        color: MediaInk.onMedia,
+                        fontSize: context.rf(TypeScale.subtitle),
                         height: 1.2,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     if (offer.excerpt(lang).isNotEmpty) ...[
                       SizedBox(height: context.rs(3)),
                       Text(
                         offer.excerpt(lang),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        maxLines: context.lines(1),
+                        overflow: context.clip,
                         style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.8),
+                          color: MediaInk.onMedia.withValues(alpha: 0.8),
                           fontSize: context.rf(10.5),
                           height: 1.35,
                         ),
@@ -183,15 +182,15 @@ final class _HeroCard extends StatelessWidget {
                       padding: EdgeInsets.symmetric(
                           horizontal: context.rs(14), vertical: context.rs(8)),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: MediaInk.onMedia,
                         borderRadius: BorderRadius.circular(11),
                       ),
                       child: Text(
                         t.homeReserveNow,
                         style: TextStyle(
-                          color: const Color(0xFF141519),
-                          fontSize: context.rf(11),
-                          fontWeight: FontWeight.w800,
+                          color: MediaInk.panel,
+                          fontSize: context.rf(TypeScale.caption),
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),

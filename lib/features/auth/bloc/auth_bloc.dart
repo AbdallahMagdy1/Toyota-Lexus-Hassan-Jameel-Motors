@@ -12,7 +12,7 @@ part 'auth_state.dart';
 /// the flow cubits; they persist the user via AuthRepository and then raise
 /// [AuthSessionRefreshed] so the router redirects.
 final class AuthBloc extends Bloc<AuthEvent, AuthState> {
-  AuthBloc(this._repo, this._store)
+  AuthBloc(this._repo, this._store, {this.onSignedOut})
       : super(_repo.currentUser != null
             ? AuthState(
                 status: AuthStatus.authenticated, user: _repo.currentUser)
@@ -28,6 +28,9 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
   final AuthRepository _repo;
   final LocalStore _store;
+
+  /// Wipes the account's data from the phone (core/session/session_cleanup).
+  final Future<void> Function()? onSignedOut;
 
   void _onRefreshed(AuthSessionRefreshed e, Emitter<AuthState> emit) {
     final user = _repo.currentUser;
@@ -46,5 +49,6 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
     // Explicit sign-out returns to the entry flow (welcome shows again).
     await _store.setGuestMode(false);
     emit(const AuthState());
+    await onSignedOut?.call();
   }
 }

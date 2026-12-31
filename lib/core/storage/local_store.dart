@@ -1,13 +1,77 @@
 import 'dart:convert';
 
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../config/debug_shortcuts.dart';
 
 /// SharedPreferences facade. Mirrors the website's localStorage keys
 /// (hj_lang, hj_theme, user) so the mental model stays identical.
+///
+/// The signed-in user (and, once the backend issues them, the session
+/// tokens) live in the iOS Keychain / Android Keystore-backed storage, never
+/// in plain SharedPreferences. They are read once at startup into memory so
+/// [user] stays synchronous for the router and the AuthBloc.
 final class LocalStore {
-  LocalStore(this._prefs);
+  LocalStore(this._prefs, {FlutterSecureStorage? secure, Map<String, dynamic>? user})
+      : _secure = secure ?? _secureStorage,
+        _user = user;
 
   final SharedPreferences _prefs;
+  final FlutterSecureStorage _secure;
+  Map<String, dynamic>? _user;
+
+  static const _secureStorage = FlutterSecureStorage(
+    aOptions: AndroidOptions(encryptedSharedPreferences: true),
+    // Readable after the first unlock (push handlers, widgets refresh) and
+    // never migrated to another device through a backup.
+    iOptions: IOSOptions(
+        accessibility: KeychainAccessibility.first_unlock_this_device),
+  );
+
+  static const _kInstalled = 'hj_installed';
+
+  /// Loads the secure session and migrates the old plaintext copy.
+  static Future<LocalStore> create(SharedPreferences prefs) async {
+    const secure = _secureStorage;
+    // Keychain items survive an uninstall on iOS: a fresh install must not
+    // come back already signed in as the previous owner of the phone.
+    if (!(prefs.getBool(_kInstalled) ?? false)) {
+      try {
+        await secure.deleteAll();
+      } catch (_) {}
+      await prefs.setBool(_kInstalled, true);
+    }
+
+    Map<String, dynamic>? user;
+    try {
+      user = _decode(await secure.read(key: _kUser));
+    } catch (_) {}
+
+    // Pre-6.1 builds kept the user JSON in SharedPreferences.
+    final legacy = prefs.getString(_kUser);
+    if (legacy != null) {
+      if (user == null) {
+        user = _decode(legacy);
+        if (user != null) {
+          try {
+            await secure.write(key: _kUser, value: legacy);
+          } catch (_) {}
+        }
+      }
+      await prefs.remove(_kUser);
+    }
+    return LocalStore(prefs, secure: secure, user: user);
+  }
+
+  static Map<String, dynamic>? _decode(String? raw) {
+    if (raw == null) return null;
+    try {
+      return jsonDecode(raw) as Map<String, dynamic>;
+    } catch (_) {
+      return null;
+    }
+  }
 
   static const _kLang = 'hj_lang';
   static const _kThemeMode = 'hj_theme'; // system | light | dark
@@ -17,6 +81,14 @@ final class LocalStore {
   static const _kUser = 'hj_user'; // JSON UserDto, same as the website session
 
   String? get lang => _prefs.getString(_kLang);
+
+  /// Debug builds only: a screen to open at launch, passed as the launch
+  /// argument `-flutter.hj_debug_route /models` (App Store screenshots).
+  String? get debugLaunchRoute {
+    if (!DebugShortcuts.enabled) return null;
+    final v = _prefs.get('hj_debug_route');
+    return v is String && v.startsWith('/') ? v : null;
+  }
   Future<void> setLang(String v) => _prefs.setString(_kLang, v);
 
   String? get themeMode => _prefs.getString(_kThemeMode);
@@ -41,6 +113,14 @@ final class LocalStore {
   bool get onboardingDone => _prefs.getBool(_kOnboardingDone) ?? false;
   Future<void> setOnboardingDone() => _prefs.setBool(_kOnboardingDone, true);
 
+  /// Signature of the onboarding slides the user last saw (dashboard set).
+  /// When the dashboard publishes a different set, onboarding shows again.
+  static const _kOnboardingSlidesSig = 'hj_onboarding_slides_sig';
+  String? get onboardingSlidesSig => _prefs.getString(_kOnboardingSlidesSig);
+  Future<void> setOnboardingSlidesSig(String sig) =>
+      _prefs.setString(_kOnboardingSlidesSig, sig);
+  Future<void> resetOnboardingDone() => _prefs.setBool(_kOnboardingDone, false);
+
   // "Entered the app as guest" — persists so the welcome screen shows only
   // on the very first entry; cleared when a real account signs out.
   static const _kGuestMode = 'hj_guest_mode';
@@ -48,21 +128,45 @@ final class LocalStore {
   bool get guestMode => _prefs.getBool(_kGuestMode) ?? false;
   Future<void> setGuestMode(bool v) => _prefs.setBool(_kGuestMode, v);
 
-  Map<String, dynamic>? get user {
-    final raw = _prefs.getString(_kUser);
-    if (raw == null) return null;
+  Map<String, dynamic>? get user => _user;
+
+  Future<void> setUser(Map<String, dynamic> u) async {
+    _user = u;
     try {
-      return jsonDecode(raw) as Map<String, dynamic>;
+      await _secure.write(key: _kUser, value: jsonEncode(u));
     } catch (_) {
-      return null;
+      // Keychain unavailable (rare: device locked during a background
+      // task). The in-memory session still works for this run.
     }
   }
 
-  Future<void> setUser(Map<String, dynamic> u) =>
-      _prefs.setString(_kUser, jsonEncode(u));
-
   Future<void> clearUser() async {
-    await _prefs.remove(_kUser);
+    _user = null;
+    try {
+      await _secure.delete(key: _kUser);
+    } catch (_) {}
+  }
+
+  /// Everything that belongs to the person who just signed out. Language,
+  /// theme and onboarding stay: they belong to the phone, not the account.
+  Future<void> clearPersonalData() async {
+    for (final k in [
+      _kFavorites,
+      _kCart,
+      _kPartsCart,
+      _kPendingCarPurchase,
+      'hj_active_car_vin',
+      'app_notifications',
+      'app_notifications_unread',
+      // The phone typed on the last complaint (PDPL: personal data of the
+      // account that signed out; complaints_repository._phoneKey).
+      'hj_complaint_phone',
+    ]) {
+      await _prefs.remove(k);
+    }
+    for (final k in _prefs.getKeys().where((k) => k.startsWith('home_state_'))) {
+      await _prefs.remove(k);
+    }
   }
 
   static const _kFavorites = 'hj_favorites'; // car slugs

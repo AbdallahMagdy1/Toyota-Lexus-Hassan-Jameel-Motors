@@ -1,3 +1,4 @@
+import '../../core/utils/motion.dart';
 import 'package:flutter/material.dart';
 
 /// Animates tab-content changes with a directional push: the incoming page
@@ -37,7 +38,7 @@ final class _TabSlideSwitcherState extends State<TabSlideSwitcher> {
     final dir = (_forward ? 1.0 : -1.0) * (isRtl ? -1.0 : 1.0);
 
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 300),
+      duration: context.motion(const Duration(milliseconds: 300)),
       switchInCurve: Curves.easeOutCubic,
       switchOutCurve: Curves.easeInCubic,
       transitionBuilder: (child, animation) {

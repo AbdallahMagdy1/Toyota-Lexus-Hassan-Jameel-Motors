@@ -22,8 +22,23 @@ final class ApiClient {
           {Map<String, dynamic>? query, Options? options}) =>
       dio.get<T>(path, queryParameters: query, options: options);
 
-  Future<Response<T>> post<T>(String path, {Object? body}) =>
-      dio.post<T>(path, data: body);
+  /// [onSendProgress] / [cancelToken]: an upload's overall progress and
+  /// its cancel (backlog #69); the request itself is unchanged.
+  /// [options]: per-request overrides, e.g. a longer receive timeout for a
+  /// payment confirmation (the status SP takes ~16 s in production).
+  Future<Response<T>> post<T>(
+    String path, {
+    Object? body,
+    ProgressCallback? onSendProgress,
+    CancelToken? cancelToken,
+    Options? options,
+  }) => dio.post<T>(
+    path,
+    data: body,
+    onSendProgress: onSendProgress,
+    cancelToken: cancelToken,
+    options: options,
+  );
 
   Future<Response<T>> put<T>(String path, {Object? body}) =>
       dio.put<T>(path, data: body);

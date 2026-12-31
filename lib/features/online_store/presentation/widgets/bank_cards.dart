@@ -1,11 +1,17 @@
+import '../../../../shared/layout/text_lines.dart';
+import '../../../../core/utils/motion.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/utils/responsive.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../home/presentation/widgets/home_bits.dart';
+import '../../../finance/presentation/widgets/offer_rate_badge.dart'
+    show OfferRateChip;
 import '../../../settings/bloc/locale_cubit.dart';
 import '../../domain/online_store_models.dart';
+import '../../../../shared/widgets/app_media.dart';
+import '../../../../core/design/tokens.dart';
 
 /// The website's "Pick a bank" cards: logo + name + months, MONTHLY
 /// (highlighted) / DOWN / ADMIN FEES / TOTAL — all figures API-precomputed.
@@ -63,18 +69,18 @@ final class _BankCard extends StatelessWidget {
 
     return AnimatedScale(
       scale: selected ? 1.0 : 0.985,
-      duration: const Duration(milliseconds: 160),
+      duration: context.motion(const Duration(milliseconds: 160)),
       child: Material(
         color: scheme.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: Corners.tile,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
+            duration: context.motion(const Duration(milliseconds: 180)),
             padding: EdgeInsets.all(context.rs(12)),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: Corners.tile,
               border: Border.all(
                 color: selected
                     ? scheme.primary
@@ -87,12 +93,11 @@ final class _BankCard extends StatelessWidget {
                 Row(
                   children: [
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: Corners.badge,
                       child: SizedBox(
                         width: context.rs(34),
                         height: context.rs(34),
-                        child: HomeImage(
-                            url: bank.logo, fit: BoxFit.contain, logicalWidth: 40),
+                        child: AppMedia(kind: MediaKind.bankLogo, url: bank.logo, decodeWidth: 40),
                       ),
                     ),
                     SizedBox(width: context.rs(10)),
@@ -102,26 +107,34 @@ final class _BankCard extends StatelessWidget {
                         children: [
                           Text(
                             bank.name(lang),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                            maxLines: context.lines(1),
+                            overflow: context.clip,
                             style: TextStyle(
                                 fontSize: context.rf(13.5),
-                                fontWeight: FontWeight.w800),
+                                fontWeight: FontWeight.w700),
                           ),
                           Text(
                             t.bankMonths(bank.financePeriodMonths),
                             style: TextStyle(
-                              fontSize: context.rf(10),
+                              fontSize: context.rf(TypeScale.micro),
                               fontWeight: FontWeight.w700,
-                              letterSpacing: 0.4,
-                              color: scheme.onSurface.withValues(alpha: 0.5),
+                              letterSpacing: 0,
+                              color: scheme.onSurfaceVariant,
                             ),
                           ),
+                          // the figures below use this car's bank-offer rate
+                          if (bank.isOfferRate && (bank.annualRate ?? 0) > 0) ...[
+                            SizedBox(height: context.rs(4)),
+                            OfferRateChip(
+                              rate: bank.annualRate!,
+                              endAt: bank.offerEndAt,
+                            ),
+                          ],
                         ],
                       ),
                     ),
                     AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
+                      duration: context.motion(const Duration(milliseconds: 180)),
                       width: context.rs(22),
                       height: context.rs(22),
                       decoration: BoxDecoration(
@@ -195,8 +208,7 @@ final class _Cell extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = value == null || value == 0
         ? '—'
-        : value!.toStringAsFixed(value! % 1 == 0 ? 0 : 2).replaceAllMapped(
-            RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ',');
+        : formatPrice(value!);
     return Expanded(
       child: Container(
         margin: EdgeInsetsDirectional.only(end: context.rs(6)),
@@ -206,30 +218,30 @@ final class _Cell extends StatelessWidget {
           color: highlight
               ? scheme.primary.withValues(alpha: 0.1)
               : scheme.surfaceContainerHighest.withValues(alpha: 0.6),
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: Corners.thumb,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+              maxLines: context.lines(1),
+              overflow: context.clip,
               style: TextStyle(
                 fontSize: context.rf(8),
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.4,
-                color: scheme.onSurface.withValues(alpha: 0.5),
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0,
+                color: scheme.onSurfaceVariant,
               ),
             ),
             SizedBox(height: context.rs(2)),
             text == '—'
                 ? Text(
                     text,
-                    maxLines: 1,
+                    maxLines: context.lines(1),
                     style: TextStyle(
                       fontSize: context.rf(11.5),
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       color: highlight ? scheme.primary : scheme.onSurface,
                     ),
                   )
@@ -241,12 +253,12 @@ final class _Cell extends StatelessWidget {
                       ),
                       TextSpan(text: text),
                     ]),
-                    maxLines: 1,
+                    maxLines: context.lines(1),
                     textDirection: TextDirection.ltr,
                     style: TextStyle(
                       fontSize: context.rf(11.5),
-                      fontWeight: FontWeight.w800,
-                      fontStyle: FontStyle.italic,
+                      fontWeight: FontWeight.w700,
+                      fontStyle: FontStyle.normal,
                       color: highlight ? scheme.primary : scheme.onSurface,
                     ),
                   ),

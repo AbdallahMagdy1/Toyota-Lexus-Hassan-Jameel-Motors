@@ -1,8 +1,10 @@
+import '../../core/utils/motion.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:go_router/go_router.dart';
 
 import '../../app/router/routes.dart';
+import '../../core/design/tokens.dart';
 import '../../core/utils/responsive.dart';
 import 'bottom_nav.dart';
 
@@ -18,7 +20,20 @@ final class FloatingBackFab extends StatefulWidget {
   final String location;
 
   /// Roots where back would exit the app — the FAB hides there.
-  static const _roots = {Routes.home, Routes.welcome, Routes.onboarding};
+  static const _roots = {
+    Routes.home, Routes.welcome, Routes.onboarding,
+    Routes.store, Routes.cart, Routes.profile,
+  };
+
+  /// Pages that carry their own BackHeader (mockup: chevron + centered
+  /// title) — the floating button would be a second back control there.
+  static const _ownBack = {
+    Routes.finance, Routes.offers, Routes.tracking, Routes.financeRequests,
+    Routes.news, Routes.contact, Routes.usedCars, Routes.maintenance,
+    Routes.parts, Routes.protection, Routes.cart, Routes.favorites,
+    Routes.models, Routes.settings, Routes.onlineStore, Routes.partsCart,
+    Routes.partsCheckout,
+  };
 
   @override
   State<FloatingBackFab> createState() => _FloatingBackFabState();
@@ -64,13 +79,14 @@ final class _FloatingBackFabState extends State<FloatingBackFab> {
     // resolved top path still reads as a tab root — pushes from sheets can
     // leave the reported location at the base route). Auth screens never
     // show it. Without a pushed stack, fall back to the manual history.
-    final visible = canPop
+    final ownBack = FloatingBackFab._ownBack.any(
+        (r) => top == r || top.startsWith('$r?'));
+    final visible = !ownBack && canPop
         ? NavHistory.participates(top)
-        : NavHistory.participates(top) &&
+        : !ownBack && NavHistory.participates(top) &&
             !FloatingBackFab._roots.contains(top) &&
             NavHistory.hasBack(widget.location);
     final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     // Sit above the floating nav pill whenever it is on screen — the bar
     // follows the BASE location, which stays a tab route under pushed pages.
     final bottom = AppBottomNav.showsOn(widget.location)
@@ -92,7 +108,7 @@ final class _FloatingBackFabState extends State<FloatingBackFab> {
               : _pressed
                   ? 0.82
                   : 1,
-          duration: Duration(milliseconds: _pressed ? 90 : 320),
+          duration: context.motion(Duration(milliseconds: _pressed ? 90 : 320)),
           curve: _pressed
               ? Curves.easeOut
               : visible
@@ -100,7 +116,7 @@ final class _FloatingBackFabState extends State<FloatingBackFab> {
                   : Curves.easeIn,
           child: AnimatedOpacity(
             opacity: visible ? 1 : 0,
-            duration: const Duration(milliseconds: 200),
+            duration: context.motion(const Duration(milliseconds: 200)),
             child: GestureDetector(
               onTapDown: (_) => setState(() => _pressed = true),
               onTapCancel: () => setState(() => _pressed = false),
@@ -109,7 +125,7 @@ final class _FloatingBackFabState extends State<FloatingBackFab> {
                 _go();
               },
               child: Material(
-                color: isDark ? const Color(0xFF1A1C21) : Colors.white,
+                color: scheme.surface,
                 shape: CircleBorder(
                     side: BorderSide(
                         color: scheme.outline.withValues(alpha: 0.4))),
@@ -121,7 +137,7 @@ final class _FloatingBackFabState extends State<FloatingBackFab> {
                     // Auto-mirrors in RTL (matchTextDirection) — flipping
                     // manually would double-flip.
                     Icons.arrow_back_rounded,
-                    size: 20,
+                    size: IconSizes.m,
                     color: scheme.primary,
                   ),
                 ),

@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/network/load_failure.dart';
 import '../../home/domain/home_models.dart';
 import '../data/vehicles_repository.dart';
 import '../domain/vehicle_models.dart';
@@ -23,7 +24,12 @@ final class ModelSheetState extends Equatable {
     this.trimIndex = 0,
     this.trimA = 0,
     this.trimB = 1,
+    this.failure,
   });
+
+  /// The model's trims / specs / features could not be loaded (r31 #28):
+  /// those tabs show error + retry instead of «لا توجد بيانات».
+  final LoadFailure? failure;
 
   final bool loading;
   final SliderVehicle? detail; // carries the marketing description
@@ -76,6 +82,7 @@ final class ModelSheetState extends Equatable {
     int? trimIndex,
     int? trimA,
     int? trimB,
+    LoadFailure? Function()? failure,
   }) =>
       ModelSheetState(
         loading: loading ?? this.loading,
@@ -92,12 +99,14 @@ final class ModelSheetState extends Equatable {
         trimIndex: trimIndex ?? this.trimIndex,
         trimA: trimA ?? this.trimA,
         trimB: trimB ?? this.trimB,
+        failure: failure == null ? this.failure : failure(),
       );
 
   @override
   List<Object?> get props => [
         loading, detail, trims, colors, colorImages, features, featureCards,
         gallery, equipments, tab, colorIndex, trimIndex, trimA, trimB,
+        failure,
       ];
 }
 
@@ -109,26 +118,39 @@ final class ModelSheetCubit extends Cubit<ModelSheetState> {
   final VehiclesRepository _repo;
   final SliderVehicle vehicle;
 
+  /// «إعادة المحاولة» on a tab that failed to load.
+  Future<void> retry() {
+    emit(state.copyWith(loading: true, failure: () => null));
+    return _load();
+  }
+
   Future<void> _load() async {
     final slug = vehicle.slug;
     if (slug == null) {
       emit(state.copyWith(loading: false));
       return;
     }
-    final results = await Future.wait<Object?>([
-      _repo.detail(slug),
-      _repo.trims(slug),
-      _repo.colors(slug),
-      _repo.colorImages(slug),
-      _repo.features(slug),
-      _repo.gallery(slug),
-      _repo.equipments(slug),
-      _repo.featureCards(slug),
-    ]);
+    final List<Object?> results;
+    try {
+      results = await Future.wait<Object?>([
+        _repo.detail(slug),
+        _repo.trims(slug, strict: true),
+        _repo.colors(slug),
+        _repo.colorImages(slug),
+        _repo.features(slug, strict: true),
+        _repo.gallery(slug),
+        _repo.equipments(slug, strict: true),
+        _repo.featureCards(slug),
+      ]);
+    } on LoadFailure catch (f) {
+      if (!isClosed) emit(state.copyWith(loading: false, failure: () => f));
+      return;
+    }
     if (isClosed) return;
     final images = results[3] as List<VehicleColorImage>;
     emit(state.copyWith(
       loading: false,
+      failure: () => null,
       detail: results[0] as SliderVehicle?,
       trims: results[1] as List<VehicleTrim>,
       colors: cleanColors(results[2] as List<VehicleColor>, images),

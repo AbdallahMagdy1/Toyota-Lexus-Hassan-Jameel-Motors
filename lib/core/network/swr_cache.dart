@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'data_freshness.dart';
+
 /// Stale-while-revalidate cache for catalog GETs (the "redux-style" store):
 ///
 ///  1. First fetch → network → response cached on disk.
@@ -84,6 +86,8 @@ final class SwrCacheInterceptor extends Interceptor {
         handler.next(options);
         return;
       }
+      // The tab now shows data from [savedAt] («آخر تحديث» when offline).
+      DataFreshness.instance.markCached(DataFreshness.catalog, savedAt);
       // Serve the stale payload instantly…
       handler.resolve(
         Response(
@@ -110,6 +114,7 @@ final class SwrCacheInterceptor extends Interceptor {
         response.extra['swr'] != true &&
         response.data != null) {
       _store(_key(o), response.data);
+      DataFreshness.instance.markFresh(DataFreshness.catalog);
     }
     handler.next(response);
   }
@@ -122,6 +127,7 @@ final class SwrCacheInterceptor extends Interceptor {
         options.copyWith(extra: {...options.extra, 'swr-bypass': true}),
       );
       if (res.statusCode == 200 && res.data != null) {
+        DataFreshness.instance.markFresh(DataFreshness.catalog);
         final fresh = jsonEncode(res.data);
         final current = jsonEncode(
             (jsonDecode(currentRaw) as Map<String, dynamic>)['data']);

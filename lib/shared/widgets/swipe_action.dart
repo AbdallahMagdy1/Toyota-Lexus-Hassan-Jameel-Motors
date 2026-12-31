@@ -1,6 +1,10 @@
+import '../../core/utils/motion.dart';
+import '../../core/utils/responsive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
+import '../../core/design/tokens.dart';
+import '../../core/theme/app_palette.dart';
 import 'brand_logo.dart';
 
 /// The reference swipe control: dark rounded track, a white circular thumb
@@ -80,8 +84,8 @@ final class _SwipeActionState extends State<SwipeAction> {
               Container(
                 height: h,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF17181C),
-                  borderRadius: BorderRadius.circular(999),
+                  color: MediaInk.panel,
+                  borderRadius: Corners.pill,
                 ),
               ),
               // Brand fill growing behind the thumb.
@@ -90,15 +94,15 @@ final class _SwipeActionState extends State<SwipeAction> {
                 top: 0,
                 bottom: 0,
                 child: AnimatedContainer(
-                  duration: _snapping
+                  duration: context.motion(_snapping
                       ? const Duration(milliseconds: 240)
-                      : Duration.zero,
+                      : Duration.zero),
                   curve: Curves.easeOutCubic,
                   width: (thumb + 10 + maxX * _drag)
                       .clamp(thumb + 10, constraints.maxWidth),
                   decoration: BoxDecoration(
                     color: scheme.primary,
-                    borderRadius: BorderRadius.circular(999),
+                    borderRadius: Corners.pill,
                   ),
                 ),
               ),
@@ -114,10 +118,10 @@ final class _SwipeActionState extends State<SwipeAction> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
+                        style: TextStyle(
+                          fontSize: context.rf(TypeScale.label),
+                          fontWeight: FontWeight.w700,
+                          color: MediaInk.onMedia,
                         ),
                       ),
                     ),
@@ -134,16 +138,16 @@ final class _SwipeActionState extends State<SwipeAction> {
                             // (matchTextDirection) — a manual isRtl flip
                             // here double-flips and points the wrong way.
                             Icons.chevron_right_rounded,
-                            size: 18,
+                            size: IconSizes.m,
                             color:
-                                (_drag > 0.5 ? Colors.white : scheme.primary)
+                                (_drag > 0.5 ? MediaInk.onMedia : scheme.primary)
                                     .withValues(alpha: o),
                           ),
                       ],
                     )
                         .animate(
                             onPlay: (c) => c.repeat(),
-                            autoPlay: widget.enabled)
+                            autoPlay: widget.enabled && !context.reduceMotion)
                         .slideX(
                             begin: 0,
                             end: isRtl ? -0.35 : 0.35,
@@ -165,7 +169,7 @@ final class _SwipeActionState extends State<SwipeAction> {
                   width: thumb,
                   height: thumb,
                   decoration: const BoxDecoration(
-                    color: Colors.white,
+                    color: MediaInk.onMedia,
                     shape: BoxShape.circle,
                   ),
                   child: Center(

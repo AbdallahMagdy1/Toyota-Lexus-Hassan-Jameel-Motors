@@ -62,8 +62,8 @@ final class FinanceCalcState extends Equatable {
   List<OnlineVehicle> trimsFor(String wantedDbId) => groupKey == null
       ? const []
       : vehicles
-          .where((v) => v.brandId == wantedDbId && keyOf(v) == groupKey)
-          .toList();
+            .where((v) => v.brandId == wantedDbId && keyOf(v) == groupKey)
+            .toList();
 
   OnlineVehicle? selected(String wantedDbId) {
     final trims = trimsFor(wantedDbId);
@@ -72,18 +72,27 @@ final class FinanceCalcState extends Equatable {
   }
 
   /// The report: every bank computed on the picked car's price, cheapest
-  /// monthly first — the website's FinanceBenefitReport.
+  /// monthly first — the website's FinanceBenefitReport. Each bank at the
+  /// car's rate (its bank-offer rate, else the base — mig 376/380).
   List<BankEstimate> report(String wantedDbId) {
     final car = selected(wantedDbId);
     final price = car?.minPrice ?? 0;
-    if (price <= 0) return const [];
+    if (car == null || price <= 0) return const [];
     final rows = <BankEstimate>[];
-    for (final b in banks) {
+    for (final bank in banks) {
+      final b = bank.forCarIds(
+        brandId: car.brandId,
+        groupId: car.carGroupId,
+        year: car.year,
+        type: car.type,
+      );
       final p = period > b.maxFinancePeriod ? b.maxFinancePeriod : period;
-      final down =
-          downPct == null ? null : ((downPct! / 100) * price).roundToDouble();
-      rows.add(BankEstimate(
-          b, computeFinance(price, b, p, customFirstPay: down)));
+      final down = downPct == null
+          ? null
+          : ((downPct! / 100) * price).roundToDouble();
+      rows.add(
+        BankEstimate(b, computeFinance(price, b, p, customFirstPay: down)),
+      );
     }
     rows.sort((a, b) => a.estimate.monthly.compareTo(b.estimate.monthly));
     return rows;
@@ -99,31 +108,37 @@ final class FinanceCalcState extends Equatable {
     int? period,
     double? Function()? downPct,
     bool? showReport,
-  }) =>
-      FinanceCalcState(
-        status: status ?? this.status,
-        vehicles: vehicles ?? this.vehicles,
-        banks: banks ?? this.banks,
-        custGroups: custGroups ?? this.custGroups,
-        groupKey: groupKey == null ? this.groupKey : groupKey(),
-        trimIndex: trimIndex == null ? this.trimIndex : trimIndex(),
-        period: period ?? this.period,
-        downPct: downPct == null ? this.downPct : downPct(),
-        showReport: showReport ?? this.showReport,
-      );
+  }) => FinanceCalcState(
+    status: status ?? this.status,
+    vehicles: vehicles ?? this.vehicles,
+    banks: banks ?? this.banks,
+    custGroups: custGroups ?? this.custGroups,
+    groupKey: groupKey == null ? this.groupKey : groupKey(),
+    trimIndex: trimIndex == null ? this.trimIndex : trimIndex(),
+    period: period ?? this.period,
+    downPct: downPct == null ? this.downPct : downPct(),
+    showReport: showReport ?? this.showReport,
+  );
 
   @override
   List<Object?> get props => [
-        status, vehicles, banks, custGroups, groupKey, trimIndex,
-        period, downPct, showReport,
-      ];
+    status,
+    vehicles,
+    banks,
+    custGroups,
+    groupKey,
+    trimIndex,
+    period,
+    downPct,
+    showReport,
+  ];
 }
 
 /// The home-hero "Finance" tab as a bottom sheet: pick car → pick model →
 /// price appears → Calculate → per-bank benefit report (website math).
 final class FinanceCalcCubit extends Cubit<FinanceCalcState> {
   FinanceCalcCubit(this._online, this._finance)
-      : super(const FinanceCalcState()) {
+    : super(const FinanceCalcState()) {
     _load();
   }
 
@@ -139,19 +154,19 @@ final class FinanceCalcCubit extends Cubit<FinanceCalcState> {
       emit(state.copyWith(status: FinanceCalcStatus.error));
       return;
     }
-    emit(state.copyWith(
-      status: FinanceCalcStatus.ready,
-      vehicles: vehicles,
-      banks: banks,
-      custGroups: filters.custGroups,
-    ));
+    emit(
+      state.copyWith(
+        status: FinanceCalcStatus.ready,
+        vehicles: vehicles,
+        banks: banks,
+        custGroups: filters.custGroups,
+      ),
+    );
   }
 
-  void selectGroup(String? key) => emit(state.copyWith(
-        groupKey: () => key,
-        trimIndex: () => 0,
-        showReport: false,
-      ));
+  void selectGroup(String? key) => emit(
+    state.copyWith(groupKey: () => key, trimIndex: () => 0, showReport: false),
+  );
 
   void selectTrim(int? i) =>
       emit(state.copyWith(trimIndex: () => i, showReport: false));

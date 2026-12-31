@@ -2,6 +2,8 @@ import 'dart:ui';
 
 import 'package:equatable/equatable.dart';
 
+import 'brand_states.dart';
+
 Color _hex(String hex) {
   var h = hex.replaceFirst('#', '');
   if (h.length == 6) h = 'ff$h';
@@ -82,9 +84,17 @@ final class AppBrand extends Equatable {
   /// Parse a theme row from GET /api/app/themes. System keys keep their
   /// bundled logos but take every color from the dashboard — exactly like
   /// the website's BrandProvider.buildBrandMap.
+  ///
+  /// One guard: a dashboard dark colour that is not legible on the dark
+  /// surface (under 3:1, e.g. Lexus' #5E6562) is replaced, with its
+  /// foreground and dark scale, by the bundled dark identity.
   factory AppBrand.fromApi(Map<String, dynamic> json) {
     final key = (json['key'] as String? ?? '').toLowerCase();
     final fallback = kFallbackBrands[key];
+    final apiDark = _hexOrNull(json['brandColorDark'] as String?);
+    final keepDark = apiDark == null ||
+        fallback?.brandColorDark == null ||
+        BrandStates.legibleOnDark(apiDark);
     return AppBrand(
       key: key,
       nameEn: json['nameEn'] as String? ?? fallback?.nameEn ?? key,
@@ -96,10 +106,13 @@ final class AppBrand extends Equatable {
           const Color(0xFFFFFFFF),
       brandSoft: _hexOrNull(json['brandSoft'] as String?) ?? fallback?.brandSoft,
       scale: _parseScale(json['scale']) ?? fallback?.scale ?? const {},
-      brandColorDark: _hexOrNull(json['brandColorDark'] as String?) ?? fallback?.brandColorDark,
-      brandForegroundDark:
-          _hexOrNull(json['brandForegroundDark'] as String?) ?? fallback?.brandForegroundDark,
-      scaleDark: _parseScale(json['scaleDark']) ?? fallback?.scaleDark,
+      brandColorDark: keepDark ? apiDark ?? fallback?.brandColorDark : fallback!.brandColorDark,
+      brandForegroundDark: keepDark
+          ? _hexOrNull(json['brandForegroundDark'] as String?) ?? fallback?.brandForegroundDark
+          : fallback!.brandForegroundDark,
+      scaleDark: keepDark
+          ? _parseScale(json['scaleDark']) ?? fallback?.scaleDark
+          : fallback!.scaleDark,
       logoLight: fallback?.logoLight,
       logoDark: fallback?.logoDark,
       mark: fallback?.mark,
@@ -167,20 +180,24 @@ final Map<String, AppBrand> kFallbackBrands = {
       900: _hex('#111212'),
       950: _hex('#0a0b0b'),
     },
-    brandColorDark: _hex('#5e6562'),
-    brandForegroundDark: _hex('#ffffff'),
+    // Dark identity = champagne with ink text (owner decision; mockup
+    // `.dark` Lexus: --brand #D9D3C7, .btn-p / .dot text #111212). Light
+    // steps first, like the light scale, because the theme reads 300/400
+    // for text buttons and secondary on the dark surface.
+    brandColorDark: _hex('#D9D3C7'),
+    brandForegroundDark: _hex('#111212'),
     scaleDark: {
-      50: _hex('#0a0b0b'),
-      100: _hex('#111212'),
-      200: _hex('#1c1e1e'),
-      300: _hex('#2b2e2e'),
-      400: _hex('#3d4241'),
-      500: _hex('#5e6562'),
-      600: _hex('#788079'),
-      700: _hex('#9aa19b'),
-      800: _hex('#bcc2bd'),
-      900: _hex('#dde0de'),
-      950: _hex('#f2f3f2'),
+      50: _hex('#faf9f6'),
+      100: _hex('#f3f1ec'),
+      200: _hex('#e8e4db'),
+      300: _hex('#d9d3c7'),
+      400: _hex('#c4bcac'),
+      500: _hex('#a89f8c'),
+      600: _hex('#8a8170'),
+      700: _hex('#6b6457'),
+      800: _hex('#4d4840'),
+      900: _hex('#2f2c28'),
+      950: _hex('#1a1917'),
     },
     logoLight: 'assets/logos/lexus-Logo-wide.png',
     logoDark: 'assets/logos/lexus-Logo-wide-white.png',

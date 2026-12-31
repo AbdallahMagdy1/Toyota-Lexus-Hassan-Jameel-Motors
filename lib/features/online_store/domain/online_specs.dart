@@ -104,3 +104,60 @@ int? interiorSwatchArgb(String? nameEn) {
   final inner = name.substring(i + 1).trim();
   return (ext.isEmpty ? null : ext, inner.isEmpty ? null : inner);
 }
+
+/// One trim's rows in the equipments payload (Specs board segment).
+final class SpecTrim {
+  const SpecTrim(this.key, this.name, this.rows);
+
+  final String key;
+  final String name;
+  final List<EquipmentRow> rows;
+}
+
+/// Groups the equipments payload by trim (productId, else slug), keeping
+/// the payload order. Rows without a trim key form one unnamed group.
+List<SpecTrim> groupSpecTrims(List<EquipmentRow> rows) {
+  final order = <String>[];
+  final byKey = <String, List<EquipmentRow>>{};
+  final names = <String, String>{};
+  for (final r in rows) {
+    final p = (r.trimProductId ?? '').trim();
+    final key = p.isNotEmpty ? p : (r.trimSlug ?? '').trim();
+    if (!byKey.containsKey(key)) {
+      order.add(key);
+      byKey[key] = [];
+    }
+    byKey[key]!.add(r);
+    final n = (r.trimName ?? '').trim();
+    if (n.isNotEmpty) names.putIfAbsent(key, () => n);
+  }
+  return [
+    for (final k in order) SpecTrim(k, names[k] ?? k, byKey[k]!),
+  ];
+}
+
+/// Approximate exterior paint from the English colour name — the swatch
+/// fill shown under (and instead of a failed) palette swatch image, so a
+/// colour always reads as a colour circle (OnlineCar board). Unknown names
+/// → null (the caller draws a neutral outlined dot).
+int? exteriorSwatchArgb(String? nameEn) {
+  final exterior = splitColorName(nameEn ?? '').$1;
+  if (exterior == null) return null;
+  const table = <(String, int)>[
+    (r'black|ebony|onyx', 0xFF1C1C1E),
+    (r'white|pearl|quartz|ivory|snow', 0xFFF4F4F2),
+    (r'silver|celestial|platinum', 0xFFC3C6CA),
+    (r'gr[ae]y|graphite|gunmetal|grey|mercury|metal', 0xFF6E7176),
+    (r'red|crimson|maroon|ruby|scarlet', 0xFFB0141F),
+    (r'blue|navy|sapphire|azure|blueprint|indigo', 0xFF1F3A68),
+    (r'green|olive|khaki', 0xFF3C5A40),
+    (r'brown|bronze|copper|mocha', 0xFF6B4A2E),
+    (r'beige|champagne|sand|tan', 0xFFD9C6A3),
+    (r'gold|yellow', 0xFFC9A13B),
+    (r'orange', 0xFFD9662B),
+  ];
+  for (final (re, argb) in table) {
+    if (RegExp(re, caseSensitive: false).hasMatch(exterior)) return argb;
+  }
+  return null;
+}

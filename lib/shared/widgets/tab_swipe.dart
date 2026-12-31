@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 /// Horizontal fling-to-switch-tabs, RTL-aware.
 ///
@@ -35,10 +34,9 @@ final class TabSwipe extends StatelessWidget {
         final isRtl = Directionality.of(context) == TextDirection.rtl;
         final next = isRtl ? v > 0 : v < 0;
         final action = next ? onNext : onPrev;
-        if (action != null) {
-          HapticFeedback.selectionClick();
-          action();
-        }
+        // No haptic on swipes (MOTION_V49 #19: the tab change is the
+        // feedback).
+        action?.call();
       },
       child: child,
     );

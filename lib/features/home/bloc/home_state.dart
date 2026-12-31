@@ -33,8 +33,21 @@ final class HomeState extends Equatable {
   final ProtectionService? protectionService;
   final bool protectionLoading;
 
-  List<HomeOffer> get heroOffers =>
-      [...feed.vehicleOffers, ...feed.maintenanceOffers];
+  /// The hero slides: each offer once (by id), and never two slides of
+  /// the same picture under different URLs ([mediaIdentity]).
+  List<HomeOffer> get heroOffers {
+    final ids = <int>{};
+    final pictures = <String>{};
+    return [
+      for (final o in [...feed.vehicleOffers, ...feed.maintenanceOffers])
+        if (ids.add(o.id) &&
+            _newPicture(pictures, mediaIdentity(o.imageAr ?? o.imageEn)))
+          o,
+    ];
+  }
+
+  static bool _newPicture(Set<String> seen, String id) =>
+      id.isEmpty || seen.add(id);
 
   List<SliderVehicle> get filteredVehicles => vehicleCategory == null
       ? feed.vehicles

@@ -1,119 +1,146 @@
-﻿import 'dart:convert' show base64Decode;
+import '../../usage/presentation/usage_more.dart'
+    show InspectionUsageSuggestion;
+import '../../../shared/layout/text_lines.dart';
+import '../../../core/theme/app_palette.dart';
+import '../../../core/utils/motion.dart';
+import 'dart:convert' show base64Decode;
+import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart'
-    show Uint8List, defaultTargetPlatform;
+import '../../../core/theme/theme_factory.dart' show kAppFontFamily;
 import 'package:flutter/material.dart';
+import 'package:hj_mobile/shared/widgets/brand_logo.dart' show BrandLoader;
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../../core/di/injector.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/utils/bidi.dart';
+import '../../../core/utils/digits.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/navigation/sheet_routes.dart';
+import '../../../shared/payments/payment_callbacks.dart';
 import '../../coupons/domain/coupon_models.dart';
 import '../../home/presentation/widgets/home_bits.dart';
 import '../../settings/bloc/locale_cubit.dart';
+import '../data/jobcard_events.dart';
 import '../data/jobcard_repository.dart';
+import '../../account/presentation/service_evaluation_sheet.dart'
+    show showServiceEvaluationSheet;
+import '../../account/presentation/success_actions.dart';
+import '../../../app/router/routes.dart';
+import '../../../shared/navigation/sheet_exit.dart';
+import '../../account/domain/account_models.dart' show WorkOrder, maskPlate;
+import '../../workshop/presentation/home_live_extras.dart';
+import '../../workshop/presentation/workshop_bits.dart' show wsClock;
+import '../../../shared/motion/check_draw.dart';
+import '../../../shared/motion/motion_tokens.dart' show MotionTheme;
+import '../../../shared/widgets/back_header.dart' show BackHeader;
+import '../../protection/presentation/protection_packages_view.dart'
+    show StickyBarOverlay;
+import '../../../shared/widgets/copyable_value.dart';
+import '../../../shared/widgets/value_crossfade.dart';
+import '../../../shared/payments/pay_models.dart';
+import '../../../shared/payments/pay_widgets.dart';
+import '../../../shared/widgets/app_media.dart';
+import '../../../core/format/app_dates.dart';
+import '../../../core/design/tokens.dart';
+import '../../../shared/remote/sensitive_flow.dart';
 
 /// Return URL the gateways redirect back to inside the WebView — never a
 /// real page; navigation to it is intercepted and the capture endpoint runs.
-const String _kCallback = 'https://hjapp.payment/jobcard';
+// The payment return URL: PaymentCallbacks (carries the app language).
 
 /// Opens the job-card payment sheet (بطاقة العمل) for the given job-card
 /// GUID — the app-native version of the website's /jobCard/[number] page:
 /// grouped line items, additional requests, cost summary, gateway picker
 /// (MyFatoorah full / Tabby / Tamara / Sadad) and the in-app gateway WebView.
+///
+/// Phones (width < 600): it opens like the sheet (Job_Loading / Job_Failed
+/// / Job_NotPayable / Job_Paid boards) and grows into a full page over the
+/// tab bar once the card is payable (Invoice board) or just paid
+/// (ServicePaid board). iPad / Fold / Duo keep the sheet throughout.
 Future<void> showJobCardPaySheet(BuildContext context,
     {required String guid}) {
+  if (jobCardAdaptsToPage(context)) {
+    return Navigator.of(context, rootNavigator: true).push<void>(
+      _JobCardRoute<void>(
+        builder: (_) => _JobCardPaySheet(guid: guid, adaptive: true),
+      ),
+    );
+  }
   return showAppModalSheet<void>(
     context,
     builder: (_) => _JobCardPaySheet(guid: guid),
   );
 }
 
-/* ────────────────────────────── gateways ────────────────────────────── */
+/// Whether the job card can grow into a full page (phones, width < 600).
+bool jobCardAdaptsToPage(BuildContext context) =>
+    opensAsPhonePage(context);
 
-/// Same four methods as the website, in the same order: pay-in-full settles
-/// through MyFatoorah (it is the channel, not a separate method), then the
-/// BNPL pair (disabled when TamarClose), then Sadad.
-final class _Gateway {
-  const _Gateway({
-    required this.method,
-    required this.icon,
-    required this.ar,
-    required this.en,
-    required this.subAr,
-    required this.subEn,
-    this.bnpl = false,
-  });
+/// Phone job-card route: a dimmed, see-through route (the sheet's scrim
+/// fades in on its own; tapping it closes the card) whose body slides up
+/// from the bottom. The body decides how tall it is (sheet or page).
+final class _JobCardRoute<T> extends PageRoute<T> {
+  _JobCardRoute({required this.builder});
 
-  final String method;
-  final IconData icon;
-  final String ar;
-  final String en;
-  final String subAr;
-  final String subEn;
-  final bool bnpl;
+  final WidgetBuilder builder;
+
+  @override
+  bool get opaque => false;
+
+  @override
+  Color? get barrierColor => MediaInk.scrim.withValues(alpha: 0.55);
+
+  @override
+  String? get barrierLabel => 'sheet';
+
+  @override
+  bool get barrierDismissible => true;
+
+  @override
+  bool get maintainState => true;
+
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 300);
+
+  @override
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 220);
+
+  @override
+  Widget buildPage(BuildContext context, Animation<double> animation,
+          Animation<double> secondaryAnimation) =>
+      builder(context);
+
+  @override
+  Widget buildTransitions(BuildContext context, Animation<double> animation,
+          Animation<double> secondaryAnimation, Widget child) =>
+      SlideTransition(
+        position: Tween(begin: const Offset(0, 1), end: Offset.zero).animate(
+          CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeInCubic,
+          ),
+        ),
+        child: child,
+      );
 }
-
-const List<_Gateway> _kGateways = [
-  _Gateway(
-    method: 'full',
-    icon: Icons.credit_card_rounded,
-    ar: 'كامل المبلغ',
-    en: 'Pay in full',
-    subAr: 'مدى • فيزا • ماستركارد • STC Pay',
-    subEn: 'Mada • Visa • Mastercard • STC Pay',
-  ),
-  // Same MyFatoorah 'full' channel as كامل المبلغ — a separate tile so Apple
-  // Pay users reach the gateway (which surfaces the Apple Pay sheet) in one
-  // tap. iOS-only: filtered out of the list on other platforms.
-  _Gateway(
-    method: 'applepay',
-    icon: Icons.apple_rounded,
-    ar: 'أبل باي',
-    en: 'Apple Pay',
-    subAr: 'ادفع بسرعة وأمان عبر أبل باي',
-    subEn: 'Pay fast and securely with Apple Pay',
-  ),
-  _Gateway(
-    method: 'tabby',
-    icon: Icons.splitscreen_rounded,
-    ar: 'تابي',
-    en: 'Tabby',
-    subAr: 'قسّمها على ٤ دفعات — بدون فوائد',
-    subEn: 'Split in 4 — no interest',
-    bnpl: true,
-  ),
-  _Gateway(
-    method: 'tamara',
-    icon: Icons.calendar_month_rounded,
-    ar: 'تمارا',
-    en: 'Tamara',
-    subAr: 'قسّمها على دفعات — بدون فوائد',
-    subEn: 'Split in instalments — no interest',
-    bnpl: true,
-  ),
-  _Gateway(
-    method: 'sadad',
-    icon: Icons.receipt_long_rounded,
-    ar: 'سداد',
-    en: 'Sadad',
-    subAr: 'ادفع برقم فاتورة سداد عبر تطبيق بنكك',
-    subEn: 'Pay with a Sadad invoice via your bank app',
-  ),
-];
 
 /* ─────────────────────────────── sheet ─────────────────────────────── */
 
 enum _Phase { loading, failed, ready, success }
 
 final class _JobCardPaySheet extends StatefulWidget {
-  const _JobCardPaySheet({required this.guid});
+  const _JobCardPaySheet({required this.guid, this.adaptive = false});
 
   final String guid;
+
+  /// Phones: grows from a sheet into a full page for the Invoice and
+  /// ServicePaid states (see [showJobCardPaySheet]).
+  final bool adaptive;
 
   @override
   State<_JobCardPaySheet> createState() => _JobCardPaySheetState();
@@ -134,7 +161,39 @@ final class _JobCardPaySheetState extends State<_JobCardPaySheet> {
   bool _tamaraClose = false;
 
   bool _includeAdd = false;
-  String? _method;
+
+  /// Phone page: once the card has grown into a page it stays one (paying,
+  /// then «الفاتورة الضريبية» back to the bill), never shrinking back.
+  bool _grown = false;
+
+  /// Phone Invoice page: «طرق الدفع المتاحة» collapsed into one row (board
+  /// Invoice) until tapped open into the method picker.
+  bool _methodsOpen = false;
+
+  /// Whether this card shows as a full page now (phones only).
+  bool get _asPage {
+    if (!widget.adaptive) return false;
+    if (_phase == _Phase.success || (_phase == _Phase.ready && _canPay)) {
+      _grown = true;
+    }
+    return _grown;
+  }
+
+  PaySelection _sel =
+      PaySelection.initial(PayContext.service, ios: payIsApple);
+
+  /// The existing backend channel for the chosen method: Apple Pay, card and
+  /// STC Pay all settle through MyFatoorah 'full' (Apple Pay keeps its own
+  /// 'applepay' tag, mapped to 'full' at approve time); BNPL goes to the
+  /// chosen provider; SADAD keeps its own flow.
+  String? get _method => switch (_sel.method) {
+        PayMethod.applePay => 'applepay',
+        PayMethod.card || PayMethod.stcPay => 'full',
+        PayMethod.bnpl when _tamaraClose => null,
+        PayMethod.bnpl =>
+          _sel.provider == BnplProvider.tabby ? 'tabby' : 'tamara',
+        PayMethod.sadad => 'sadad',
+      };
   bool _busy = false;
   String? _error;
   String? _sadadIssued; // Sadad number issued during this session
@@ -175,6 +234,9 @@ final class _JobCardPaySheetState extends State<_JobCardPaySheet> {
 
   double get _remaining => jcNum(_addHeader, const ['Remaining']);
   double get _paidAmount => jcNum(_addHeader, const ['PaidAmount']);
+
+  /// The amount of the payment that just went through (ServicePaid).
+  double _paidNow = 0;
 
   double get _total =>
       (_checkCustomer ? 0 : jcNum(_netTotal, const ['numberNet'])) +
@@ -249,7 +311,9 @@ final class _JobCardPaySheetState extends State<_JobCardPaySheet> {
       _checkCustomer = jcTruthy(
           (results[4] as List<Map<String, dynamic>>).firstOrNull,
           const ['CheckCustomer']);
-      _phase = (sum == null && results[0] == null && !silent)
+      // No summary = no amounts: the failed state with a retry, never a
+      // «تم سداد هذه البطاقة · ⃁ 0» built from an empty card.
+      _phase = (sum == null && !silent)
           ? _Phase.failed
           : (_phase == _Phase.success ? _phase : _Phase.ready);
     });
@@ -283,6 +347,8 @@ final class _JobCardPaySheetState extends State<_JobCardPaySheet> {
   /* ── payment flow ── */
 
   Future<void> _payNow(String Function(String, String) tr) async {
+    // One tap = one charge (_busy is set before the first await).
+    if (_busy) return;
     final method = _method;
     if (method == null) {
       setState(() => _error = tr('اختر طريقة الدفع.', 'Choose a payment method.'));
@@ -306,7 +372,9 @@ final class _JobCardPaySheetState extends State<_JobCardPaySheet> {
       widget.guid,
       prudocts: prudocts,
       paymentType: backendType,
-      callback: _kCallback,
+      callback: PaymentCallbacks.of(
+        sl<LocaleCubit>().state.languageCode,
+      ).jobCard,
       // Only a code the server declared valid is forwarded — the backend
       // recomputes the discount itself.
       couponCode: (_coupon?.valid ?? false) ? _couponCode : null,
@@ -422,24 +490,40 @@ final class _JobCardPaySheetState extends State<_JobCardPaySheet> {
     if (!mounted) return;
 
     final hasError = jcField(res, const ['MessageError', 'Error_messages']);
-    final ok = res != null &&
-        (jcField(res, const ['SuccessMessage']) != null ||
-            jcStr(res, const ['Status']).toLowerCase() == 'success' ||
-            hasError == null);
+    final ok = jobCardPaymentConfirmed(
+      res,
+      // MyFatoorah (card / Apple Pay): an explicit success only. The other
+      // gateways' capture answers keep their existing reading.
+      strict: switch (gateway) {
+        'paytabs' || 'tamara' || 'tabby' => false,
+        _ => true,
+      },
+    );
     if (ok) {
       setState(() {
         _busy = false;
+        _paidNow = _total;
         _phase = _Phase.success;
       });
       _load(silent: true); // refetch → the paid banner shows behind Done
+      // Home, «طلباتي», live tracking and the Live Activity refetch too.
+      JobCardEvents.notifyPaid();
     } else {
+      final err = '${hasError ?? ''}'.trim();
+      final failed = err.isNotEmpty && err != 'null';
       setState(() {
         _busy = false;
-        _error = '$hasError'.isNotEmpty && '$hasError' != 'null'
-            ? '$hasError'
-            : tr('تعذّر تأكيد عملية الدفع. حاول مرة أخرى.',
-                'Could not confirm the payment. Please try again.');
+        // No explicit success is never «paid»: an error is a failure, no
+        // answer is pending (the money may be taken — never ask to pay
+        // again; the refetch shows the paid state once it is posted).
+        _error = failed
+            ? err
+            : tr(
+                'لم يصلنا تأكيد الدفع بعد. لا تُعِد الدفع، ستتحدّث حالة الفاتورة عند التأكيد.',
+                'We have not received the payment confirmation yet. Please don\'t pay again — the invoice updates once it is confirmed.',
+              );
       });
+      if (!failed) _load(silent: true);
     }
   }
 
@@ -449,11 +533,25 @@ final class _JobCardPaySheetState extends State<_JobCardPaySheet> {
     final d = DateTime.tryParse(raw);
     if (d == null) return '—';
     String two(int n) => n.toString().padLeft(2, '0');
-    final date = '${two(d.day)}/${two(d.month)}/${d.year}';
+    // Job_Vehicle board: ISO «2024-03-18» (LTR-isolated by bidiValue).
+    final date = dateOnly
+        ? '${d.year}-${two(d.month)}-${two(d.day)}'
+        : '${two(d.day)}/${two(d.month)}/${d.year}';
     return dateOnly ? date : '$date ${two(d.hour)}:${two(d.minute)}';
   }
 
-  /// Header card: order number + receipt/delivery dates + engineer + phone.
+  /// Job_* header dates: «20 أكتوبر · 11:05 ص» (day + month name, 12-hour
+  /// clock with ص/م), Latin digits.
+  static String _fmtWhen(String raw, String lang) {
+    final d = DateTime.tryParse(raw);
+    if (d == null) return '—';
+    return latinDigits('${formatDate(d, DatePatterns.dayMonth, lang)} · '
+        '${formatDate(d, DatePatterns.time, lang)}');
+  }
+
+  /// Mockup Job_* header: «بطاقة العمل» + number at the start, the car +
+  /// plate at the end; under a hairline, receipt / delivery side by side
+  /// and the reception engineer (with phone) across.
   Widget _headerCard(BuildContext context, String Function(String, String) tr,
       bool isAr, ColorScheme scheme) {
     final orderNo = jcStr(_info, const ['MaintenanceOrderID']);
@@ -462,113 +560,170 @@ final class _JobCardPaySheetState extends State<_JobCardPaySheet> {
     final engineer = isAr
         ? jcStr(_info, const ['Reception Engineer Ar', 'Reception Engineer'])
         : jcStr(_info, const ['Reception Engineer']);
-    // The ERP writes a literal "0" when there is no mobile on file.
-    var phone = jcStr(_info, const ['mobileNo', 'Reception Mobile']);
-    if (phone == '0') phone = '';
+    // No phone next to the engineer: `mobileNo` is the CUSTOMER's number
+    // (it was shown here as if it were the engineer's), and a staff number
+    // is never shown to customers (PDPL). The server drops/masks both.
+    final model = jcStr(_info, const ['Model']);
+    // Masked like every other surface (order cards, home, widgets).
+    final plate = maskPlate(jcStr(_info, const ['Plate Number']));
 
-    Widget row(IconData icon, String label, String value, {bool ltr = false}) =>
-        Padding(
-          padding: EdgeInsets.only(top: context.rs(8)),
-          child: Row(children: [
-            Icon(icon, size: 14, color: scheme.primary),
-            SizedBox(width: context.rs(7)),
-            Text(label,
-                style: TextStyle(
-                    fontSize: context.rf(11),
-                    color: scheme.onSurface.withValues(alpha: 0.55))),
-            const Spacer(),
-            Expanded(
-              child: Text(
-                value.isEmpty ? '—' : value,
-                textAlign: TextAlign.end,
-                textDirection: ltr ? TextDirection.ltr : null,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    fontSize: context.rf(11.5), fontWeight: FontWeight.w800),
-              ),
-            ),
-          ]),
+    final cap = TextStyle(
+        fontSize: context.rf(TypeScale.small), color: scheme.onSurfaceVariant);
+    final val = TextStyle(
+        fontSize: context.rf(TypeScale.label), fontWeight: FontWeight.w700);
+    Widget cell(String label, String value, {bool ltr = false}) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: cap),
+            Text(value.isEmpty ? '—' : value,
+                textDirection: ltr ? TextDirection.ltr : null, style: val),
+          ],
         );
 
     return Container(
-      margin: EdgeInsets.only(bottom: context.rs(10)),
-      padding: EdgeInsets.all(context.rs(14)),
-      decoration: softCardDecoration(context, radius: 18),
+      margin: EdgeInsets.only(bottom: context.rs(12)),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: softCardDecoration(context, radius: 20),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            tr('بطاقة العمل', 'Job card').toUpperCase(),
-            style: TextStyle(
-              fontSize: context.rf(9.5),
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.2,
-              color: scheme.primary,
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(tr('بطاقة العمل', 'Job card'), style: cap),
+                  if (orderNo.isNotEmpty)
+                    CopyableValue(
+                        label: AppLocalizations.of(context).cpyJobCardNo,
+                        value: orderNo,
+                        showLabel: false,
+                        style: TextStyle(
+                            fontSize: context.rf(TypeScale.title),
+                            fontWeight: FontWeight.w700)),
+                ],
+              ),
             ),
-          ),
-          if (orderNo.isNotEmpty) ...[
-            SizedBox(height: context.rs(3)),
-            Text(orderNo,
-                textDirection: TextDirection.ltr,
-                textAlign: TextAlign.start,
-                style: TextStyle(
-                    fontSize: context.rf(16), fontWeight: FontWeight.w800)),
+            if (model.isNotEmpty || plate.isNotEmpty)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  if (model.isNotEmpty) Text(model, style: cap),
+                  if (plate.isNotEmpty)
+                    Text(
+                      plate,
+                      textDirection: TextDirection.ltr,
+                      style: cap,
+                    ),
+                ],
+              ),
+          ]),
+          if (receipt.isNotEmpty ||
+              delivery.isNotEmpty ||
+              engineer.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Divider(height: 1, color: scheme.outlineVariant),
+            const SizedBox(height: 10),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(
+                  child: cell(tr('تاريخ الاستلام', 'Received'),
+                      receipt.isEmpty ? '' : _fmtWhen(receipt, isAr ? 'ar' : 'en'))),
+              const SizedBox(width: 12),
+              Expanded(
+                  child: cell(tr('موعد التسليم', 'Delivery'),
+                      delivery.isEmpty ? '' : _fmtWhen(delivery, isAr ? 'ar' : 'en'))),
+            ]),
+            if (engineer.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              cell(tr('مهندس الاستقبال', 'Reception engineer'), engineer),
+            ],
           ],
-          if (receipt.isNotEmpty)
-            row(Icons.schedule_rounded, tr('تاريخ الاستلام', 'Receipt date'),
-                _fmtDT(receipt), ltr: true),
-          if (delivery.isNotEmpty)
-            row(Icons.schedule_rounded, tr('موعد التسليم', 'Delivery date'),
-                _fmtDT(delivery), ltr: true),
-          if (engineer.isNotEmpty)
-            row(Icons.verified_user_outlined,
-                tr('مهندس الاستقبال', 'Reception engineer'), engineer),
-          if (phone.isNotEmpty)
-            row(Icons.call_rounded, tr('الجوال', 'Mobile'), phone, ltr: true),
         ],
       ),
     );
   }
 
-  /// One collapsible details panel (collapsed by default, like the website).
+  /// One collapsible details panel (collapsed by default, like the
+  /// website). Mockup Job_Details: 15px bold title, 13px label/value
+  /// rows split by hairlines.
   Widget _detailsPanel(BuildContext context, String title,
       List<(String, String)> rows, ColorScheme scheme,
-      {Widget? extra}) {
+      {Widget? extra, double rowHeight = 36,
+      Map<String, String> copyLabels = const {}}) {
     return Container(
-      margin: EdgeInsets.only(bottom: context.rs(8)),
-      decoration: softCardDecoration(context, radius: 18),
+      margin: EdgeInsets.only(bottom: context.rs(10)),
+      decoration: softCardDecoration(context, radius: 20),
       clipBehavior: Clip.antiAlias,
-      child: Theme(
+      // Own ink layer: the header's hover / press ink stays inside the
+      // rounded card instead of painting a square on the sheet behind it.
+      child: Material(
+        type: MaterialType.transparency,
+        child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
-          tilePadding: EdgeInsets.symmetric(horizontal: context.rs(14)),
-          childrenPadding: EdgeInsets.fromLTRB(
-              context.rs(14), 0, context.rs(14), context.rs(12)),
+          tilePadding: const EdgeInsets.symmetric(horizontal: 16),
+          minTileHeight: 52,
+          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          // Mockup Job_*: a light 18px --ink3 chevron (down / up).
+          onExpansionChanged: (v) => setState(() => _panelOpen[title] = v),
+          trailing: AnimatedRotation(
+            turns: (_panelOpen[title] ?? false) ? 0.5 : 0,
+            duration: context.reduceMotion
+                ? Duration.zero
+                : const Duration(milliseconds: 200),
+            child: Icon(
+              Icons.keyboard_arrow_down_rounded,
+              size: 22,
+              color: Theme.of(context).inputDecorationTheme.hintStyle?.color ??
+                  scheme.outline,
+            ),
+          ),
           title: Text(title,
               style: TextStyle(
-                  fontSize: context.rf(12.5), fontWeight: FontWeight.w800)),
+                  fontSize: context.rf(TypeScale.bodyLarge), fontWeight: FontWeight.w700)),
           children: [
             for (final (label, value) in rows)
-              Padding(
-                padding: EdgeInsets.only(bottom: context.rs(7)),
+              Container(
+                // Mockup Job_Vehicle: 36px rows; Job_Details: 40px.
+                constraints: BoxConstraints(minHeight: rowHeight),
+                alignment: AlignmentDirectional.centerStart,
+                decoration: BoxDecoration(
+                  border:
+                      Border(top: BorderSide(color: scheme.outlineVariant)),
+                ),
+                padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(label,
                         style: TextStyle(
-                            fontSize: context.rf(11),
-                            color:
-                                scheme.onSurface.withValues(alpha: 0.55))),
-                    SizedBox(width: context.rs(10)),
+                            fontSize: context.rf(TypeScale.label),
+                            color: scheme.onSurfaceVariant)),
+                    const SizedBox(width: 12),
                     Expanded(
-                      child: Text(
-                        value.isEmpty || value == 'null' ? '—' : value,
-                        textAlign: TextAlign.end,
-                        style: TextStyle(
-                            fontSize: context.rf(11.5),
-                            fontWeight: FontWeight.w700),
-                      ),
+                      // Phones, IDs, VINs, dates: LTR in written order;
+                      // identifiers (VIN, plate, tax no.) copy.
+                      child: copyLabels[label] != null &&
+                              value.trim().isNotEmpty &&
+                              value != 'null'
+                          ? CopyableValue(
+                              label: copyLabels[label]!,
+                              value: value.trim(),
+                              showLabel: false,
+                              textAlign: TextAlign.end,
+                              style: TextStyle(
+                                  fontSize: context.rf(TypeScale.label),
+                                  fontWeight: FontWeight.w700),
+                            )
+                          : BidiText(
+                              value.isEmpty || value == 'null'
+                                  ? '—'
+                                  : bidiValue(value),
+                              textAlign: TextAlign.end,
+                              style: TextStyle(
+                                  fontSize: context.rf(TypeScale.label),
+                                  fontWeight: FontWeight.w700),
+                            ),
                     ),
                   ],
                 ),
@@ -576,6 +731,7 @@ final class _JobCardPaySheetState extends State<_JobCardPaySheet> {
             ?extra,
           ],
         ),
+      ),
       ),
     );
   }
@@ -617,38 +773,67 @@ final class _JobCardPaySheetState extends State<_JobCardPaySheet> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (bytes != null) ...[
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child:
-                  Image.memory(bytes, width: double.infinity, fit: BoxFit.cover),
+            // Job_Inspection board: the intake photo sits centred on a
+            // 120 px grey stage (no caption chip).
+            Semantics(
+              image: true,
+              label: tr('صورة السيارة عند الاستلام', 'Car photo at check-in'),
+              child: Container(
+                height: 120,
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  color: stageColors(context).first,
+                  borderRadius: Corners.control,
+                ),
+                child: FractionallySizedBox(
+                  widthFactor: 0.62,
+                  child: AppMedia.image(
+                    kind: MediaKind.carGallery,
+                    image: MemoryImage(bytes),
+                    decodeWidth: 240,
+                  ),
+                ),
+              ),
             ),
             SizedBox(height: context.rs(10)),
           ],
+          // Board: two columns, 28 px rows.
           Wrap(
             spacing: context.rs(10),
-            runSpacing: context.rs(8),
+            runSpacing: 2,
             children: [
               for (final (code, ar, en) in _inspectionItems)
                 SizedBox(
                   width: (MediaQuery.sizeOf(context).width - context.rs(80)) / 2,
+                  child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 28),
                   child: Row(children: [
+                    // Mockup: ink check vs an empty ring (shape carries
+                    // the state, never colour alone).
                     Icon(
                       jcTruthy(_info, [code])
-                          ? Icons.check_circle_rounded
+                          ? Icons.check_circle_outline_rounded
                           : Icons.radio_button_off_rounded,
-                      size: 15,
+                      size: IconSizes.s,
                       color: jcTruthy(_info, [code])
-                          ? const Color(0xFF2E9E5B)
-                          : scheme.onSurface.withValues(alpha: 0.3),
+                          ? scheme.onSurface
+                          : scheme.onSurfaceVariant,
                     ),
                     SizedBox(width: context.rs(6)),
                     Expanded(
                       child: Text(tr(ar, en),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: context.rf(10.5))),
+                          maxLines: context.lines(1),
+                          overflow: context.clip,
+                          // Board: absent items read muted.
+                          style: TextStyle(
+                              fontSize: context.rf(TypeScale.small),
+                              color: jcTruthy(_info, [code])
+                                  ? scheme.onSurface
+                                  : scheme.onSurfaceVariant)),
                     ),
                   ]),
+                  ),
                 ),
             ],
           ),
@@ -668,32 +853,109 @@ final class _JobCardPaySheetState extends State<_JobCardPaySheet> {
         .where((l) => l.trim().isNotEmpty)
         .map((l) => l.replaceAll('<>', ' — '))
         .toList();
+    final orderNo = jcStr(_info, const ['MaintenanceOrderID']);
+    // Mockup JobTerms: a 26-radius card inset 24, title + «بطاقة العمل
+    // 58213», numbered terms split by hairlines, full-width «إغلاق».
     showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(tr('الشروط والأحكام', 'Terms & conditions'),
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: ListView.builder(
-            shrinkWrap: true,
-            itemCount: lines.length,
-            itemBuilder: (_, i) => Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text('${i + 1}. ${lines[i]}',
-                  style: const TextStyle(fontSize: 12, height: 1.5)),
+      barrierColor: MediaInk.scrim.withValues(alpha: 0.2),
+      builder: (ctx) {
+        final scheme = Theme.of(ctx).colorScheme;
+        return Dialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
+          shape: RoundedRectangleBorder(borderRadius: Corners.sheet),
+          backgroundColor: scheme.surface,
+          surfaceTintColor: Colors.transparent,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 22, 20, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(tr('الشروط والأحكام', 'Terms & conditions'),
+                      style: TextStyle(
+                          fontSize: ctx.rf(TypeScale.display),
+                          height: 1.35,
+                          fontWeight: FontWeight.w700)),
+                ),
+                if (orderNo.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  // JobTerms board: «بطاقة العمل 58213 · فرع الخبر» — the
+                  // branch from the live-tracking details when known
+                  // (cached; flags off → no request, number only).
+                  HomeLiveBuilder(
+                    order: WorkOrder(guid: widget.guid),
+                    builder: (_, hl) => Text(
+                        jobTermsSubtitle(tr('بطاقة العمل', 'Job card'),
+                            orderNo, hl.details?.branch(isAr ? 'ar' : 'en')),
+                        style: TextStyle(
+                            fontSize: ctx.rf(TypeScale.small),
+                            color: scheme.onSurfaceVariant)),
+                  ),
+                ],
+                const SizedBox(height: 14),
+                Flexible(
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: lines.length,
+                    itemBuilder: (_, i) => Container(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      decoration: BoxDecoration(
+                        border: i == 0
+                            ? null
+                            : Border(
+                                top: BorderSide(color: scheme.outlineVariant)),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                            width: 18,
+                            child: Text('${i + 1}.',
+                                style: TextStyle(
+                                    fontSize: ctx.rf(TypeScale.label),
+                                    height: 1.6,
+                                    fontWeight: FontWeight.w700)),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(lines[i],
+                                style: TextStyle(
+                                    fontSize: ctx.rf(TypeScale.label), height: 1.6)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                    foregroundColor: scheme.onSurface,
+                    side: BorderSide(color: scheme.outlineVariant),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: Corners.media),
+                    textStyle: TextStyle(
+                        fontFamily: kAppFontFamily,
+                        fontSize: ctx.rf(TypeScale.subtitle),
+                        fontWeight: FontWeight.w700),
+                  ),
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: Text(tr('إغلاق', 'Close')),
+                ),
+              ],
             ),
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(tr('إغلاق', 'Close')),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
+
+  /// Expanded state of each details panel (for its chevron).
+  final Map<String, bool> _panelOpen = {};
 
   /* ── build ── */
 
@@ -703,49 +965,198 @@ final class _JobCardPaySheetState extends State<_JobCardPaySheet> {
     final isAr = lang == 'ar';
     String tr(String ar, String en) => isAr ? ar : en;
     final scheme = Theme.of(context).colorScheme;
+    final asPage = _asPage;
 
-    return SizedBox(
-      height: MediaQuery.sizeOf(context).height * 0.88,
-      child: SafeArea(
+    final body = SafeArea(
         top: false,
+        // Invoice page: the sticky pay bar clears the home indicator itself.
+        bottom: !(asPage && _phase == _Phase.ready && _canPay),
         child: Column(children: [
+          if (asPage) ...[
+            // Board Invoice: the back disc and «الفاتورة» centred; board
+            // ServicePaid has no top bar at all.
+            if (_phase != _Phase.success)
+              BackHeader(
+                title: tr('الفاتورة', 'Invoice'),
+                onBack: () => Navigator.of(context).maybePop(),
+              ),
+          ] else ...[
           const SheetHandle(),
+          // Job_* boards: the sheet title at the start (22 pt), a round
+          // surface close button at the end.
           Padding(
-            padding: EdgeInsets.symmetric(horizontal: context.rs(8)),
-            child: Row(children: [
-              const SizedBox(width: 48),
+            padding: EdgeInsets.fromLTRB(
+                context.rs(16), 0, context.rs(16), context.rs(8)),
+            child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
               Expanded(
-                child: Text(
-                  tr('دفع بطاقة العمل', 'Job card payment'),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                      fontSize: context.rf(16), fontWeight: FontWeight.w800),
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Semantics(
+                    header: true,
+                    container: true,
+                    child: Text(
+                      tr('دفع بطاقة العمل', 'Job card payment'),
+                      style: TextStyle(
+                          fontSize: context.rf(TypeScale.display),
+                          height: 1.35,
+                          fontWeight: FontWeight.w700),
+                    ),
+                  ),
                 ),
               ),
               IconButton(
+                tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                style: IconButton.styleFrom(
+                  backgroundColor: scheme.surface,
+                  minimumSize: const Size(44, 44),
+                ),
                 onPressed: () => Navigator.of(context).maybePop(),
-                icon: const Icon(Icons.close_rounded),
+                icon: const CloseGlyph(),
               ),
             ]),
           ),
+          ],
           Expanded(
             child: switch (_phase) {
               _Phase.loading => _Skeleton(),
               _Phase.failed => _FailedView(tr: tr, onRetry: _load),
-              _Phase.success => _SuccessView(
+              // ServicePaid «جاهزة الساعة 4:30 م» (FeatureFlags.
+              // liveTrackingDetails): off → built without it, no request.
+              _Phase.success => HomeLiveBuilder(
+                order: WorkOrder(guid: widget.guid),
+                builder: (context, hl) => _SuccessView(
+                  topGap: asPage ? 96 : 24,
+                  readyAt: hl.details?.etaAt,
+                  branchName: hl.details?.branch(lang) ?? '',
+                  onRate: () => showServiceEvaluationSheet(
+                    context,
+                    guid: widget.guid,
+                  ),
                   tr: tr,
                   onDone: () => setState(() => _phase = _Phase.ready),
+                  amount: _paidNow,
+                  orderNo: jcStr(_info, const ['MaintenanceOrderID']),
+                  car: [
+                    jcStr(_info, const ['Model']),
+                    jcStr(_info, const ['Model Year', 'Year']),
+                  ].where((s) => s.isNotEmpty).join(' '),
+                  branchAddress: isAr
+                      ? jcStr(_center, const [
+                          'BrnachAddressAr', 'BranchAddressAr',
+                          'BranchAddressEn',
+                        ])
+                      : jcStr(_center, const [
+                          'BranchAddressEn', 'BrnachAddressAr',
+                          'BranchAddressAr',
+                        ]),
                 ),
-              _Phase.ready => _content(context, tr, isAr, scheme),
+              ),
+              _Phase.ready => asPage && _canPay
+                  ? _invoicePage(context, tr, isAr, scheme)
+                  : _content(context, tr, isAr, scheme),
             },
           ),
         ]),
+      );
+    if (!widget.adaptive) {
+      return SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.88,
+        child: body,
+      );
+    }
+    // Phone: the sheet (88% tall, rounded top) grows into the full page
+    // (status bar included) when the card turns into the Invoice /
+    // ServicePaid page.
+    final size = MediaQuery.sizeOf(context);
+    final m = MotionTheme.of(context);
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: AnimatedContainer(
+        duration: m.base,
+        curve: m.standard,
+        height: asPage ? size.height : size.height * 0.88,
+        padding: EdgeInsets.only(
+            top: asPage ? MediaQuery.paddingOf(context).top : 0),
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          // ServicePaid board: the paid page is white (--surface).
+          color: asPage && _phase == _Phase.success
+              ? Theme.of(context).colorScheme.surface
+              : Theme.of(context).scaffoldBackgroundColor,
+          borderRadius: BorderRadius.vertical(
+              top: Radius.circular(asPage ? 0 : 24)),
+        ),
+        child: Material(type: MaterialType.transparency, child: body),
       ),
     );
   }
 
-  Widget _content(BuildContext context, String Function(String, String) tr,
+  /// Board Invoice (phone page): the bill scrolls under a sticky «ادفع»
+  /// bar, and «طرق الدفع المتاحة» is one collapsed row until tapped.
+  Widget _invoicePage(BuildContext context, String Function(String, String) tr,
       bool isAr, ColorScheme scheme) {
+    return StickyBarOverlay(
+      bar: _InvoicePayBar(
+        child: PayCta(
+          total: _dueTotal,
+          selection: _sel,
+          busy: _busy,
+          showHeader: false,
+          // Invoice board: «ادفع 1,195 ﷼» while the methods are the
+          // collapsed «طرق الدفع المتاحة» row; the method's own wording
+          // once the picker is open.
+          message: _methodsOpen ? null : AppLocalizations.of(context).wsdPay,
+          onPay: () => _payNow(tr),
+        ),
+      ),
+      builder: (context, clearance) =>
+          _content(context, tr, isAr, scheme, pinnedCta: clearance),
+    );
+  }
+
+  Widget _amountCard(
+      BuildContext context, String Function(String, String) tr) {
+    final scheme = Theme.of(context).colorScheme;
+    final no = jcStr(_info, const ['MaintenanceOrderID']);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: softCardDecoration(context, radius: 20),
+      child: Column(children: [
+        Text(
+          [
+            tr('المبلغ المستحق', 'Amount due'),
+            if (no.isNotEmpty) tr('أمر عمل $no', 'Work order $no'),
+          ].join(' · '),
+          textAlign: TextAlign.center,
+          style: TextStyle(
+              fontSize: context.rf(TypeScale.small), color: scheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 4),
+        PriceText(
+          price: _dueTotal,
+          currency: AppLocalizations.of(context).currency,
+          contactForPrice: '',
+          fontSize: context.rf(34),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          tr('شامل ضريبة القيمة المضافة 15%', 'Including 15% VAT'),
+          textAlign: TextAlign.center,
+          style: TextStyle(
+              fontSize: context.rf(TypeScale.label), color: scheme.onSurfaceVariant),
+        ),
+      ]),
+    );
+  }
+
+  /// [pinnedCta]: the phone Invoice page pins «ادفع» in a sticky bar
+  /// this tall (null: the CTA sits in the list, as in the sheet); the
+  /// methods then start as the collapsed «طرق الدفع المتاحة» row.
+  Widget _content(BuildContext context, String Function(String, String) tr,
+      bool isAr, ColorScheme scheme, {double? pinnedCta}) {
+    final t = AppLocalizations.of(context);
     // Group the summary rows like the website (dedupe on "Group").
     final groups = <String, (String, List<Map<String, dynamic>>)>{};
     for (final r in _rows) {
@@ -757,20 +1168,31 @@ final class _JobCardPaySheetState extends State<_JobCardPaySheet> {
       (groups[k] ??= (name.isEmpty ? '—' : name, [])).$2.add(r);
     }
 
+    final pinned = pinnedCta != null;
     return ListView(
-      padding: EdgeInsets.fromLTRB(
-          context.rs(16), context.rs(6), context.rs(16), context.rs(28)),
+      padding: EdgeInsets.fromLTRB(context.rs(16), context.rs(6),
+          context.rs(16), context.rs(28) + (pinnedCta ?? 0)),
       children: [
-        // ── Header details (website /jobCard page header card) ──
-        if (_info != null) _headerCard(context, tr, isAr, scheme),
+        // Mockup Invoice: while payable the page leads with the amount due
+        // (order no., big total, VAT note); otherwise the website header.
+        if (_canPay)
+          _amountCard(context, tr)
+        else if (_info != null)
+          _headerCard(context, tr, isAr, scheme),
         if (_isPaid && _sadadNumber.isEmpty) _paidBanner(context, tr),
         if (_sadadNumber.isNotEmpty) _sadadPanel(context, tr, _sadadNumber),
 
         // ── بنود بطاقة العمل ──
         if (groups.isNotEmpty) ...[
-          _SectionLabel(tr('بنود بطاقة العمل', 'Job card items')),
+          // Mockup: Invoice (payable) lists the items straight under the
+          // amount; Job_NotPayable / Job_Paid label them.
+          if (_canPay)
+            SizedBox(height: context.rs(12))
+          else
+            _SectionLabel(tr('بنود بطاقة العمل', 'Job card items')),
+          // Job_* boards: 44 px item rows split by hairlines.
           Container(
-            padding: EdgeInsets.all(context.rs(14)),
+            padding: EdgeInsets.symmetric(horizontal: context.rs(16)),
             decoration: softCardDecoration(context, radius: 18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -780,12 +1202,18 @@ final class _JobCardPaySheetState extends State<_JobCardPaySheet> {
                     Divider(
                         height: context.rs(18),
                         color: scheme.outline.withValues(alpha: 0.35)),
-                  Text(g.$1,
-                      style: TextStyle(
-                          fontSize: context.rf(12.5),
-                          fontWeight: FontWeight.w800)),
-                  SizedBox(height: context.rs(6)),
-                  for (final it in g.$2)
+                  // Mockup: plain item rows; a group name only when the
+                  // card really has several groups.
+                  if (groups.length > 1) ...[
+                    Text(g.$1,
+                        style: TextStyle(
+                            fontSize: context.rf(12.5),
+                            fontWeight: FontWeight.w700)),
+                    SizedBox(height: context.rs(6)),
+                  ],
+                  for (final (ii, it) in g.$2.indexed) ...[
+                    if (ii > 0)
+                      Divider(height: 1, color: scheme.outlineVariant),
                     _lineRow(
                       context,
                       name: isAr
@@ -795,6 +1223,7 @@ final class _JobCardPaySheetState extends State<_JobCardPaySheet> {
                       price: jcNum(
                           it, const ['Net Total', 'Net Total Excluding Tax']),
                     ),
+                  ],
                 ],
               ],
             ),
@@ -820,24 +1249,24 @@ final class _JobCardPaySheetState extends State<_JobCardPaySheet> {
               if (!_checkCustomer && _remaining > 0) ...[
                 SizedBox(height: context.rs(6)),
                 InkWell(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: Corners.control,
                   onTap: () => setState(() => _includeAdd = !_includeAdd),
                   child: Container(
                     padding: EdgeInsets.symmetric(
                         horizontal: context.rs(10), vertical: context.rs(11)),
                     decoration: BoxDecoration(
-                      color: scheme.primary.withValues(alpha: 0.06),
-                      borderRadius: BorderRadius.circular(12),
+                      color: scheme.surfaceContainerHighest,
+                      borderRadius: Corners.control,
                     ),
                     child: Row(children: [
                       Icon(
                         _includeAdd
                             ? Icons.check_box_rounded
                             : Icons.check_box_outline_blank_rounded,
-                        size: 20,
+                        size: IconSizes.m,
                         color: _includeAdd
                             ? scheme.primary
-                            : scheme.onSurface.withValues(alpha: 0.4),
+                            : scheme.onSurfaceVariant,
                       ),
                       SizedBox(width: context.rs(8)),
                       Expanded(
@@ -853,7 +1282,7 @@ final class _JobCardPaySheetState extends State<_JobCardPaySheet> {
                           price: _remaining,
                           currency: '',
                           contactForPrice: '',
-                          fontSize: context.rf(12)),
+                          fontSize: context.rf(TypeScale.small)),
                     ]),
                   ),
                 ),
@@ -862,8 +1291,269 @@ final class _JobCardPaySheetState extends State<_JobCardPaySheet> {
           ),
         ],
 
+        // ── ملخص التكاليف ──
+        SizedBox(height: context.rs(12)),
+        // Board Invoice (payable, no discount / prepayment / coupon): a
+        // grouped list — subtotal, VAT 15%, total — in 52 pt rows.
+        if (_canPay &&
+            _couponDiscount == 0 &&
+            _paidAmount == 0 &&
+            jcNum(_netTotal, const ['numberDiscount']) <= 0 &&
+            jcNum(_netTotal, const ['numberTax']) > 0)
+          _invoiceTotals(context, tr, scheme)
+        else
+        Container(
+          padding: EdgeInsets.all(context.rs(16)),
+          decoration: softCardDecoration(context, radius: 20),
+          child: Column(children: [
+            // Mockup Job_*: VAT + the total; the pre-discount lines only
+            // when there really is a discount.
+            if (jcNum(_netTotal, const ['numberDiscount']) > 0) ...[
+              _priceRow(
+                  context,
+                  tr('الإجمالي قبل الخصم', 'Total before discount'),
+                  jcNum(_netTotal, const ['numberTotalBefore'])),
+              _priceRow(context, tr('الخصم', 'Discount'),
+                  jcNum(_netTotal, const ['numberDiscount'])),
+            ],
+            // Board Invoice (payable): the pre-tax subtotal, then «ضريبة
+            // القيمة المضافة 15%»; Job_* (not payable / paid) keep the
+            // bare VAT row.
+            if (_canPay && jcNum(_netTotal, const ['numberTax']) > 0)
+              _priceRow(
+                  context,
+                  tr('المجموع قبل الضريبة', 'Subtotal before VAT'),
+                  _total - jcNum(_netTotal, const ['numberTax'])),
+            _priceRow(
+                context,
+                _canPay
+                    ? tr('ضريبة القيمة المضافة 15%', 'VAT 15%')
+                    : tr('ضريبة القيمة المضافة', 'VAT'),
+                jcNum(_netTotal, const ['numberTax'])),
+            if (_paidAmount > 0)
+              _priceRow(context, tr('مدفوع مسبقًا', 'Prepaid'), _paidAmount,
+                  hideNever: true),
+            if (_couponDiscount > 0)
+              Padding(
+                padding: EdgeInsets.only(bottom: context.rs(6)),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Flexible(
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Flexible(
+                          child: Text(
+                            AppLocalizations.of(context).cpnCouponDiscount,
+                            maxLines: context.lines(1),
+                            overflow: context.clip,
+                            style: TextStyle(
+                                fontSize: context.rf(TypeScale.small),
+                                fontWeight: FontWeight.w600,
+                                color: Theme.of(context).colorScheme.onSurface),
+                          ),
+                        ),
+                        Text(
+                          ' ($_couponCode)',
+                          textDirection: TextDirection.ltr,
+                          style: TextStyle(
+                              fontSize: context.rf(10.5),
+                              fontWeight: FontWeight.w700,
+                              color: Theme.of(context).colorScheme.onSurface),
+                        ),
+                      ]),
+                    ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      textDirection: TextDirection.ltr,
+                      children: [
+                        Text('−',
+                            style: TextStyle(
+                                fontSize: context.rf(12.5),
+                                fontWeight: FontWeight.w700,
+                                color: Theme.of(context).colorScheme.onSurface)),
+                        _amount(context, _couponDiscount,
+                            fontSize: context.rf(12.5),
+                            color: Theme.of(context).colorScheme.onSurface),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            Divider(
+                height: context.rs(20),
+                color: scheme.outline.withValues(alpha: 0.35)),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                // The label takes what the amount leaves (2× text: «الإجمالي
+                // المستحق» beside a large amount overflowed by 26 pt).
+                Flexible(child: Text(
+                    _isPaid
+                        ? tr('المدفوع', 'Paid')
+                        : _canPay
+                            // Board Invoice: «الإجمالي».
+                            ? tr('الإجمالي', 'Total')
+                            : tr('الإجمالي المستحق', 'Amount due'),
+                    style: TextStyle(
+                        fontSize: context.rf(TypeScale.body),
+                        fontWeight: FontWeight.w700))),
+                const SizedBox(width: 8),
+                if (_checkCustomer)
+                  Container(
+                    padding: EdgeInsets.symmetric(
+                        horizontal: context.rs(12), vertical: context.rs(4)),
+                    decoration: BoxDecoration(
+                      color: AppPalette.of(context).success.withValues(alpha: 0.12),
+                      borderRadius: Corners.pill,
+                    ),
+                    child: Text(tr('مجانًا', 'FREE'),
+                        style: TextStyle(
+                            fontSize: context.rf(12.5),
+                            fontWeight: FontWeight.w700,
+                            color: AppPalette.of(context).success)),
+                  )
+                else
+                  // Crossfades to the new due total when the selection or the
+                  // coupon changes it.
+                  FadeNumber(
+                    value: _dueTotal,
+                    builder: (context, v) =>
+                        _amount(context, v, fontSize: context.rf(TypeScale.title)),
+                  ),
+              ],
+            ),
+            // Job_* boards: the VAT row above already says it.
+            if (!_checkCustomer && jcNum(_netTotal, const ['numberTax']) <= 0)
+              Padding(
+                padding: EdgeInsets.only(top: context.rs(4)),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    tr('شامل ضريبة القيمة المضافة', 'VAT included'),
+                    style: TextStyle(
+                        fontSize: context.rf(TypeScale.micro),
+                        color: scheme.onSurfaceVariant),
+                  ),
+                ),
+              ),
+          ]),
+        ),
+
+        // Website notice, mockup Job_NotPayable: the card exists but the
+        // ERP stage doesn't allow payment yet — a lock row under the totals.
+        if (!_canPay &&
+            !_checkCustomer &&
+            !_isPaid &&
+            _sadadNumber.isEmpty &&
+            _total > 0) ...[
+          Container(
+            margin: EdgeInsets.only(top: context.rs(12)),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: softCardDecoration(context, radius: 20),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(Icons.lock_outline_rounded,
+                  size: 22, color: scheme.onSurfaceVariant),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(tr('الدفع غير متاح بعد', 'Payment isn\'t open yet'),
+                        style: TextStyle(
+                            fontSize: context.rf(TypeScale.label),
+                            fontWeight: FontWeight.w700)),
+                    Text(
+                      tr('يُفتح الدفع عندما يصل طلبك إلى مرحلة الدفع.',
+                          'Payment opens once your order reaches the payment stage.'),
+                      style: TextStyle(fontSize: context.rf(TypeScale.small)),
+                    ),
+                  ],
+                ),
+              ),
+            ]),
+          ),
+        ],
+
+        // ── كود الكوبون (mockup: after the totals) ── (website parity: input + Apply → emerald pill
+        // when valid, red text when invalid; 'unavailable' stays quiet)
+        if (_canPay) ...[
+          _SectionLabel(tr('رمز القسيمة', 'Coupon code')),
+          _couponBox(context, tr, scheme),
+        ],
+
+        // ── الدفع ──
+        // Board Invoice (phone page): the methods collapsed into one row
+        // of badges; a tap opens the picker in place.
+        if (_canPay && pinned && !_methodsOpen) ...[
+          SizedBox(height: context.rs(12)),
+          PayStrip(
+            payContext: PayContext.service,
+            onTap: () => setState(() => _methodsOpen = true),
+          ),
+          if (_error != null)
+            Container(
+              margin: EdgeInsets.only(top: context.rs(8)),
+              padding: EdgeInsets.all(context.rs(12)),
+              decoration: BoxDecoration(
+                color: AppPalette.of(context).danger.withValues(alpha: 0.1),
+                borderRadius: Corners.control,
+              ),
+              child: Text(_error!,
+                  style: TextStyle(
+                      color: AppPalette.of(context).danger,
+                      fontSize: context.rf(TypeScale.small))),
+            ),
+        ] else if (_canPay) ...[
+          SizedBox(height: context.rs(18)),
+          PayMethodsSection(
+            payContext: PayContext.service,
+            total: _dueTotal,
+            selection: _sel,
+            enabled: !_busy,
+            blocked: {
+              if (_tamaraClose)
+                PayMethod.bnpl: AppLocalizations.of(context).pmWhyBnplPaused,
+            },
+            onChanged: (s) => setState(() {
+              _sel = s;
+              _error = null;
+            }),
+          ),
+          if (_error != null)
+            Container(
+              margin: EdgeInsets.only(top: context.rs(8)),
+              padding: EdgeInsets.all(context.rs(12)),
+              decoration: BoxDecoration(
+                color: AppPalette.of(context).danger.withValues(alpha: 0.1),
+                borderRadius: Corners.control,
+              ),
+              child: Text(_error!,
+                  style: TextStyle(
+                      color: AppPalette.of(context).danger,
+                      fontSize: context.rf(TypeScale.small))),
+            ),
+          if (!pinned) ...[
+            SizedBox(height: context.rs(14)),
+            // The amount due sits right above in the cost summary.
+            PayCta(
+              total: _dueTotal,
+              selection: _sel,
+              busy: _busy,
+              showHeader: false,
+              onPay: () => _payNow(tr),
+            ),
+          ],
+        ],
+        // (Not payable: the lock notice under the totals says it — the
+        // Job_NotPayable board shows no second message.)
+        // Job_* boards: the totals (and the lock notice) follow the
+        // items; the website's detail panels come last.
         // ── تفاصيل البطاقة — the website's five collapsible panels ──
         if (_info != null) ...[
+          // Job_NotPayable / Job_Paid boards end on the totals: the
+          // website's reference panels start a screen-gap further down
+          // (reached by scrolling, board Job_Details).
+          SizedBox(height: context.rs(32)),
           _SectionLabel(tr('تفاصيل بطاقة العمل', 'Job card details')),
           _detailsPanel(
             context,
@@ -891,6 +1581,7 @@ final class _JobCardPaySheetState extends State<_JobCardPaySheet> {
               ),
             ],
             scheme,
+            rowHeight: 40,
           ),
           _detailsPanel(
             context,
@@ -902,7 +1593,7 @@ final class _JobCardPaySheetState extends State<_JobCardPaySheet> {
                 ('نوع الإصلاح', 'Repair type', 'Repair Type'),
                 ('نوع الضيف', 'Guest type', 'Guest type'),
                 // ERP's own 'Retrun' typo — matched verbatim.
-                ('تسليم القطع القديمة', 'Return old parts',
+                ('إرجاع القطع القديمة', 'Return old parts',
                     'Retrun Old Parts'),
                 ('خدمة نقل المركبة', 'Vehicle transport',
                     'Vehicle Transportation Service'),
@@ -913,6 +1604,7 @@ final class _JobCardPaySheetState extends State<_JobCardPaySheet> {
                 ),
             ],
             scheme,
+            rowHeight: 40,
           ),
           _detailsPanel(
             context,
@@ -920,8 +1612,13 @@ final class _JobCardPaySheetState extends State<_JobCardPaySheet> {
             [
               (
                 tr('الماركة والموديل', 'Brand & model'),
-                ('${isAr ? jcStr(_info, const ['Brand Ar', 'Brand']) : jcStr(_info, const ['Brand'])} ${jcStr(_info, const ['Model'])}')
-                    .trim()
+                // Mockup Job_Vehicle: «لكزس · ES 300h F SPORT».
+                [
+                  isAr
+                      ? jcStr(_info, const ['Brand Ar', 'Brand'])
+                      : jcStr(_info, const ['Brand']),
+                  jcStr(_info, const ['Model']),
+                ].map((x) => x.trim()).where((x) => x.isNotEmpty).join(' · ')
               ),
               (
                 tr('رقم الهيكل', 'Chassis no.'),
@@ -955,8 +1652,17 @@ final class _JobCardPaySheetState extends State<_JobCardPaySheet> {
               ),
             ],
             scheme,
+            copyLabels: {
+              tr('رقم الهيكل', 'Chassis no.'): t.cpyVin,
+              tr('رقم اللوحة', 'Plate number'): t.cpyPlate,
+            },
           ),
           _inspectionPanel(context, tr, isAr, scheme),
+          // Usage profiles (flag off → nothing): the technician's suggestion
+          // under the inspection (board Job_Inspection_Suggest).
+          InspectionUsageSuggestion(
+            carId: jcStr(_info, const ['Chassis number']).trim().toUpperCase(),
+          ),
           if (_center != null)
             _detailsPanel(
               context,
@@ -1001,243 +1707,33 @@ final class _JobCardPaySheetState extends State<_JobCardPaySheet> {
                 ),
               ],
               scheme,
+              copyLabels: {
+                tr('الرقم الضريبي', 'Tax number'): t.cpyTaxNo,
+                tr('أرقام التواصل', 'Contact'): t.cpyPhone,
+              },
             ),
           if (jcStr(_info, const ['TermsConditionsAr']).isNotEmpty ||
               jcStr(_info, const ['TermsConditionsEn']).isNotEmpty)
             Padding(
               padding: EdgeInsets.only(bottom: context.rs(8)),
+              // Board Job_Inspection: a secondary (white, hairline) button.
               child: OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size.fromHeight(44),
+                  backgroundColor: scheme.surface,
+                  foregroundColor: scheme.onSurface,
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14)),
-                  side: BorderSide(
-                      color: scheme.primary.withValues(alpha: 0.5)),
-                  foregroundColor: scheme.primary,
-                  textStyle: TextStyle(
-                      fontSize: context.rf(12.5),
-                      fontWeight: FontWeight.w800),
+                      borderRadius: Corners.control),
+                  side: BorderSide(color: scheme.outlineVariant),
+                  textStyle: TextStyle(fontFamily: kAppFontFamily,
+                      fontSize: context.rf(TypeScale.bodyLarge),
+                      fontWeight: FontWeight.w700),
                 ),
                 onPressed: () => _showTerms(context, tr, isAr),
-                icon: const Icon(Icons.description_outlined, size: 17),
+                icon: const Icon(Icons.description_outlined, size: 18),
                 label: Text(tr('الشروط والأحكام', 'Terms & conditions')),
               ),
             ),
-        ],
-
-        // Website notice: card exists but the ERP stage doesn't allow
-        // payment yet (e.g. still under service) — shown instead of the
-        // payment section.
-        if (!_canPay &&
-            !_checkCustomer &&
-            !_isPaid &&
-            _sadadNumber.isEmpty &&
-            _total > 0) ...[
-          Container(
-            margin: EdgeInsets.only(top: context.rs(4)),
-            padding: EdgeInsets.all(context.rs(13)),
-            decoration: BoxDecoration(
-              color: scheme.primary.withValues(alpha: 0.07),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Row(children: [
-              Icon(Icons.lock_clock_rounded,
-                  size: 18, color: scheme.primary),
-              SizedBox(width: context.rs(9)),
-              Expanded(
-                child: Text(
-                  tr('هذه البطاقة غير متاحة للدفع حاليًا — يتاح الدفع عند وصول الطلب لمرحلة الدفع.',
-                      'This job card is not available for payment yet — payment opens once the order reaches the payment stage.'),
-                  style: TextStyle(
-                      fontSize: context.rf(11.5),
-                      height: 1.45,
-                      fontWeight: FontWeight.w600),
-                ),
-              ),
-            ]),
-          ),
-        ],
-
-        // ── كود الكوبون ── (website parity: input + Apply → emerald pill
-        // when valid, red text when invalid; 'unavailable' stays quiet)
-        if (_canPay) ...[
-          _SectionLabel(tr('كود الكوبون', 'Coupon code')),
-          _couponBox(context, tr, scheme),
-        ],
-
-        // ── ملخص التكاليف ──
-        _SectionLabel(tr('ملخص التكاليف', 'Cost summary')),
-        Container(
-          padding: EdgeInsets.all(context.rs(16)),
-          decoration:
-              softCardDecoration(context, radius: 20, tint: scheme.primary),
-          child: Column(children: [
-            _priceRow(
-                context,
-                tr('الإجمالي قبل الخصم', 'Total before discount'),
-                jcNum(_netTotal, const ['numberTotalBefore'])),
-            _priceRow(context, tr('الخصم', 'Discount'),
-                jcNum(_netTotal, const ['numberDiscount'])),
-            _priceRow(context, tr('ضريبة القيمة المضافة', 'VAT'),
-                jcNum(_netTotal, const ['numberTax'])),
-            if (_paidAmount > 0)
-              _priceRow(context, tr('مدفوع مسبقًا', 'Prepaid'), _paidAmount,
-                  hideNever: true),
-            if (_couponDiscount > 0)
-              Padding(
-                padding: EdgeInsets.only(bottom: context.rs(6)),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Flexible(
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Flexible(
-                          child: Text(
-                            AppLocalizations.of(context).cpnCouponDiscount,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                fontSize: context.rf(12),
-                                fontWeight: FontWeight.w600,
-                                color: const Color(0xFF1E9E5A)),
-                          ),
-                        ),
-                        Text(
-                          ' ($_couponCode)',
-                          textDirection: TextDirection.ltr,
-                          style: TextStyle(
-                              fontSize: context.rf(10.5),
-                              fontWeight: FontWeight.w700,
-                              color: const Color(0xFF1E9E5A)),
-                        ),
-                      ]),
-                    ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      textDirection: TextDirection.ltr,
-                      children: [
-                        Text('−',
-                            style: TextStyle(
-                                fontSize: context.rf(12.5),
-                                fontWeight: FontWeight.w800,
-                                color: const Color(0xFF1E9E5A))),
-                        _amount(context, _couponDiscount,
-                            fontSize: context.rf(12.5),
-                            color: const Color(0xFF1E9E5A)),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            Divider(
-                height: context.rs(20),
-                color: scheme.outline.withValues(alpha: 0.35)),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(tr('الإجمالي المستحق', 'Amount due'),
-                    style: TextStyle(
-                        fontSize: context.rf(14),
-                        fontWeight: FontWeight.w800)),
-                if (_checkCustomer)
-                  Container(
-                    padding: EdgeInsets.symmetric(
-                        horizontal: context.rs(12), vertical: context.rs(4)),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF18A957).withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(tr('مجانًا', 'FREE'),
-                        style: TextStyle(
-                            fontSize: context.rf(12.5),
-                            fontWeight: FontWeight.w800,
-                            color: const Color(0xFF18A957))),
-                  )
-                else
-                  _amount(context, _dueTotal, fontSize: context.rf(17)),
-              ],
-            ),
-            if (!_checkCustomer)
-              Padding(
-                padding: EdgeInsets.only(top: context.rs(4)),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text(
-                    tr('شامل ضريبة القيمة المضافة', 'VAT included'),
-                    style: TextStyle(
-                        fontSize: context.rf(10),
-                        color: scheme.onSurface.withValues(alpha: 0.5)),
-                  ),
-                ),
-              ),
-          ]),
-        ),
-
-        // ── الدفع ──
-        if (_canPay) ...[
-          _SectionLabel(tr('اختر طريقة الدفع', 'Choose a payment method')),
-          for (final g in _kGateways)
-            // Apple Pay only exists on Apple devices.
-            if (g.method != 'applepay' ||
-                defaultTargetPlatform == TargetPlatform.iOS)
-              _gatewayRow(context, g, tr,
-                  disabled: g.bnpl && _tamaraClose),
-          if (_error != null)
-            Container(
-              margin: EdgeInsets.only(top: context.rs(8)),
-              padding: EdgeInsets.all(context.rs(12)),
-              decoration: BoxDecoration(
-                color: const Color(0xFFE5484D).withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(_error!,
-                  style: TextStyle(
-                      color: const Color(0xFFE5484D),
-                      fontSize: context.rf(12))),
-            ),
-          SizedBox(height: context.rs(14)),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(44),
-                shape: const StadiumBorder(),
-                textStyle: TextStyle(
-                    fontSize: context.rf(14), fontWeight: FontWeight.w800)),
-            onPressed: _busy ? null : () => _payNow(tr),
-            icon: _busy
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2.2))
-                : const Icon(Icons.verified_user_outlined, size: 18),
-            label: Text(AppLocalizations.of(context).jdPayNow),
-          ),
-          SizedBox(height: context.rs(10)),
-          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(Icons.lock_outline_rounded,
-                size: 13, color: scheme.onSurface.withValues(alpha: 0.45)),
-            SizedBox(width: context.rs(4)),
-            Text(tr('دفع آمن وموثّق بالكامل', 'Secure, fully documented payment'),
-                style: TextStyle(
-                    fontSize: context.rf(10.5),
-                    color: scheme.onSurface.withValues(alpha: 0.5))),
-          ]),
-        ] else if (!_checkCustomer &&
-            !_isPaid &&
-            _sadadNumber.isEmpty &&
-            _total > 0) ...[
-          SizedBox(height: context.rs(4)),
-          Container(
-            padding: EdgeInsets.all(context.rs(14)),
-            decoration: softCardDecoration(context, radius: 16),
-            child: Text(
-              tr('هذه البطاقة غير متاحة للدفع حاليًا.',
-                  'This job card is not available for payment right now.'),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                  fontSize: context.rf(12),
-                  color: scheme.onSurface.withValues(alpha: 0.6)),
-            ),
-          ),
         ],
       ],
     );
@@ -1260,13 +1756,13 @@ final class _JobCardPaySheetState extends State<_JobCardPaySheet> {
     final scheme = Theme.of(context).colorScheme;
     return Text.rich(
       TextSpan(children: [
-        riyalSpan(fontSize: fontSize, color: color ?? scheme.primary),
+        riyalSpan(fontSize: fontSize, color: color ?? scheme.onSurface),
         TextSpan(
           text: '0',
           style: TextStyle(
               fontSize: fontSize,
-              fontWeight: FontWeight.w800,
-              fontStyle: FontStyle.italic,
+              fontWeight: FontWeight.w700,
+              fontStyle: FontStyle.normal,
               color: color),
         ),
       ]),
@@ -1280,7 +1776,7 @@ final class _JobCardPaySheetState extends State<_JobCardPaySheet> {
   Widget _couponBox(BuildContext context, String Function(String, String) tr,
       ColorScheme scheme) {
     final t = AppLocalizations.of(context);
-    const green = Color(0xFF1E9E5A);
+    final green = Theme.of(context).colorScheme.onSurface;
     final c = _coupon;
 
     if (c != null && c.valid) {
@@ -1289,11 +1785,11 @@ final class _JobCardPaySheetState extends State<_JobCardPaySheet> {
             context.rs(12), context.rs(8), context.rs(4), context.rs(8)),
         decoration: BoxDecoration(
           color: green.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: Corners.media,
           border: Border.all(color: green.withValues(alpha: 0.4)),
         ),
         child: Row(children: [
-          const Icon(Icons.check_circle_rounded, size: 18, color: green),
+          Icon(Icons.check_circle_rounded, size: 18, color: green),
           SizedBox(width: context.rs(8)),
           Expanded(
             child: Column(
@@ -1304,13 +1800,13 @@ final class _JobCardPaySheetState extends State<_JobCardPaySheet> {
                     textAlign: TextAlign.start,
                     style: TextStyle(
                         fontSize: context.rf(12.5),
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.2,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0,
                         color: green)),
                 if ((c.message ?? '').isNotEmpty)
                   Text(c.message!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      maxLines: context.lines(1),
+                      overflow: context.clip,
                       style: TextStyle(
                           fontSize: context.rf(10.5), color: green)),
               ],
@@ -1319,7 +1815,7 @@ final class _JobCardPaySheetState extends State<_JobCardPaySheet> {
           IconButton(
             onPressed: _clearCoupon,
             tooltip: t.cpnRemove,
-            icon: const Icon(Icons.close_rounded, size: 18, color: green),
+            icon: Icon(Icons.close_rounded, size: 18, color: green),
           ),
         ]),
       );
@@ -1335,13 +1831,12 @@ final class _JobCardPaySheetState extends State<_JobCardPaySheet> {
             TextInputFormatter.withFunction(
                 (o, n) => n.copyWith(text: n.text.toUpperCase())),
           ],
+          // Board Invoice: «أدخل رمز القسيمة» in a 52 pt field.
           decoration: InputDecoration(
-            hintText: tr('كود الكوبون', 'Coupon code'),
+            hintText: tr('أدخل رمز القسيمة', 'Enter coupon code'),
             hintStyle: TextStyle(
-                fontSize: context.rf(11.5),
-                color: scheme.onSurface.withValues(alpha: 0.4)),
-            prefixIcon: const Icon(Icons.confirmation_number_outlined,
-                size: 17),
+                fontSize: context.rf(TypeScale.bodyLarge),
+                color: scheme.onSurfaceVariant),
             isDense: true,
             errorText: invalid
                 ? ((c.message ?? '').isNotEmpty
@@ -1349,18 +1844,28 @@ final class _JobCardPaySheetState extends State<_JobCardPaySheet> {
                     : t.pcCouponInvalid)
                 : null,
             border:
-                OutlineInputBorder(borderRadius: BorderRadius.circular(999)),
+                OutlineInputBorder(borderRadius: Corners.control),
             contentPadding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
           ),
         ),
       ),
       SizedBox(width: context.rs(8)),
-      FilledButton(
-        style: FilledButton.styleFrom(
-            shape: const StadiumBorder(),
-            padding: EdgeInsets.symmetric(
-                horizontal: context.rs(18), vertical: context.rs(11))),
+      // Board Invoice: a secondary (white, hairline) «تطبيق».
+      OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(0, 52),
+          backgroundColor: scheme.surface,
+          foregroundColor: scheme.onSurface,
+          side: BorderSide(color: scheme.outlineVariant),
+          shape: RoundedRectangleBorder(
+              borderRadius: Corners.control),
+          padding: EdgeInsets.symmetric(horizontal: context.rs(20)),
+          textStyle: TextStyle(
+              fontFamily: kAppFontFamily,
+              fontSize: context.rf(TypeScale.title),
+              fontWeight: FontWeight.w700),
+        ),
         onPressed: _couponBusy ? null : _applyCoupon,
         child: _couponBusy
             ? const SizedBox(
@@ -1372,26 +1877,35 @@ final class _JobCardPaySheetState extends State<_JobCardPaySheet> {
     ]);
   }
 
+  /// Mockup Job_Paid: a brand-soft banner, check + «تم سداد هذه البطاقة».
   Widget _paidBanner(BuildContext context, String Function(String, String) tr) {
-    return Container(
-      margin: EdgeInsets.only(bottom: context.rs(12)),
-      padding: EdgeInsets.all(context.rs(14)),
-      decoration: BoxDecoration(
-        color: const Color(0xFF18A957).withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(16),
-        border:
-            Border.all(color: const Color(0xFF18A957).withValues(alpha: 0.3)),
+    final scheme = Theme.of(context).colorScheme;
+    // Paid is a success state: the success token's soft fill and check,
+    // ink text (a brand-red tint read as an alert).
+    final success = AppPalette.of(context).success;
+    final ink = scheme.onSurface;
+    final iconInk = success;
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        margin: EdgeInsets.only(bottom: context.rs(12)),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: success.withValues(alpha: 0.12),
+          borderRadius: Corners.card,
+        ),
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(Icons.check_circle_outline_rounded, size: 22, color: iconInk),
+          const SizedBox(width: 10),
+          Flexible(
+            child: Text(tr('تم سداد هذه البطاقة', 'This job card has been paid'),
+                style: TextStyle(
+                    fontSize: context.rf(TypeScale.bodyLarge),
+                    fontWeight: FontWeight.w700,
+                    color: ink)),
+          ),
+        ]),
       ),
-      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        const Icon(Icons.check_circle_rounded,
-            size: 20, color: Color(0xFF18A957)),
-        SizedBox(width: context.rs(8)),
-        Text(tr('تم سداد هذه البطاقة', 'This job card has been paid'),
-            style: TextStyle(
-                fontSize: context.rf(13),
-                fontWeight: FontWeight.w800,
-                color: const Color(0xFF18A957))),
-      ]),
     );
   }
 
@@ -1403,50 +1917,38 @@ final class _JobCardPaySheetState extends State<_JobCardPaySheet> {
       margin: EdgeInsets.only(bottom: context.rs(12)),
       padding: EdgeInsets.all(context.rs(14)),
       decoration: BoxDecoration(
-        color: scheme.primary.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(16),
+        color: scheme.surfaceContainerHighest,
+        borderRadius: Corners.tile,
         border: Border.all(color: scheme.primary.withValues(alpha: 0.3)),
       ),
       child: Column(children: [
         Text(tr('رقم فاتورة سداد', 'Sadad invoice number'),
             style: TextStyle(
                 fontSize: context.rf(10.5),
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.8,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0,
                 color: scheme.primary)),
         SizedBox(height: context.rs(8)),
-        InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: () {
-            Clipboard.setData(ClipboardData(text: number));
-            ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
-              content: Text(tr('تم النسخ', 'Copied')),
-              behavior: SnackBarBehavior.floating,
-              duration: const Duration(seconds: 1),
-            ));
-          },
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-                horizontal: context.rs(14), vertical: context.rs(10)),
-            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Text(number,
-                  textDirection: TextDirection.ltr,
-                  style: TextStyle(
-                      fontSize: context.rf(18),
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1)),
-              SizedBox(width: context.rs(8)),
-              Icon(Icons.copy_rounded, size: 16, color: scheme.primary),
-            ]),
+        Padding(
+          padding: EdgeInsets.symmetric(
+              horizontal: context.rs(14), vertical: context.rs(4)),
+          child: CopyableValue(
+            label: t.cpySadadNo,
+            value: number,
+            showLabel: false,
+            grouping: CopyGrouping.fours,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                fontSize: context.rf(18), fontWeight: FontWeight.w700),
           ),
         ),
         SizedBox(height: context.rs(4)),
         Text(t.pcSadadHint,
             textAlign: TextAlign.center,
             style: TextStyle(
-                fontSize: context.rf(11),
+                fontSize: context.rf(TypeScale.caption),
                 height: 1.5,
-                color: scheme.onSurface.withValues(alpha: 0.6))),
+                color: scheme.onSurfaceVariant)),
       ]),
     );
   }
@@ -1454,30 +1956,115 @@ final class _JobCardPaySheetState extends State<_JobCardPaySheet> {
   Widget _lineRow(BuildContext context,
       {required String name, required double qty, required double price}) {
     final scheme = Theme.of(context).colorScheme;
+    // Board Invoice: 52 pt rows with 15 pt names (Job_*: 44 / 13).
     return Padding(
-      padding: EdgeInsets.only(bottom: context.rs(6)),
+      padding: EdgeInsets.symmetric(vertical: context.rs(_canPay ? 14 : 12)),
       child: Row(children: [
         Expanded(
           child: Text(name.isEmpty ? '—' : name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                  fontSize: context.rf(11.5), fontWeight: FontWeight.w600)),
+              maxLines: context.lines(2),
+              overflow: context.clip,
+              style: TextStyle(fontSize: context.rf(_canPay ? 15 : 13))),
         ),
         SizedBox(width: context.rs(8)),
-        Text('×${qty <= 0 ? 1 : (qty % 1 == 0 ? qty.toInt() : qty)}',
+        if (qty > 1)
+        Text('×${qty % 1 == 0 ? qty.toInt() : qty}',
             textDirection: TextDirection.ltr,
             style: TextStyle(
-                fontSize: context.rf(11),
-                color: scheme.onSurface.withValues(alpha: 0.5))),
+                fontSize: context.rf(TypeScale.caption),
+                color: scheme.onSurfaceVariant)),
         SizedBox(width: context.rs(10)),
         if (_checkCustomer)
           Text('—',
               style: TextStyle(
                   fontSize: context.rf(11.5),
-                  color: scheme.onSurface.withValues(alpha: 0.5)))
+                  color: scheme.onSurfaceVariant))
+        else if (price == 0)
+          // Job_NotPayable board: a no-charge line reads «مجانًا».
+          Text(AppLocalizations.of(context).jcFree,
+              style: TextStyle(
+                  fontSize: context.rf(TypeScale.label),
+                  // Board Invoice lists amounts in regular weight.
+                  fontWeight: _canPay ? FontWeight.w400 : FontWeight.w700))
+        else if (_canPay)
+          Text.rich(
+            TextSpan(children: [
+              riyalSpan(fontSize: context.rf(TypeScale.label), color: scheme.onSurface),
+              TextSpan(
+                text: formatPrice(price),
+                style: TextStyle(
+                    fontSize: context.rf(TypeScale.label), color: scheme.onSurface),
+              ),
+            ]),
+            textDirection: TextDirection.ltr,
+          )
         else
-          _amount(context, price, fontSize: context.rf(11.5)),
+          _amount(context, price, fontSize: context.rf(TypeScale.label)),
+      ]),
+    );
+  }
+
+  /// Board Invoice totals group: muted 15 pt labels and regular amounts,
+  /// the total bold; 52 pt rows split by hairlines.
+  Widget _invoiceTotals(BuildContext context,
+      String Function(String, String) tr, ColorScheme scheme) {
+    final tax = jcNum(_netTotal, const ['numberTax']);
+    final muted = scheme.onSurfaceVariant;
+    Widget money(double v, {required bool bold, required Color color}) =>
+        Text.rich(
+          TextSpan(children: [
+            riyalSpan(
+                fontSize: context.rf(bold ? 15 : 13), color: color),
+            TextSpan(
+              text: formatPrice(v),
+              style: TextStyle(
+                fontSize: context.rf(bold ? 15 : 13),
+                fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
+                color: color,
+              ),
+            ),
+          ]),
+          textDirection: TextDirection.ltr,
+        );
+    Widget row(String label, Widget value,
+            {bool first = false, bool bold = false}) =>
+        Container(
+          constraints: const BoxConstraints(minHeight: 52),
+          decoration: first
+              ? null
+              : BoxDecoration(
+                  border:
+                      Border(top: BorderSide(color: scheme.outlineVariant))),
+          child: Row(children: [
+            Expanded(
+              child: Text(label,
+                  style: TextStyle(
+                    fontSize: context.rf(TypeScale.bodyLarge),
+                    fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
+                    color: bold ? scheme.onSurface : muted,
+                  )),
+            ),
+            value,
+          ]),
+        );
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      decoration: softCardDecoration(context, radius: 20),
+      child: Column(children: [
+        row(tr('المجموع قبل الضريبة', 'Subtotal before VAT'),
+            money(_total - tax, bold: false, color: muted),
+            first: true),
+        row(tr('ضريبة القيمة المضافة 15%', 'VAT 15%'),
+            money(tax, bold: false, color: muted)),
+        row(
+          tr('الإجمالي', 'Total'),
+          FadeNumber(
+            value: _dueTotal,
+            builder: (context, v) =>
+                money(v, bold: true, color: scheme.onSurface),
+          ),
+          bold: true,
+        ),
       ]),
     );
   }
@@ -1490,16 +2077,19 @@ final class _JobCardPaySheetState extends State<_JobCardPaySheet> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label,
-              style: TextStyle(
-                  fontSize: context.rf(12),
-                  fontWeight: FontWeight.w600,
-                  color: scheme.onSurface.withValues(alpha: 0.7))),
+          Flexible(
+            child: Text(label,
+                style: TextStyle(
+                    fontSize: context.rf(TypeScale.small),
+                    fontWeight: FontWeight.w600,
+                    color: scheme.onSurface.withValues(alpha: 0.7))),
+          ),
+          const SizedBox(width: 8),
           if (_checkCustomer && !hideNever)
             Text('—',
                 style: TextStyle(
-                    fontSize: context.rf(12),
-                    color: scheme.onSurface.withValues(alpha: 0.5)))
+                    fontSize: context.rf(TypeScale.small),
+                    color: scheme.onSurfaceVariant))
           else
             _amount(context, value, fontSize: context.rf(12.5)),
         ],
@@ -1507,103 +2097,35 @@ final class _JobCardPaySheetState extends State<_JobCardPaySheet> {
     );
   }
 
-  Widget _gatewayRow(BuildContext context, _Gateway g,
-      String Function(String, String) tr,
-      {required bool disabled}) {
-    final scheme = Theme.of(context).colorScheme;
-    final selected = _method == g.method;
-    return Padding(
-      padding: EdgeInsets.only(bottom: context.rs(8)),
-      child: Opacity(
-        opacity: disabled ? 0.45 : 1,
-        child: Material(
-          color: Colors.transparent,
-          borderRadius: BorderRadius.circular(16),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: disabled
-                ? null
-                : () => setState(() {
-                      _method = g.method;
-                      _error = null;
-                    }),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              padding: EdgeInsets.symmetric(
-                  horizontal: context.rs(13), vertical: context.rs(12)),
-              decoration: softCardDecoration(context, radius: 16).copyWith(
-                border: Border.all(
-                  color: selected
-                      ? scheme.primary
-                      : scheme.outline.withValues(alpha: 0.5),
-                  width: selected ? 1.6 : 1,
-                ),
-              ),
-              child: Row(children: [
-                Icon(
-                  selected
-                      ? Icons.radio_button_checked_rounded
-                      : Icons.radio_button_off_rounded,
-                  size: 19,
-                  color: selected
-                      ? scheme.primary
-                      : scheme.onSurface.withValues(alpha: 0.35),
-                ),
-                SizedBox(width: context.rs(10)),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(tr(g.ar, g.en),
-                          style: TextStyle(
-                              fontSize: context.rf(13),
-                              fontWeight: FontWeight.w800)),
-                      SizedBox(height: context.rs(2)),
-                      Text(tr(g.subAr, g.subEn),
-                          style: TextStyle(
-                              fontSize: context.rf(10.5),
-                              color:
-                                  scheme.onSurface.withValues(alpha: 0.55))),
-                      if (g.bnpl && _dueTotal > 0)
-                        Padding(
-                          padding: EdgeInsets.only(top: context.rs(2)),
-                          child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            Text('${tr('من', 'From')} ',
-                                style: TextStyle(
-                                    fontSize: context.rf(10.5),
-                                    color: scheme.primary,
-                                    fontWeight: FontWeight.w700)),
-                            PriceText(
-                                price: _dueTotal / 4,
-                                currency: '',
-                                contactForPrice: '',
-                                fontSize: context.rf(10.5)),
-                            Text(' ${tr('× ٤ دفعات', '× 4 payments')}',
-                                style: TextStyle(
-                                    fontSize: context.rf(10.5),
-                                    color: scheme.primary,
-                                    fontWeight: FontWeight.w700)),
-                          ]),
-                        ),
-                    ],
-                  ),
-                ),
-                SizedBox(width: context.rs(8)),
-                Icon(g.icon,
-                    size: 20,
-                    color: selected
-                        ? scheme.primary
-                        : scheme.onSurface.withValues(alpha: 0.35)),
-              ]),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /* ─────────────────────────── sub-views ─────────────────────────── */
+
+/// Board Invoice sticky bar (`.sticky`): the pay button on an 86% surface
+/// with a hairline on top, clear of the home indicator.
+final class _InvoicePayBar extends StatelessWidget {
+  const _InvoicePayBar({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        context.rs(16),
+        context.rs(12),
+        context.rs(16),
+        math.max(MediaQuery.paddingOf(context).bottom, context.rs(34)),
+      ),
+      decoration: BoxDecoration(
+        color: scheme.surface.withValues(alpha: 0.86),
+        border: Border(top: BorderSide(color: scheme.outlineVariant)),
+      ),
+      child: child,
+    );
+  }
+}
 
 final class _SectionLabel extends StatelessWidget {
   const _SectionLabel(this.text);
@@ -1613,14 +2135,17 @@ final class _SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.only(top: context.rs(16), bottom: context.rs(8)),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: context.rf(11),
-          fontWeight: FontWeight.w800,
-          letterSpacing: 0.8,
-          color: Theme.of(context).colorScheme.primary,
+      padding: EdgeInsetsDirectional.only(
+          start: 4, top: context.rs(14), bottom: context.rs(8)),
+      child: Semantics(
+        header: true,
+        container: true,
+        child: Text(
+          text,
+          style: TextStyle(
+            fontSize: context.rf(TypeScale.label),
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
       ),
     );
@@ -1630,19 +2155,58 @@ final class _SectionLabel extends StatelessWidget {
 final class _Skeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: EdgeInsets.fromLTRB(
-          context.rs(16), context.rs(10), context.rs(16), context.rs(28)),
-      children: [
-        for (final h in const [110.0, 150.0, 130.0, 90.0])
-          Container(
+    final scheme = Theme.of(context).colorScheme;
+    Widget bar(double f, [double h = 12]) => FractionallySizedBox(
+          widthFactor: f,
+          alignment: AlignmentDirectional.centerStart,
+          child: Container(
             height: h,
-            margin: EdgeInsets.only(bottom: context.rs(12)),
-            decoration: softCardDecoration(context, radius: 18),
-          )
-              .animate(onPlay: (c) => c.repeat(reverse: true))
-              .fade(begin: 0.45, end: 1, duration: 700.ms),
-      ],
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(6),
+            ),
+          ),
+        );
+    // Mockup Job_Loading: four outlined cards with grey text bars.
+    return Semantics(
+      label: MaterialLocalizations.of(context).refreshIndicatorSemanticLabel,
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(
+            context.rs(16), context.rs(10), context.rs(16), context.rs(28)),
+        children: [
+          for (final (h, bars) in const [
+            (110.0, [0.38, 0.62, 0.8]),
+            (150.0, [0.3, 0.9, 0.84, 0.7]),
+            (130.0, [0.46, 0.88, 0.6]),
+            (90.0, [0.54, 0.34]),
+          ])
+            Container(
+              height: h,
+              margin: EdgeInsets.only(bottom: context.rs(12)),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              decoration: BoxDecoration(
+                color: scheme.surface,
+                borderRadius: Corners.card,
+                border: Border.all(color: scheme.outlineVariant),
+              ),
+              // Board Job_Loading: the bars hug the start edge.
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, f) in bars.indexed) ...[
+                    if (i > 0) const SizedBox(height: 12),
+                    bar(f, i == 1 ? 18 : 12),
+                  ],
+                ],
+              ),
+            )
+                .animate(
+                    onPlay: (c) => c.repeat(reverse: true),
+                    autoPlay: !context.reduceMotion)
+                .fade(begin: 0.55, end: 1, duration: 700.ms),
+        ],
+      ),
     );
   }
 }
@@ -1656,89 +2220,272 @@ final class _FailedView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Center(
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Icon(Icons.wifi_off_rounded,
-            size: 40, color: scheme.onSurface.withValues(alpha: 0.3)),
-        SizedBox(height: context.rs(12)),
-        Text(
-          tr('تعذّر تحميل بيانات بطاقة العمل.',
-              'Could not load the job card details.'),
-          style: TextStyle(
-              fontSize: context.rf(13), fontWeight: FontWeight.w700),
+    // Mockup Job_Failed: wifi-off disc, title, a hint, full-width retry.
+    return ListView(
+      // Board: the sheet body's 14 px gap + 90 px.
+      padding: const EdgeInsets.fromLTRB(24, 96, 24, 24),
+      children: [
+        Center(
+          child: Container(
+            width: 76,
+            height: 76,
+            decoration:
+                BoxDecoration(color: scheme.surface, shape: BoxShape.circle),
+            child: Icon(Icons.wifi_off_rounded,
+                size: 34, color: scheme.onSurface),
+          ),
         ),
-        SizedBox(height: context.rs(14)),
+        const SizedBox(height: 16),
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            tr('تعذّر تحميل بطاقة العمل', 'Couldn\'t load the job card'),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                fontSize: context.rf(TypeScale.title),
+                height: 1.45,
+                fontWeight: FontWeight.w700),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          tr('تحقّق من اتصالك بالإنترنت ثم أعد المحاولة.',
+              'Check your internet connection, then try again.'),
+          textAlign: TextAlign.center,
+          style: TextStyle(
+              fontSize: context.rf(TypeScale.label),
+              height: 1.5,
+              color: scheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 22),
         FilledButton(
           style: FilledButton.styleFrom(
-              shape: const StadiumBorder(),
-              minimumSize: Size(context.rs(160), 46)),
+            minimumSize: const Size.fromHeight(52),
+            shape:
+                RoundedRectangleBorder(borderRadius: Corners.control),
+            textStyle: TextStyle(
+                fontFamily: kAppFontFamily,
+                fontSize: context.rf(TypeScale.title),
+                fontWeight: FontWeight.w700),
+          ),
           onPressed: onRetry,
           child: Text(tr('إعادة المحاولة', 'Try again')),
         ),
-      ]),
+      ],
     );
   }
 }
 
+/// Mockup ServicePaid: ink check, «تم الدفع، شكرًا لك», the amount, the
+/// order line, the pickup card, then invoice / directions rows. Every
+/// value comes from the job card just paid; a missing field hides its row.
 final class _SuccessView extends StatelessWidget {
-  const _SuccessView({required this.tr, required this.onDone});
+  const _SuccessView({
+    required this.tr,
+    required this.onDone,
+    this.amount = 0,
+    this.orderNo = '',
+    this.car = '',
+    this.branchAddress = '',
+    this.branchName = '',
+    this.readyAt,
+    this.onRate,
+    this.topGap = 24,
+  });
+
+  /// Space above the check: the full page (ServicePaid board) sets the
+  /// check ~100pt under the status bar; the sheet keeps 24.
+  final double topGap;
+
+  /// Promised ready time (FeatureFlags.liveTrackingDetails); null hides it.
+  final DateTime? readyAt;
+
+  /// «فرع الخبر» (FeatureFlags.liveTrackingDetails) — names the pickup
+  /// branch in the card title; empty → the generic title.
+  final String branchName;
+
+  /// Board ServicePaid «قيّم زيارتك»: opens the visit rating.
+  final VoidCallback? onRate;
 
   final String Function(String, String) tr;
   final VoidCallback onDone;
+  final double amount;
+  final String orderNo;
+
+  /// ServicePaid board «أمر عمل 58213 · ES 300h 2024»: the job card's car.
+  final String car;
+  final String branchAddress;
 
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: context.rs(32)),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: context.rs(76),
-            height: context.rs(76),
-            decoration: BoxDecoration(
-              color: const Color(0xFF18A957).withValues(alpha: 0.12),
-              shape: BoxShape.circle,
+    final messenger = ScaffoldMessenger.of(context);
+    return LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(24, topGap, 24, 24),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight:
+                (box.maxHeight - topGap - 24).clamp(0.0, double.infinity),
+          ),
+          child: IntrinsicHeight(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Boards BookingDone / ServicePaid: an ink disc, page-colour
+                // check.
+                Center(
+                  child: CheckDraw(
+                    size: 56,
+                    fill: Theme.of(context).colorScheme.onSurface,
+                    color: Theme.of(context).scaffoldBackgroundColor,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Semantics(
+                  liveRegion: true,
+                  header: true,
+                  container: true,
+                  child: Text(
+                    t.jcPaidTitle,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: context.rf(TypeScale.display),
+                      height: 1.35,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                if (amount > 0) ...[
+                  const SizedBox(height: 6),
+                  Center(
+                    child: PriceText(
+                      price: amount,
+                      currency: t.currency,
+                      contactForPrice: '',
+                      fontSize: context.rf(30),
+                    ),
+                  ),
+                ],
+                if (orderNo.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    [t.jcOrderNo(orderNo), if (car.isNotEmpty) car]
+                        .join(' · '),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: context.rf(TypeScale.bodyLarge),
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 22),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerHighest,
+                    borderRadius: Corners.card,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        branchName.isNotEmpty
+                            ? t.jcPickupFrom(branchName)
+                            : t.jcPickupTitle,
+                        style: TextStyle(
+                          fontSize: context.rf(TypeScale.bodyLarge),
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        [
+                          if (readyAt != null)
+                            t.jcReadyAtHour(
+                              wsClock(
+                                readyAt!,
+                                Localizations.localeOf(context).languageCode,
+                              ),
+                            ),
+                          // Board: «جاهزة الساعة 4:30 م · لا حاجة لمراجعة
+                          // الكاشير»; the address lives in «الاتجاهات».
+                          t.jcPickupSub,
+                        ].join(' · '),
+                        style: TextStyle(
+                          fontSize: context.rf(TypeScale.label),
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SuccessActionGroup(
+                  actions: [
+                    // The job card is the tax invoice: back to the bill.
+                    SuccessAction(
+                      icon: Icons.description_outlined,
+                      label: t.jcTaxInvoice,
+                      onTap: onDone,
+                    ),
+                    if (branchAddress.isNotEmpty)
+                      SuccessAction(
+                        icon: Icons.place_outlined,
+                        label: t.mbDirections,
+                        onTap: () async {
+                          final ok = await openDirections(branchAddress);
+                          if (!ok) {
+                            messenger.showSnackBar(
+                              SnackBar(content: Text(t.mbOpenFailed)),
+                            );
+                          }
+                        },
+                      ),
+                  ],
+                ),
+                const Spacer(),
+                const SizedBox(height: 24),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: Corners.control,
+                    ),
+                    textStyle: TextStyle(
+                      fontFamily: kAppFontFamily,
+                      fontSize: context.rf(TypeScale.title),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  // Board ServicePaid: «قيّم زيارتك», then a text link
+                  // «العودة للرئيسية».
+                  onPressed: onRate ?? () => Navigator.of(context).maybePop(),
+                  child: Text(onRate != null ? t.jcRateVisit : t.commonDone),
+                ),
+                if (onRate != null) ...[
+                  const SizedBox(height: 6),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size.fromHeight(44),
+                      foregroundColor: scheme.onSurface,
+                      textStyle: TextStyle(
+                        fontFamily: kAppFontFamily,
+                        fontSize: context.rf(TypeScale.bodyLarge),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    onPressed: () {
+                      goFromSheet(context, Routes.home);
+                    },
+                    child: Text(t.jcBackHome),
+                  ),
+                ],
+              ],
             ),
-            child: const Icon(Icons.check_rounded,
-                size: 40, color: Color(0xFF18A957)),
-          )
-              .animate()
-              .scale(
-                  begin: const Offset(0.6, 0.6),
-                  end: const Offset(1, 1),
-                  duration: 400.ms,
-                  curve: Curves.easeOutBack)
-              .fadeIn(duration: 250.ms),
-          SizedBox(height: context.rs(18)),
-          Text(
-            tr('تم استلام عملية الدفع بنجاح.',
-                'Your payment was received successfully.'),
-            textAlign: TextAlign.center,
-            style: TextStyle(
-                fontSize: context.rf(15), fontWeight: FontWeight.w800),
           ),
-          SizedBox(height: context.rs(8)),
-          Text(
-            tr('سيصلك تأكيد بذلك، ويمكنك متابعة حالة بطاقة العمل من التطبيق.',
-                'A confirmation is on its way — you can follow the job card from the app.'),
-            textAlign: TextAlign.center,
-            style: TextStyle(
-                fontSize: context.rf(12),
-                height: 1.5,
-                color: scheme.onSurface.withValues(alpha: 0.6)),
-          ),
-          SizedBox(height: context.rs(24)),
-          FilledButton(
-            style: FilledButton.styleFrom(
-                minimumSize: Size(context.rs(180), 50),
-                shape: const StadiumBorder()),
-            onPressed: onDone,
-            child: Text(t.commonDone),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -1763,14 +2510,26 @@ final class _JobCardGatewayPageState extends State<_JobCardGatewayPage> {
   late final WebViewController _controller;
   bool _handled = false;
 
+  bool _loading = true;
+
   @override
   void initState() {
     super.initState();
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(NavigationDelegate(
+        // The shared branded loader shows until the provider page paints.
+        onPageFinished: (_) {
+          if (mounted && _loading) setState(() => _loading = false);
+        },
+        onWebResourceError: (_) {
+          if (mounted && _loading) setState(() => _loading = false);
+        },
         onNavigationRequest: (request) {
-          if (request.url.startsWith(_kCallback)) {
+          if (PaymentCallbacks.matches(
+            request.url,
+            PaymentCallbacks.jobCardPath,
+          )) {
             if (!_handled) {
               _handled = true;
               final p = _params(request.url);
@@ -1811,20 +2570,65 @@ final class _JobCardGatewayPageState extends State<_JobCardGatewayPage> {
         child: Column(children: [
           Row(children: [
             IconButton(
+ tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
               onPressed: () => Navigator.of(context).pop(),
-              icon: const Icon(Icons.close_rounded),
+              icon: const CloseGlyph(),
             ),
             Expanded(
               child: Text(t.payGatewayTitle,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                      fontSize: 15, fontWeight: FontWeight.w800)),
+                      fontSize: TypeScale.bodyLarge, fontWeight: FontWeight.w700)),
             ),
             const SizedBox(width: 48),
           ]),
-          Expanded(child: WebViewWidget(controller: _controller)),
+          Expanded(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                SensitiveFlowScope(
+                  child: WebViewWidget(controller: _controller),
+                ),
+                if (_loading)
+                  ColoredBox(
+                    color: Theme.of(context).colorScheme.surface,
+                    child: BrandLoader(label: t.payGatewayTitle),
+                  ),
+              ],
+            ),
+          ),
         ]),
       ),
     );
   }
+}
+
+/// JobTerms dialog subtitle: «بطاقة العمل 58213 · فرع الخبر»; the branch
+/// part only when [branch] is known.
+String jobTermsSubtitle(String label, String orderNo, String? branch) => [
+      '$label $orderNo',
+      (branch ?? '').trim(),
+    ].where((x) => x.isNotEmpty).join(' · ');
+
+/// The job-card status answer confirms the payment with an explicit
+/// success: `Status` = success, or a non-empty `SuccessMessage`. [strict]
+/// (myfatoorah-status-fully): a missing error is NOT a success — pending or
+/// failed, never paid. Not strict (PayTabs / Tamara / Tabby capture, as
+/// before): no error also counts.
+@visibleForTesting
+bool jobCardPaymentConfirmed(Map<String, dynamic>? res, {bool strict = true}) {
+  if (res == null) return false;
+  // The backend now answers explicitly (myfatoorah-status-fully → isPaid);
+  // older servers fall through to the column reading below.
+  final explicit = res['isPaid'] ?? res['IsPaid'];
+  if (explicit is bool) return explicit;
+  if (!strict &&
+      jcField(res, const ['MessageError', 'Error_messages']) == null) {
+    return true;
+  }
+  if (jcStr(res, const ['Status', 'status']).toLowerCase() == 'success') {
+    return true;
+  }
+  final msg = jcStr(res, const ['SuccessMessage', 'successMessage']).trim();
+  return msg.isNotEmpty && msg != 'null';
 }

@@ -1,4 +1,7 @@
+import '../../../../shared/layout/text_lines.dart';
+import '../../../../core/theme/app_palette.dart';
 import 'package:flutter/material.dart';
+import '../../../../core/theme/theme_factory.dart' show kAppFontFamily;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
@@ -8,18 +11,20 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/widgets/app_dropdown.dart';
 import '../../../offers/presentation/offer_detail_sheet.dart';
 import '../../../online_store/presentation/car_sheet.dart';
+import '../../../used_cars/used_cars_screen.dart' show showSellCarWizard;
 import '../../../vehicles/presentation/model_sheet.dart';
+import '../../../vehicles/presentation/widgets/car_card.dart';
 import '../../../settings/bloc/locale_cubit.dart';
 import '../../bloc/home_cubit.dart';
 import '../../domain/home_models.dart';
 import 'home_bits.dart';
+import '../../../../shared/widgets/app_media.dart';
+import '../../../../core/design/tokens.dart';
 
-void _soon(BuildContext context) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-        SnackBar(content: Text(AppLocalizations.of(context).homeComingSoonFeature)));
-}
+/// A used car on the legacy home rail opens its sheet on the used-cars
+/// page (the same `?guid=` deep link pushes use).
+void _openUsedCar(BuildContext context, String guid) => context.push(
+    '${Routes.usedCars}?guid=${Uri.encodeQueryComponent(guid)}');
 
 /* ------------------------- 2 — Online store ------------------------- */
 
@@ -32,117 +37,21 @@ final class OnlineStoreRail extends StatelessWidget {
   final String lang;
 
   @override
-  Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return CardRail(
-      height: context.rs(316),
-      itemWidth: context.rs(216),
-      itemCount: vehicles.length,
-      itemBuilder: (context, i) {
-        final v = vehicles[i];
-        // Alternate panels: brand-primary card / neutral card (لون ولون) —
-        // the primary follows the active brand theme in light AND dark mode.
-        final primaryPanel = i.isEven;
-        final bg = primaryPanel
-            ? scheme.primary
-            : (isDark ? const Color(0xFF23252B) : const Color(0xFFEDEEF0));
-        final fg = primaryPanel
-            ? scheme.onPrimary
-            : (isDark ? Colors.white : const Color(0xFF141519));
-        // Arrow block contrasts with its panel.
-        final arrowBg = primaryPanel ? scheme.onPrimary : scheme.primary;
-        final arrowFg = primaryPanel ? scheme.primary : scheme.onPrimary;
-
-        return Material(
-          color: bg,
-          borderRadius: BorderRadius.circular(4),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
+  Widget build(BuildContext context) => CardRail(
+        // The one car card (CarCard), same size as the store rails.
+        height: carCardRailHeight(context),
+        itemWidth: context.rs(196),
+        itemCount: vehicles.length,
+        itemBuilder: (context, i) {
+          final v = vehicles[i];
+          return CarCard(
+            data: CarCardData.online(v, lang),
+            heroTag: 'car-${v.slug}',
+            fillHeight: true,
             onTap: () => openCarSheet(context, v),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.all(context.rs(10)),
-                    child: Hero(
-                      tag: 'car-${v.slug}',
-                      child: HomeImage(
-                        url: v.image,
-                        fit: BoxFit.contain,
-                        logicalWidth: 216,
-                      ),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                      context.rs(14), 0, context.rs(14), context.rs(4)),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        v.name(lang),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: context.rf(21),
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.4,
-                          color: fg,
-                        ),
-                      ),
-                      SizedBox(height: context.rs(2)),
-                      PriceText(
-                        price: v.minPrice,
-                        currency: t.currency,
-                        contactForPrice: t.homeContactForPrice,
-                        fontSize: context.rf(12.5),
-                        color: fg.withValues(alpha: 0.8),
-                      ),
-                    ],
-                  ),
-                ),
-                SizedBox(height: context.rs(10)),
-                // Bottom row: "Learn more" + brand arrow block, edge-to-edge.
-                Row(
-                  children: [
-                    Padding(
-                      padding: EdgeInsetsDirectional.only(start: context.rs(14)),
-                      child: Text(
-                        t.sheetLearnMore,
-                        style: TextStyle(
-                          fontSize: context.rf(11.5),
-                          fontWeight: FontWeight.w700,
-                          color: fg.withValues(alpha: 0.6),
-                        ),
-                      ),
-                    ),
-                    const Spacer(),
-                    Container(
-                      width: context.rs(56),
-                      height: context.rs(40),
-                      color: arrowBg,
-                      child: Icon(
-                        // Auto-mirrors in RTL — no manual flip.
-                        Icons.arrow_forward_rounded,
-                        size: 20,
-                        color: arrowFg,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
+          );
+        },
+      );
 }
 
 /* --------------------- 3 — Vehicles (Meet the models) --------------------- */
@@ -156,116 +65,19 @@ final class VehiclesRail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
     return CardRail(
-      height: context.rs(252),
-      itemWidth: context.rs(236),
+      height: carCardRailHeight(context),
+      itemWidth: context.rs(196),
       itemCount: vehicles.length,
       itemBuilder: (context, i) {
         final v = vehicles[i];
-        return HomeCard(
+        return CarCard(
+          data: CarCardData.model(v, lang, t),
+          heroTag: 'model-${v.slug}',
+          fillHeight: true,
           onTap: () => openModelSheet(context, v),
-          child: Padding(
-            padding: EdgeInsets.all(context.rs(12)),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                    child: Center(
-                        child: Hero(
-                            tag: 'model-${v.slug}',
-                            child: HomeImage(
-                                url: v.image(lang),
-                                fit: BoxFit.contain,
-                                logicalWidth: 236)))),
-                SizedBox(height: context.rs(8)),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        v.name(lang),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            fontSize: context.rf(15.5), fontWeight: FontWeight.w800),
-                      ),
-                    ),
-                    if (v.year != null)
-                      Text(
-                        v.year!,
-                        style: TextStyle(
-                          fontSize: context.rf(11.5),
-                          fontWeight: FontWeight.w700,
-                          color: scheme.onSurface.withValues(alpha: 0.5),
-                        ),
-                      ),
-                  ],
-                ),
-                SizedBox(height: context.rs(4)),
-                if (v.showPrice && v.minPrice != null)
-                  Row(
-                    children: [
-                      Text(
-                        '${t.homeFrom} ',
-                        style: TextStyle(
-                          fontSize: context.rf(11),
-                          color: scheme.onSurface.withValues(alpha: 0.55),
-                        ),
-                      ),
-                      PriceText(
-                        price: v.minPrice,
-                        currency: t.currency,
-                        contactForPrice: t.homeContactForPrice,
-                        fontSize: context.rf(14),
-                      ),
-                    ],
-                  ),
-                SizedBox(height: context.rs(8)),
-                Row(
-                  children: [
-                    if (v.hp != null) _Spec(icon: Icons.speed_rounded, value: '${v.hp!.round()} HP'),
-                    if (v.cylinders != null)
-                      _Spec(icon: Icons.settings_rounded, value: '${v.cylinders}'),
-                    if (v.seatsNumber != null)
-                      _Spec(icon: Icons.airline_seat_recline_normal_rounded, value: '${v.seatsNumber}'),
-                    if (v.hybrid) _Spec(icon: Icons.eco_rounded, value: 'HEV'),
-                  ],
-                ),
-              ],
-            ),
-          ),
         );
       },
-    );
-  }
-}
-
-final class _Spec extends StatelessWidget {
-  const _Spec({required this.icon, required this.value});
-
-  final IconData icon;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: EdgeInsetsDirectional.only(end: context.rs(10)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: context.rs(13), color: scheme.primary),
-          SizedBox(width: context.rs(3)),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: context.rf(10.5),
-              fontWeight: FontWeight.w700,
-              color: scheme.onSurface.withValues(alpha: 0.65),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -295,14 +107,14 @@ final class ProtectionCard extends StatelessWidget {
           children: [
             Text(t.homeProtection,
                 style:
-                    TextStyle(fontSize: context.rf(19), fontWeight: FontWeight.w800)),
+                    TextStyle(fontSize: context.rf(19), fontWeight: FontWeight.w700)),
             SizedBox(height: context.rs(6)),
             Text(
               t.homeProtectionDesc,
               style: TextStyle(
                 fontSize: context.rf(12.5),
                 height: 1.4,
-                color: scheme.onSurface.withValues(alpha: 0.6),
+                color: scheme.onSurfaceVariant,
               ),
             ),
             SizedBox(height: context.rs(16)),
@@ -365,8 +177,8 @@ final class ProtectionCard extends StatelessWidget {
                 label: Text(t.homeCheckAvailability.toUpperCase(),
                     style: TextStyle(
                         fontSize: context.rf(12.5),
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.6)),
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0)),
               ),
             ),
           ],
@@ -389,7 +201,9 @@ final class PartsRail extends StatelessWidget {
     final t = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     return CardRail(
-      height: context.rs(228),
+      // MediaKind.partTile is a 1:1 whole part on its plate (as on the
+      // parts screen); was a 1.35 cover crop.
+      height: context.rs(266),
       itemWidth: context.rs(164),
       itemCount: parts.length,
       itemBuilder: (context, i) {
@@ -402,27 +216,27 @@ final class PartsRail extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: HomeImage(url: p.image, aspectRatio: 1.35, logicalWidth: 164),
+                  borderRadius: Corners.control,
+                  child: AppMedia(kind: MediaKind.partTile, url: p.image, decodeWidth: 164, paintStage: true),
                 ),
                 SizedBox(height: context.rs(8)),
                 PriceText(
                   price: p.salesPrice,
                   currency: t.currency,
                   contactForPrice: t.homeContactForPrice,
-                  fontSize: context.rf(13),
+                  fontSize: context.rf(TypeScale.label),
                 ),
                 SizedBox(height: context.rs(3)),
                 Expanded(
                   child: Text(
                     p.name(lang),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
+                    maxLines: context.lines(2),
+                    overflow: context.clip,
                     style: TextStyle(
-                        fontSize: context.rf(12), fontWeight: FontWeight.w600),
+                        fontSize: context.rf(TypeScale.small), fontWeight: FontWeight.w600),
                   ),
                 ),
-                GestureDetector(
+                Semantics(button: true, child: GestureDetector(
                   onTap: () => context.push(Routes.parts),
                   child: Row(
                     children: [
@@ -430,8 +244,8 @@ final class PartsRail extends StatelessWidget {
                         t.homeAddToCart,
                         style: TextStyle(
                           fontSize: context.rf(10.5),
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.5,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0,
                           color: scheme.primary,
                         ),
                       ),
@@ -440,7 +254,7 @@ final class PartsRail extends StatelessWidget {
                           size: context.rs(13), color: scheme.primary),
                     ],
                   ),
-                ),
+                )),
               ],
             ),
           ),
@@ -468,13 +282,13 @@ final class UsedCarsRail extends StatelessWidget {
       itemBuilder: (context, i) {
         final c = cars[i];
         return HomeCard(
-          onTap: () => _soon(context),
+          onTap: () => _openUsedCar(context, c.guid),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Stack(
                 children: [
-                  HomeImage(url: c.coverImage, aspectRatio: 16 / 10, logicalWidth: 220),
+                  AppMedia(kind: MediaKind.carPhoto, url: c.coverImage, decodeWidth: 220),
                   if (c.inspectionBadge != null && c.inspectionBadge!.isNotEmpty)
                     PositionedDirectional(
                       top: 8,
@@ -483,15 +297,15 @@ final class UsedCarsRail extends StatelessWidget {
                         padding: EdgeInsets.symmetric(
                             horizontal: context.rs(8), vertical: context.rs(4)),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF18A957),
-                          borderRadius: BorderRadius.circular(999),
+                          color: AppPalette.of(context).success,
+                          borderRadius: Corners.pill,
                         ),
                         child: Text(
                           t.homeInspected,
                           style: TextStyle(
-                            color: Colors.white,
+                            color: MediaInk.onMedia,
                             fontSize: context.rf(9.5),
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
@@ -504,15 +318,15 @@ final class UsedCarsRail extends StatelessWidget {
                         padding: EdgeInsets.symmetric(
                             horizontal: context.rs(8), vertical: context.rs(4)),
                         decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.55),
-                          borderRadius: BorderRadius.circular(8),
+                          color: MediaInk.scrim.withValues(alpha: 0.55),
+                          borderRadius: Corners.badge,
                         ),
                         child: Text(
                           '${c.carYear}',
                           style: TextStyle(
-                            color: Colors.white,
+                            color: MediaInk.onMedia,
                             fontSize: context.rf(10.5),
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
@@ -528,10 +342,10 @@ final class UsedCarsRail extends StatelessWidget {
                     children: [
                       Text(
                         c.displayName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        maxLines: context.lines(1),
+                        overflow: context.clip,
                         style: TextStyle(
-                            fontSize: context.rf(14.5), fontWeight: FontWeight.w800),
+                            fontSize: context.rf(14.5), fontWeight: FontWeight.w700),
                       ),
                       const Spacer(),
                       Row(
@@ -541,14 +355,14 @@ final class UsedCarsRail extends StatelessWidget {
                             price: c.price,
                             currency: t.currency,
                             contactForPrice: t.homeContactForPrice,
-                            fontSize: context.rf(14),
+                            fontSize: context.rf(TypeScale.body),
                           ),
                           if (c.mileage != null)
                             Text(
                               '${c.mileage} km',
                               style: TextStyle(
-                                fontSize: context.rf(11),
-                                color: scheme.onSurface.withValues(alpha: 0.55),
+                                fontSize: context.rf(TypeScale.caption),
+                                color: scheme.onSurfaceVariant,
                               ),
                             ),
                         ],
@@ -580,7 +394,7 @@ final class UsedCarsEmptyCard extends StatelessWidget {
         padding: EdgeInsets.all(context.rs(20)),
         child: Row(
           children: [
-            Icon(Icons.directions_car_filled_outlined,
+            Icon(Icons.sell_outlined,
                 size: context.rs(34), color: scheme.primary),
             SizedBox(width: context.rs(14)),
             Expanded(
@@ -589,20 +403,20 @@ final class UsedCarsEmptyCard extends StatelessWidget {
                 style: TextStyle(
                   fontSize: context.rf(12.5),
                   height: 1.4,
-                  color: scheme.onSurface.withValues(alpha: 0.65),
+                  color: scheme.onSurfaceVariant,
                 ),
               ),
             ),
             SizedBox(width: context.rs(10)),
             FilledButton(
               style: FilledButton.styleFrom(
-                minimumSize: Size.zero,
+                minimumSize: const Size(TapTarget.min, TapTarget.min),
                 padding: EdgeInsets.symmetric(
                     horizontal: context.rs(14), vertical: context.rs(10)),
-                textStyle: TextStyle(
-                    fontSize: context.rf(12), fontWeight: FontWeight.w700),
+                textStyle: TextStyle(fontFamily: kAppFontFamily, 
+                    fontSize: context.rf(TypeScale.small), fontWeight: FontWeight.w700),
               ),
-              onPressed: () => _soon(context),
+              onPressed: () => showSellCarWizard(context),
               child: Text(t.homeListYourCar),
             ),
           ],
@@ -631,7 +445,8 @@ final class OffersRail extends StatelessWidget {
     final t = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     return CardRail(
-      height: context.rs(238),
+      // 16:9 offer artwork (MediaKind.offerCover); was a 16:8.4 crop.
+      height: context.rs(248),
       itemWidth: context.rs(258),
       itemCount: offers.length,
       itemBuilder: (context, i) {
@@ -642,7 +457,7 @@ final class OffersRail extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              HomeImage(url: o.image(lang), aspectRatio: 16 / 8.4, logicalWidth: 258),
+              AppMedia(kind: MediaKind.offerCover, url: o.image(lang), decodeWidth: 258),
               Expanded(
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(
@@ -652,11 +467,11 @@ final class OffersRail extends StatelessWidget {
                     children: [
                       Text(
                         o.title(lang),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+                        maxLines: context.lines(2),
+                        overflow: context.clip,
                         style: TextStyle(
                             fontSize: context.rf(13.5),
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             height: 1.25),
                       ),
                       const Spacer(),
@@ -669,18 +484,20 @@ final class OffersRail extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: context.rf(10.5),
                                 fontWeight: FontWeight.w700,
-                                color: scheme.onSurface.withValues(alpha: 0.55),
+                                color: scheme.onSurfaceVariant,
                               ),
                             )
                           else
                             const SizedBox.shrink(),
-                          SizedBox(
-                            height: context.rs(32),
+                          // At least 32 pt, taller with the label (owner
+                          // 11-02: a button grows, never clips).
+                          ConstrainedBox(
+                            constraints: BoxConstraints(minHeight: context.rs(32)),
                             child: FilledButton(
                               style: FilledButton.styleFrom(
                                 minimumSize: Size.zero,
                                 padding: EdgeInsets.symmetric(horizontal: context.rs(14)),
-                                textStyle: TextStyle(
+                                textStyle: TextStyle(fontFamily: kAppFontFamily, 
                                     fontSize: context.rf(11.5),
                                     fontWeight: FontWeight.w700),
                               ),

@@ -1,3 +1,6 @@
+import '../../../core/utils/localized_media.dart';
+import '../../offers/domain/offer_time.dart'
+    show offerDaysLeft, parseRiyadhDate;
 import 'package:equatable/equatable.dart';
 
 import '../../onboarding/domain/onboarding_slide.dart';
@@ -27,7 +30,7 @@ final class VehicleCategory extends Equatable {
   final String? imageAr;
 
   String name(String lang) => (lang == 'ar' ? descAr : descEn) ?? descEn ?? descAr ?? '';
-  String? image(String lang) => (lang == 'ar' ? imageAr : imageEn) ?? imageEn ?? imageAr;
+  String? image(String lang) => pickLocalizedMedia(imageAr, imageEn, lang);
 
   factory VehicleCategory.fromJson(Map<String, dynamic> j) => VehicleCategory(
         categoryId: _i(j['categoryId']) ?? 0,
@@ -80,14 +83,17 @@ final class AppOffer extends Equatable {
       (lang == 'ar' ? excerptAr : excerptEn) ?? excerptEn ?? excerptAr ?? '';
   String typeName(String lang) =>
       (lang == 'ar' ? typeNameAr : typeNameEn) ?? typeNameEn ?? typeNameAr ?? '';
-  String? image(String lang) => (lang == 'ar' ? imageAr : imageEn) ?? imageEn ?? imageAr;
+  String? image(String lang) => pickLocalizedMedia(imageAr, imageEn, lang);
   String? get slug => slugEn ?? slugAr;
 
+  /// Riyadh calendar days left (shared offers helper); 0 = ends today.
   int? get daysLeft {
     if (endDate == null) return totalDays;
-    final left = endDate!.difference(DateTime.now()).inDays;
-    return left < 0 ? 0 : left;
+    return offerDaysLeft(endDate, DateTime.now());
   }
+
+  /// Not ended yet (the feed carries no start date).
+  bool get isLive => endDate == null || endDate!.isAfter(DateTime.now());
 
   factory AppOffer.fromJson(Map<String, dynamic> j) => AppOffer(
         id: _i(j['id']) ?? 0,
@@ -99,7 +105,7 @@ final class AppOffer extends Equatable {
         slugEn: _s(j['slugEn']),
         typeNameAr: _s(j['typeNameAr']),
         typeNameEn: _s(j['typeNameEn']),
-        endDate: j['endDate'] == null ? null : DateTime.tryParse('${j['endDate']}'),
+        endDate: parseRiyadhDate(j['endDate']),
         totalDays: _i(j['totalDays']),
         imageAr: _s(j['imageAr']),
         imageEn: _s(j['imageEn']),
@@ -132,8 +138,8 @@ final class GuestHome extends Equatable {
     return GuestHome(
       hero: parse(j['hero'], OnboardingSlide.fromJson),
       categories: parse(j['categories'], VehicleCategory.fromJson),
-      vehicleOffers: parse(j['vehicleOffers'], AppOffer.fromJson),
-      maintenanceOffers: parse(j['maintenanceOffers'], AppOffer.fromJson),
+      vehicleOffers: parse(j['vehicleOffers'], AppOffer.fromJson).where((o) => o.isLive).toList(),
+      maintenanceOffers: parse(j['maintenanceOffers'], AppOffer.fromJson).where((o) => o.isLive).toList(),
     );
   }
 

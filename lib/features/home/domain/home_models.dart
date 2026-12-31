@@ -1,3 +1,6 @@
+import '../../../core/utils/localized_media.dart';
+import '../../offers/domain/offer_time.dart'
+    show offerDaysLeft, parseRiyadhDate;
 import 'package:equatable/equatable.dart';
 
 /// Wire models for GET /api/app/home — one aggregate payload, camelCase,
@@ -42,13 +45,19 @@ final class HomeOffer extends Equatable {
       (lang == 'ar' ? excerptAr : excerptEn) ?? excerptEn ?? excerptAr ?? '';
   String typeName(String lang) =>
       (lang == 'ar' ? typeNameAr : typeNameEn) ?? typeNameEn ?? typeNameAr ?? '';
-  String? image(String lang) => (lang == 'ar' ? imageAr : imageEn) ?? imageEn ?? imageAr;
+  String? image(String lang) => pickLocalizedMedia(imageAr, imageEn, lang);
 
+  /// The other language's photo (load-error fallback), or null.
+  String? imageAlt(String lang) => otherLocalizedMedia(imageAr, imageEn, lang);
+
+  /// Riyadh calendar days left (shared offers helper); 0 = ends today.
   int? get daysLeft {
     if (endDate == null) return totalDays;
-    final left = endDate!.difference(DateTime.now()).inDays;
-    return left < 0 ? 0 : left;
+    return offerDaysLeft(endDate, DateTime.now());
   }
+
+  /// Not ended yet (the feed carries no start date).
+  bool get isLive => endDate == null || endDate!.isAfter(DateTime.now());
 
   factory HomeOffer.fromJson(Map<String, dynamic> j) => HomeOffer(
         id: _i(j['id']) ?? 0,
@@ -59,7 +68,7 @@ final class HomeOffer extends Equatable {
         slugEn: _s(j['slugEn']),
         typeNameAr: _s(j['typeNameAr']),
         typeNameEn: _s(j['typeNameEn']),
-        endDate: j['endDate'] == null ? null : DateTime.tryParse('${j['endDate']}'),
+        endDate: parseRiyadhDate(j['endDate']),
         totalDays: _i(j['totalDays']),
         imageAr: _s(j['imageAr']),
         imageEn: _s(j['imageEn']),
@@ -133,13 +142,26 @@ final class SliderVehicle extends Equatable {
   final bool newCar;
   final bool buyOnline;
 
-  String name(String lang) => lang == 'ar' && groupAr.isNotEmpty ? groupAr : groupEn;
-  String? image(String lang) => (lang == 'ar' ? imageAr : imageEn) ?? imageEn ?? imageAr;
+  /// Arabic: the group name, else (the server sends some Arabic group names
+  /// in Latin — «Camry», «YARIS») the model name inside the Arabic product
+  /// line, as the online store cards name it (arabicModelName).
+  String name(String lang) {
+    if (lang == 'ar') {
+      if (_hasArabic.hasMatch(groupAr)) return groupAr;
+      final derived = arabicModelName(descriptionAr, null, hybrid: hybrid);
+      if (derived.isNotEmpty) return derived;
+      if (groupAr.isNotEmpty) return groupAr;
+    }
+    return groupEn;
+  }
+  String? image(String lang) => pickLocalizedMedia(imageAr, imageEn, lang);
+
+  /// The other language's photo (load-error fallback), or null.
+  String? imageAlt(String lang) => otherLocalizedMedia(imageAr, imageEn, lang);
 
   /// Model-level shared "Background" hero image, if the dashboard uploaded one.
   String? background(String lang) {
-    final b = (lang == 'ar' ? backgroundAr : backgroundEn) ?? backgroundEn ?? backgroundAr;
-    return (b == null || b.trim().isEmpty) ? null : b;
+    return pickLocalizedMedia(backgroundAr, backgroundEn, lang);
   }
 
   /// Marketing description (the website vehicle page's intro paragraph).
@@ -221,6 +243,7 @@ final class OnlineVehicle extends Equatable {
     this.groupAr,
     this.shortDescriptionEn,
     this.shortDescriptionAr,
+    this.descriptionAr,
     this.minPrice,
     this.miniDownPayment,
     this.image,
@@ -234,7 +257,21 @@ final class OnlineVehicle extends Equatable {
     this.carCategoryId,
     this.hybrid = false,
     this.colors = const [],
+    this.badges = const [],
   });
+
+  /// Planned (FeatureFlags.storeCarBadges): card badges
+  /// `[{textAr, textEn}]` («صيانة 3 سنوات», «تمويل 0%»); empty until sent.
+  final List<({String? ar, String? en})> badges;
+
+  /// The first badge's text in [lang], '' when none.
+  String badge(String lang) {
+    for (final b in badges) {
+      final s = ((lang == 'ar' ? b.ar : b.en) ?? b.ar ?? b.en ?? '').trim();
+      if (s.isNotEmpty) return s;
+    }
+    return '';
+  }
 
   final String? slug;
   final String? year;
@@ -244,6 +281,10 @@ final class OnlineVehicle extends Equatable {
   final String? groupAr;
   final String? shortDescriptionEn;
   final String? shortDescriptionAr;
+
+  /// Full Arabic product line («تويوتا كامري 2.5 سيدان … هايبرد»). The API's
+  /// groupAr is Latin («Camry»), so the Arabic model name comes from here.
+  final String? descriptionAr;
   final double? minPrice;
   final double? miniDownPayment;
   final String? image;
@@ -259,8 +300,16 @@ final class OnlineVehicle extends Equatable {
   final bool hybrid;
   final List<CarColor> colors;
 
-  String name(String lang) =>
-      (lang == 'ar' ? groupAr : groupEn) ?? groupEn ?? groupAr ?? '';
+  String name(String lang) {
+    if (lang == 'ar') {
+      final g = (groupAr ?? '').trim();
+      if (_hasArabic.hasMatch(g)) return g;
+      final derived = arabicModelName(descriptionAr, brandAr, hybrid: hybrid);
+      if (derived.isNotEmpty) return derived;
+    }
+    return (lang == 'ar' ? groupAr : groupEn) ?? groupEn ?? groupAr ?? '';
+  }
+
   String subtitle(String lang) =>
       (lang == 'ar' ? shortDescriptionAr : shortDescriptionEn) ??
       shortDescriptionEn ??
@@ -269,8 +318,7 @@ final class OnlineVehicle extends Equatable {
 
   /// Model-level shared "Background" hero image, if the dashboard uploaded one.
   String? background(String lang) {
-    final b = (lang == 'ar' ? backgroundAr : backgroundEn) ?? backgroundEn ?? backgroundAr;
-    return (b == null || b.trim().isEmpty) ? null : b;
+    return pickLocalizedMedia(backgroundAr, backgroundEn, lang);
   }
 
   /// Swatches deduped by exterior code, like the website's ColorPicker.
@@ -292,6 +340,7 @@ final class OnlineVehicle extends Equatable {
         groupAr: _s(j['groupAr']),
         shortDescriptionEn: _s(j['shortDescriptionEn']),
         shortDescriptionAr: _s(j['shortDescriptionAr']),
+        descriptionAr: _s(j['descriptionAr']),
         minPrice: _d(j['minPrice']),
         miniDownPayment: _d(j['miniDownPayment']),
         image: _s(j['image']),
@@ -308,6 +357,11 @@ final class OnlineVehicle extends Equatable {
             .whereType<Map<String, dynamic>>()
             .map(CarColor.fromJson)
             .toList(),
+        badges: [
+          for (final b in (j['badges'] as List<dynamic>? ?? const []))
+            if (b is Map<String, dynamic>)
+              (ar: _s(b['textAr']), en: _s(b['textEn'])),
+        ],
       );
 
   @override
@@ -579,8 +633,8 @@ final class HomeFeed extends Equatable {
             .toList();
     final offers = j['offers'] as Map<String, dynamic>? ?? {};
     return HomeFeed(
-      vehicleOffers: parse(offers['vehicleAndFinance'], HomeOffer.fromJson),
-      maintenanceOffers: parse(offers['maintenanceAndParts'], HomeOffer.fromJson),
+      vehicleOffers: parse(offers['vehicleAndFinance'], HomeOffer.fromJson).where((o) => o.isLive).toList(),
+      maintenanceOffers: parse(offers['maintenanceAndParts'], HomeOffer.fromJson).where((o) => o.isLive).toList(),
       onlineVehicles: parse(j['onlineVehicles'], OnlineVehicle.fromJson),
       vehicles: parse(j['vehicles'], SliderVehicle.fromJson),
       usedCars: parse(j['usedCars'], UsedCar.fromJson),
@@ -596,3 +650,78 @@ final class HomeFeed extends Equatable {
   List<Object?> get props =>
       [vehicleOffers, maintenanceOffers, onlineVehicles, vehicles, usedCars, spareParts];
 }
+
+
+final _hasArabic = RegExp(r'[\u0600-\u06FF]');
+
+/// The Arabic model name inside a product line: «تويوتا كامري 2.5 سيدان …
+/// هايبرد» → «كامري هايبرد». Drops the brand, stops at the first spec token
+/// (a number, Latin text or a body type). «هايبرد» is added only when the
+/// API's hybrid flag says so — never guessed from the text. Empty when the
+/// line has no Arabic.
+String arabicModelName(String? descriptionAr, String? brandAr,
+    {bool hybrid = false}) {
+  // Drop a leading Latin note in brackets («(W/O E-CALL) …») and stray
+  // brackets around the brand («(تويوتا …»).
+  final d = (descriptionAr ?? '')
+      .trim()
+      .replaceFirst(RegExp(r'^\([^)]*[A-Za-z][^)]*\)\s*'), '')
+      .replaceAll(RegExp(r'[()]'), ' ')
+      .trim();
+  if (!_hasArabic.hasMatch(d)) return '';
+  var words = d.split(RegExp(r'\s+'));
+  final brand = (brandAr ?? '').trim();
+  if (words.isNotEmpty &&
+      (words.first == brand || words.first == 'تويوتا' || words.first == 'لكزس')) {
+    words = words.sublist(1);
+  }
+  // Body / fuel words end the model name. «إس يو في» (SUV) is spelled out
+  // letters, so it is matched as a sequence below, not word by word.
+  const bodies = {
+    'سيدان', 'هاتشباك', 'بيك', 'فان', 'كوبيه', 'دبل', 'غمارة', 'بنزين',
+    'ديزل', 'هايبرد', 'رياضية', 'رياضيه', 'رياضي', 'أوتوماتيك', 'اوتوماتيك',
+    'غمارتين', 'مصندق', 'ميني', 'باص', 'بكب',
+  };
+  final name = <String>[];
+  for (var i = 0; i < words.length; i++) {
+    final w = words[i];
+    if (RegExp(r'[0-9A-Za-z\u0660-\u0669]').hasMatch(w) || bodies.contains(w)) {
+      break;
+    }
+    if ((w == 'إس' || w == 'اس') &&
+        i + 2 < words.length &&
+        words[i + 1] == 'يو' &&
+        words[i + 2] == 'في') {
+      break;
+    }
+    name.add(w);
+  }
+  // Spelled-out Latin letters («إي إس», «إل إي») are grades or Latin model
+  // codes, not an Arabic model name: drop them from the end, and give up
+  // (→ the Latin name) when nothing else is left — never a one-letter
+  // fragment like «إي».
+  final letters = <String>[];
+  while (name.isNotEmpty && _letterNames.contains(name.last)) {
+    letters.insert(0, name.removeLast());
+  }
+  if (name.isEmpty || _letterNames.contains(name.first)) return '';
+  // A short one-word stem followed by a letter is one model name
+  // («هاي اس» Hiace, «لايت إس» LiteAce) — keep that letter.
+  if (name.length == 1 &&
+      name.first.length <= 4 &&
+      letters.isNotEmpty &&
+      (letters.first == 'إس' || letters.first == 'اس')) {
+    name.add(letters.first);
+  }
+  final base = name.join(' ');
+  // Never a fragment: fewer than 3 letters → the caller uses the Latin name.
+  if (base.replaceAll(' ', '').length < 3) return '';
+  return hybrid ? '$base هايبرد' : base;
+}
+
+/// Arabic spellings of single Latin letters used in model and grade codes.
+const _letterNames = {
+  'إي', 'اي', 'إس', 'اس', 'إل', 'ال', 'جي', 'إكس', 'اكس', 'إف', 'اف', 'في',
+  'يو', 'آر', 'ار', 'تي', 'دي', 'إن', 'ان', 'إم', 'ام', 'بي', 'سي', 'كيه',
+  'إتش', 'اتش', 'إيه', 'ايه', 'زد', 'كيو',
+};

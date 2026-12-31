@@ -24,6 +24,8 @@ final class ProfileRepository {
 
   /// GET /api/user/{guid} — also refreshes the persisted session JSON so
   /// AuthBloc's [AuthSessionRefreshed] re-reads the up-to-date user.
+  /// Null = couldn't refresh: the profile keeps painting the signed-in
+  /// session's user (background refresh, silent by design — r31 #28).
   Future<ProfileUser?> fetchUser(String guid) async {
     try {
       final res = await _api
@@ -42,6 +44,8 @@ final class ProfileRepository {
     return null;
   }
 
+  /// Null = couldn't load: «بياناتي» shows its lookups error + retry
+  /// (ProfileState.lookupsFailed — r31 #28).
   Future<ProfileSettings?> settings() async {
     if (_settingsMemo != null) return _settingsMemo;
     try {
@@ -55,6 +59,7 @@ final class ProfileRepository {
     return null;
   }
 
+  /// Null = couldn't load (same lookupsFailed error + retry).
   Future<List<AccountType>?> accountTypes() async {
     if (_typesMemo != null) return _typesMemo;
     try {
@@ -136,6 +141,7 @@ final class ProfileRepository {
 
   /// GET /api/user/image/{guid} — the website's GetUserImage: the raw
   /// base64 stored in Web_Users.Logo (null when the user has no photo).
+  /// Background enrichment: null keeps the initial-letter avatar (r31 #28).
   Future<String?> fetchImage(String guid) async {
     try {
       final res =
@@ -168,7 +174,8 @@ final class ProfileRepository {
     }
   }
 
-  /// Server notification history — Web_Notify rows for this user.
+  /// Server notification history — Web_Notify rows for this user. Null =
+  /// couldn't load (the sheet shows error + retry), [] = none (r31 #28).
   Future<List<ServerNotification>?> notifications(String guid) async {
     try {
       final res = await _api

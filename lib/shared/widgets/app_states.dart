@@ -1,86 +1,30 @@
 import 'package:flutter/material.dart';
+import '../../core/theme/theme_factory.dart' show kAppFontFamily;
 import 'package:flutter_animate/flutter_animate.dart';
 
 import '../../core/utils/responsive.dart';
+import 'hj_car_icon.dart';
+import 'skeleton.dart';
+import '../../core/design/tokens.dart';
+import '../../core/theme/app_palette.dart';
+import '../remote/pack_decor.dart';
+import '../layout/text_lines.dart' show ButtonText;
 
 /// Shared Loading / Empty / Error building blocks — one visual language for
 /// every screen state instead of ad-hoc spinners and icon+text columns.
 
 /* ------------------------------ Shimmer ------------------------------ */
 
-/// Sweeping-highlight shimmer over any skeleton subtree. One repeating
-/// controller per instance; skeletons are plain boxes so the whole thing
-/// stays cheap (transform+opacity only, no relayout per frame).
-final class Shimmer extends StatefulWidget {
+/// Calm loading wrapper over any skeleton subtree (MOTION_V49 #5): a
+/// low-contrast placeholder that breathes gently, shown after 200 ms. The
+/// name is kept so every screen's skeleton picks it up.
+final class Shimmer extends StatelessWidget {
   const Shimmer({super.key, required this.child});
 
   final Widget child;
 
   @override
-  State<Shimmer> createState() => _ShimmerState();
-}
-
-/// Marker so nested [Shimmer]s become passthrough — composite skeletons
-/// (rail/list/grid) self-wrap, and screens may wrap several of them in one
-/// outer sweep without doubling the effect.
-final class _ShimmerScope extends InheritedWidget {
-  const _ShimmerScope({required super.child});
-
-  @override
-  bool updateShouldNotify(_ShimmerScope oldWidget) => false;
-}
-
-final class _ShimmerState extends State<Shimmer>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1400),
-  )..repeat();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    // Already inside a sweeping Shimmer — render plain.
-    if (context.dependOnInheritedWidgetOfExactType<_ShimmerScope>() != null) {
-      return widget.child;
-    }
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final highlight = isDark
-        ? Colors.white.withValues(alpha: 0.06)
-        : Colors.white.withValues(alpha: 0.85);
-    return AnimatedBuilder(
-      animation: _controller,
-      child: _ShimmerScope(child: widget.child),
-      builder: (context, child) {
-        return ShaderMask(
-          blendMode: BlendMode.srcATop,
-          shaderCallback: (bounds) {
-            // The highlight band sweeps from before the start edge to past
-            // the end edge, following the reading direction.
-            final rtl = Directionality.of(context) == TextDirection.rtl;
-            final t = _controller.value;
-            final dx = (rtl ? 1 - t : t) * 2 - 1;
-            return LinearGradient(
-              begin: Alignment(-1 + dx * 2, -0.3),
-              end: Alignment(1 + dx * 2, 0.3),
-              colors: [
-                Colors.transparent,
-                highlight,
-                Colors.transparent,
-              ],
-              stops: const [0.35, 0.5, 0.65],
-            ).createShader(bounds);
-          },
-          child: child,
-        );
-      },
-    );
-  }
+  Widget build(BuildContext context) => BreathingSkeleton(child: child);
 }
 
 /// Base skeleton tile — a rounded surface-tinted box.
@@ -100,12 +44,11 @@ final class SkeletonBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1C1F26) : const Color(0xFFE4E8EF),
+        color: skeletonFill(Theme.of(context).colorScheme),
         shape: circle ? BoxShape.circle : BoxShape.rectangle,
         borderRadius: circle ? null : BorderRadius.circular(radius),
       ),
@@ -203,9 +146,12 @@ final class SkeletonList extends StatelessWidget {
   Widget build(BuildContext context) {
     return Shimmer(
       child: ListView.separated(
-        padding: padding ??
+        padding:
+            padding ??
             EdgeInsets.symmetric(
-                horizontal: context.rs(20), vertical: context.rs(16)),
+              horizontal: context.rs(20),
+              vertical: context.rs(16),
+            ),
         physics: const NeverScrollableScrollPhysics(),
         shrinkWrap: true,
         itemCount: itemCount,
@@ -214,8 +160,7 @@ final class SkeletonList extends StatelessWidget {
           height: itemHeight,
           child: Row(
             children: [
-              SkeletonBox(
-                  width: itemHeight, height: itemHeight, radius: 14),
+              SkeletonBox(width: itemHeight, height: itemHeight, radius: 14),
               SizedBox(width: context.rs(14)),
               Expanded(
                 child: Column(
@@ -253,7 +198,9 @@ final class SkeletonGrid extends StatelessWidget {
     return Shimmer(
       child: GridView.builder(
         padding: EdgeInsets.symmetric(
-            horizontal: context.rs(20), vertical: context.rs(16)),
+          horizontal: context.rs(20),
+          vertical: context.rs(16),
+        ),
         physics: const NeverScrollableScrollPhysics(),
         shrinkWrap: true,
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
@@ -266,7 +213,9 @@ final class SkeletonGrid extends StatelessWidget {
         itemBuilder: (_, _) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Expanded(child: SkeletonBox(width: double.infinity, radius: 16)),
+            const Expanded(
+              child: SkeletonBox(width: double.infinity, radius: 16),
+            ),
             SizedBox(height: context.rs(10)),
             const SkeletonLine(widthFactor: 0.75, height: 12),
             SizedBox(height: context.rs(7)),
@@ -293,7 +242,8 @@ final class AppEmptyState extends StatelessWidget {
     this.compact = false,
   });
 
-  final IconData icon;
+  /// An [IconData] or a glyph widget such as [HjCarIcon].
+  final Object icon;
   final String title;
   final String? message;
   final String? actionLabel;
@@ -305,61 +255,71 @@ final class AppEmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final content = Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: context.rs(compact ? 58 : 76),
-          height: context.rs(compact ? 58 : 76),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: scheme.primary.withValues(alpha: 0.10),
-          ),
-          child: Icon(icon,
-              size: context.rs(compact ? 26 : 34), color: scheme.primary),
-        ),
-        SizedBox(height: context.rs(compact ? 12 : 18)),
-        Text(
-          title,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: context.rf(compact ? 14.5 : 16.5),
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.2,
-          ),
-        ),
-        if (message != null) ...[
-          SizedBox(height: context.rs(6)),
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: context.rs(28)),
-            child: Text(
-              message!,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: context.rf(12.5),
-                height: 1.45,
-                color: scheme.onSurface.withValues(alpha: 0.55),
-              ),
-            ),
-          ),
-        ],
-        if (actionLabel != null && onAction != null) ...[
-          SizedBox(height: context.rs(16)),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              minimumSize: Size(context.rs(140), context.rs(44)),
-              textStyle: TextStyle(
-                  fontSize: context.rf(13), fontWeight: FontWeight.w700),
-            ),
-            onPressed: onAction,
-            child: Text(actionLabel!),
-          ),
-        ],
-      ],
-    )
-        .animate()
-        .fadeIn(duration: 280.ms)
-        .slideY(begin: 0.04, end: 0, curve: Curves.easeOutCubic);
+    final content =
+        Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                PackEmptyIllustration(
+                  size: context.rs(compact ? 58 : 76),
+                  fallback: Container(
+                  width: context.rs(compact ? 58 : 76),
+                  height: context.rs(compact ? 58 : 76),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: scheme.surfaceContainerHighest,
+                  ),
+                  child: iconGlyph(
+                    icon,
+                    size: context.rs(compact ? 26 : 34),
+                    color: scheme.primary,
+                  ),
+                ),
+                ),
+                SizedBox(height: context.rs(compact ? 12 : 18)),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: context.rf(compact ? 14.5 : 16.5),
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.2,
+                  ),
+                ),
+                if (message != null) ...[
+                  SizedBox(height: context.rs(6)),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: context.rs(28)),
+                    child: Text(
+                      message!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: context.rf(12.5),
+                        height: 1.45,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+                if (actionLabel != null && onAction != null) ...[
+                  SizedBox(height: context.rs(16)),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      minimumSize: Size(context.rs(140), context.rs(44)),
+                      textStyle: TextStyle(
+                        fontFamily: kAppFontFamily,
+                        fontSize: context.rf(TypeScale.label),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    onPressed: onAction,
+                    child: ButtonText(actionLabel!, textAlign: TextAlign.center),
+                  ),
+                ],
+              ],
+            )
+            .animate()
+            .fadeIn(duration: 280.ms)
+            .slideY(begin: 0.04, end: 0, curve: Curves.easeOutCubic);
 
     if (compact) {
       return Padding(
@@ -368,10 +328,7 @@ final class AppEmptyState extends StatelessWidget {
       );
     }
     return Center(
-      child: Padding(
-        padding: EdgeInsets.all(context.rs(24)),
-        child: content,
-      ),
+      child: Padding(padding: EdgeInsets.all(context.rs(24)), child: content),
     );
   }
 }
@@ -399,62 +356,69 @@ final class AppErrorState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final content = Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: context.rs(compact ? 58 : 76),
-          height: context.rs(compact ? 58 : 76),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: scheme.error.withValues(alpha: 0.10),
-          ),
-          child: Icon(Icons.wifi_off_rounded,
-              size: context.rs(compact ? 26 : 34), color: scheme.error),
-        ),
-        SizedBox(height: context.rs(compact ? 12 : 18)),
-        Text(
-          title,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: context.rf(compact ? 14.5 : 16.5),
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.2,
-          ),
-        ),
-        if (message != null) ...[
-          SizedBox(height: context.rs(6)),
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: context.rs(28)),
-            child: Text(
-              message!,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: context.rf(12.5),
-                height: 1.45,
-                color: scheme.onSurface.withValues(alpha: 0.55),
-              ),
-            ),
-          ),
-        ],
-        if (onRetry != null) ...[
-          SizedBox(height: context.rs(16)),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              minimumSize: Size(context.rs(140), context.rs(44)),
-              textStyle: TextStyle(
-                  fontSize: context.rf(13), fontWeight: FontWeight.w700),
-            ),
-            onPressed: onRetry,
-            icon: const Icon(Icons.refresh_rounded, size: 18),
-            label: Text(retryLabel ?? title),
-          ),
-        ],
-      ],
-    )
-        .animate()
-        .fadeIn(duration: 280.ms)
-        .slideY(begin: 0.04, end: 0, curve: Curves.easeOutCubic);
+    final content =
+        Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: context.rs(compact ? 58 : 76),
+                  height: context.rs(compact ? 58 : 76),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: scheme.error.withValues(alpha: 0.10),
+                  ),
+                  child: Icon(
+                    Icons.wifi_off_rounded,
+                    size: context.rs(compact ? 26 : 34),
+                    color: scheme.error,
+                  ),
+                ),
+                SizedBox(height: context.rs(compact ? 12 : 18)),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: context.rf(compact ? 14.5 : 16.5),
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.2,
+                  ),
+                ),
+                if (message != null) ...[
+                  SizedBox(height: context.rs(6)),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: context.rs(28)),
+                    child: Text(
+                      message!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: context.rf(12.5),
+                        height: 1.45,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+                if (onRetry != null) ...[
+                  SizedBox(height: context.rs(16)),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: Size(context.rs(140), context.rs(44)),
+                      textStyle: TextStyle(
+                        fontFamily: kAppFontFamily,
+                        fontSize: context.rf(TypeScale.label),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    onPressed: onRetry,
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    label: Text(retryLabel ?? title),
+                  ),
+                ],
+              ],
+            )
+            .animate()
+            .fadeIn(duration: 280.ms)
+            .slideY(begin: 0.04, end: 0, curve: Curves.easeOutCubic);
 
     if (compact) {
       return Padding(
@@ -464,6 +428,49 @@ final class AppErrorState extends StatelessWidget {
     }
     return Center(
       child: Padding(padding: EdgeInsets.all(context.rs(24)), child: content),
+    );
+  }
+}
+
+/* -------------------------- Load-more retry -------------------------- */
+
+/// The row that ends a paged list whose next page failed: what happened
+/// and a retry, instead of the list silently stopping (or a "load more"
+/// spinner that never ends). Keeps the pages already loaded on screen.
+final class LoadMoreRetryRow extends StatelessWidget {
+  const LoadMoreRetryRow({
+    super.key,
+    required this.label,
+    required this.onRetry,
+  });
+
+  /// «تعذّر تحميل المزيد · أعد المحاولة».
+  final String label;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: context.rs(16),
+        vertical: context.rs(10),
+      ),
+      child: Center(
+        child: TextButton.icon(
+          style: TextButton.styleFrom(
+            minimumSize: const Size(TapTarget.min, TapTarget.min),
+            foregroundColor: AppPalette.of(context).link,
+            textStyle: TextStyle(
+              fontFamily: kAppFontFamily,
+              fontSize: context.rf(TypeScale.label),
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          onPressed: onRetry,
+          icon: const Icon(Icons.refresh_rounded, size: IconSizes.m),
+          label: Text(label),
+        ),
+      ),
     );
   }
 }

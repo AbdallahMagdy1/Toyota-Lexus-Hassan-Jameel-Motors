@@ -19,7 +19,19 @@ final class BankOffer extends Equatable {
     this.monthlyInstallment,
     this.totalCost,
     this.minSalary,
+    this.annualRate,
+    this.isOfferRate = false,
+    this.offerEndAt,
   });
+
+  /// The rate the figures use (%): the car's bank-offer rate when the car
+  /// was sent and an offer covers it ([isOfferRate], until [offerEndAt]),
+  /// else the bank's base rate (mig 376).
+  final double? annualRate;
+  final bool isOfferRate;
+
+  /// yyyy-MM-dd.
+  final String? offerEndAt;
 
   final String? bankId;
   final String? nameAr;
@@ -47,6 +59,9 @@ final class BankOffer extends Equatable {
         monthlyInstallment: _d(j['monthlyInstallment']),
         totalCost: _d(j['totalCost']),
         minSalary: _d(j['minSalary']),
+        annualRate: _d(j['annualRate']),
+        isOfferRate: j['isOfferRate'] == true,
+        offerEndAt: _s(j['offerEndAt']),
       );
 
   @override
@@ -54,20 +69,40 @@ final class BankOffer extends Equatable {
 }
 
 final class CustGroup extends Equatable {
-  const CustGroup({this.id, this.nameAr, this.nameEn, this.needIdentity = true});
+  const CustGroup({
+    this.id,
+    this.nameAr,
+    this.nameEn,
+    this.needIdentity = true,
+    this.shortNameAr,
+    this.shortNameEn,
+  });
 
   final String? id; // G4 = individual, G3 = company
   final String? nameAr;
   final String? nameEn;
   final bool needIdentity;
 
+  /// Planned (FeatureFlags.custGroupShortLabels): the segmented-control
+  /// label of boards BuyReserve / BuyCallback («فرد» / «منشأة»).
+  final String? shortNameAr;
+  final String? shortNameEn;
+
   String name(String lang) => (lang == 'ar' ? nameAr : nameEn) ?? nameEn ?? nameAr ?? '';
+
+  /// The short label when sent, else [name].
+  String shortName(String lang) {
+    final s = ((lang == 'ar' ? shortNameAr : shortNameEn) ?? '').trim();
+    return s.isNotEmpty ? s : name(lang);
+  }
 
   factory CustGroup.fromJson(Map<String, dynamic> j) => CustGroup(
         id: _s(j['id']),
         nameAr: _s(j['nameAr']),
         nameEn: _s(j['nameEn']),
         needIdentity: j['needIdentity'] != false,
+        shortNameAr: _s(j['shortNameAr']),
+        shortNameEn: _s(j['shortNameEn']),
       );
 
   @override
@@ -91,7 +126,10 @@ final class City extends Equatable {
 }
 
 final class FormSettings extends Equatable {
-  const FormSettings({this.custGroups = const [], this.cities = const []});
+  const FormSettings({
+    this.custGroups = const [],
+    this.cities = const [],
+  });
 
   final List<CustGroup> custGroups;
   final List<City> cities;

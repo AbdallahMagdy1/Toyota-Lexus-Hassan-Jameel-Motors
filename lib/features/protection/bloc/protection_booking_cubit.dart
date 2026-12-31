@@ -38,21 +38,28 @@ final class ProtectionBookingState extends Equatable {
     bool? hoursLoading,
     String? Function()? hour,
     bool? error,
-  }) =>
-      ProtectionBookingState(
-        phase: phase ?? this.phase,
-        branches: branches ?? this.branches,
-        branchId: branchId == null ? this.branchId : branchId(),
-        date: date == null ? this.date : date(),
-        hours: hours ?? this.hours,
-        hoursLoading: hoursLoading ?? this.hoursLoading,
-        hour: hour == null ? this.hour : hour(),
-        error: error ?? this.error,
-      );
+  }) => ProtectionBookingState(
+    phase: phase ?? this.phase,
+    branches: branches ?? this.branches,
+    branchId: branchId == null ? this.branchId : branchId(),
+    date: date == null ? this.date : date(),
+    hours: hours ?? this.hours,
+    hoursLoading: hoursLoading ?? this.hoursLoading,
+    hour: hour == null ? this.hour : hour(),
+    error: error ?? this.error,
+  );
 
   @override
-  List<Object?> get props =>
-      [phase, branches, branchId, date, hours, hoursLoading, hour, error];
+  List<Object?> get props => [
+    phase,
+    branches,
+    branchId,
+    date,
+    hours,
+    hoursLoading,
+    hour,
+    error,
+  ];
 }
 
 /// Books a protection package through the website's ERP flow
@@ -67,13 +74,15 @@ final class ProtectionBookingCubit extends Cubit<ProtectionBookingState> {
     required this.brandDbId,
     required this.user,
     required String lang,
-  })  : _repo = repo,
-        super(const ProtectionBookingState()) {
-    firstName.text = (lang == 'ar'
+  }) : _repo = repo,
+       super(const ProtectionBookingState()) {
+    firstName.text =
+        (lang == 'ar'
             ? user?.firstNameAr ?? user?.firstNameEn
             : user?.firstNameEn ?? user?.firstNameAr) ??
         '';
-    lastName.text = (lang == 'ar'
+    lastName.text =
+        (lang == 'ar'
             ? user?.lastNameAr ?? user?.lastNameEn
             : user?.lastNameEn ?? user?.lastNameAr) ??
         '';
@@ -100,17 +109,20 @@ final class ProtectionBookingCubit extends Cubit<ProtectionBookingState> {
   Future<void> _load() async {
     final branches = await _repo.branches();
     if (isClosed) return;
-    emit(state.copyWith(
-      branches: branches,
-      branchId: () => branches.length == 1 ? branches.first.id : null,
-    ));
+    emit(
+      state.copyWith(
+        branches: branches,
+        branchId: () => branches.length == 1 ? branches.first.id : null,
+      ),
+    );
   }
 
   void selectBranch(String? id) => emit(state.copyWith(branchId: () => id));
 
   Future<void> selectDate(DateTime date) async {
-    emit(state.copyWith(
-        date: () => date, hour: () => null, hoursLoading: true));
+    emit(
+      state.copyWith(date: () => date, hour: () => null, hoursLoading: true),
+    );
     final hours = await _repo.hours(date);
     if (isClosed) return;
     emit(state.copyWith(hours: hours, hoursLoading: false));
@@ -127,7 +139,8 @@ final class ProtectionBookingCubit extends Cubit<ProtectionBookingState> {
   }
 
   Future<bool> submit() async {
-    final ok = firstName.text.trim().isNotEmpty &&
+    final ok =
+        firstName.text.trim().isNotEmpty &&
         phone.text.trim().length >= 8 &&
         state.date != null &&
         (state.hour ?? '').isNotEmpty &&
@@ -162,9 +175,13 @@ final class ProtectionBookingCubit extends Cubit<ProtectionBookingState> {
       'userId': user?.custId,
     });
     if (isClosed) return booked;
-    emit(state.copyWith(
-        phase:
-            booked ? ProtectionBookingPhase.done : ProtectionBookingPhase.failed));
+    emit(
+      state.copyWith(
+        phase: booked
+            ? ProtectionBookingPhase.done
+            : ProtectionBookingPhase.failed,
+      ),
+    );
     return booked;
   }
 

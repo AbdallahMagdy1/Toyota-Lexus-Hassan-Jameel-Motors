@@ -53,10 +53,15 @@ final class ComplaintsRepository {
     String? subject,
     required String body,
     List<ComplaintAttachmentDraft> attachments = const [],
+    // Backlog #69: the upload's overall progress and its cancel.
+    ProgressCallback? onSendProgress,
+    CancelToken? cancelToken,
   }) async {
     try {
       final res = await _api.post<Map<String, dynamic>>(
         '/api/app/complaints/submit',
+        onSendProgress: onSendProgress,
+        cancelToken: cancelToken,
         body: {
           if ((webUserId ?? 0) > 0) 'webUserID': webUserId,
           'customerName': customerName,

@@ -1,71 +1,24 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
+import '../../../../core/theme/app_palette.dart';
+import 'dart:math' as math;
 
-import '../../../../core/utils/media_url.dart';
+import 'package:flutter/material.dart';
+
+
 import '../../../../core/utils/responsive.dart';
 import '../../../../shared/widgets/pressable.dart';
+import '../../../../shared/motion/stagger_in.dart';
+import '../../../../shared/widgets/segment_style.dart';
+import '../../../../core/design/tokens.dart';
+import '../../../../shared/remote/pack_decor.dart';
+import '../../../../shared/layout/text_lines.dart' show TextLines;
+
+// The media engine, stage colours and the price formatter moved to their
+// single sources of truth; re-exported so existing imports keep working.
+export '../../../../shared/widgets/app_media.dart'
+    show HomeImage, pageStageColors, photoStageGradient, stageColors;
+export '../../../../shared/widgets/price_text.dart';
 
 /// Shared building blocks for the home sections.
-
-/// Fading network image with a neutral placeholder — every card uses this.
-/// URLs are sanitized (ERP file names carry raw Arabic/control chars) and
-/// decoded at display size ([logicalWidth] × devicePixelRatio) so 4MB CDN
-/// artwork doesn't blow up memory or jank the rails.
-final class HomeImage extends StatelessWidget {
-  const HomeImage({
-    super.key,
-    this.url,
-    this.fit = BoxFit.cover,
-    this.aspectRatio,
-    this.logicalWidth,
-    this.alignment = Alignment.center,
-  });
-
-  final String? url;
-  final BoxFit fit;
-  final double? aspectRatio;
-  final Alignment alignment;
-
-  /// Approximate on-screen width used to pick the decode resolution.
-  final double? logicalWidth;
-
-  @override
-  Widget build(BuildContext context) {
-    final placeholder = ColoredBox(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      child: Icon(
-        Icons.directions_car_outlined,
-        size: 34,
-        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.15),
-      ),
-    );
-    final dpr = MediaQuery.devicePixelRatioOf(context);
-    final targetWidth =
-        logicalWidth == null ? null : (logicalWidth! * dpr).round();
-    // Server-side optimize (fixes broken CDN files + resizes); the proxy
-    // already delivers the right size, so no client-side cacheWidth needed.
-    final optimized = optimizedImageUrl(url, width: targetWidth);
-    final image = optimized == null
-        ? placeholder
-        : Image.network(
-            optimized,
-            fit: fit,
-            alignment: alignment,
-            gaplessPlayback: true,
-            filterQuality: FilterQuality.medium,
-            errorBuilder: (_, _, _) => placeholder,
-            frameBuilder: (context, child, frame, sync) => sync
-                ? child
-                : AnimatedOpacity(
-                    opacity: frame == null ? 0 : 1,
-                    duration: const Duration(milliseconds: 300),
-                    curve: Curves.easeOut,
-                    child: child,
-                  ),
-          );
-    return aspectRatio == null ? image : AspectRatio(aspectRatio: aspectRatio!, child: image);
-  }
-}
 
 /// "Section title + subtitle + View all" row, like the website headers.
 final class SectionHeader extends StatelessWidget {
@@ -85,65 +38,98 @@ final class SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      // Generous top gap — sections breathe instead of stacking tightly.
-      padding: EdgeInsets.fromLTRB(
-          context.rs(20), context.rs(34), context.rs(20), context.rs(14)),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(
-            child: Column(
+    final titleBlock = Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: context.rf(16.5),
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.2,
+                Semantics(
+                  container: true,
+                  header: true,
+                  child: PackOrnamented(
+                    child: Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: context.rf(TypeScale.title),
+                      height: 1.45,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  )
                   ),
                 ),
-                if (subtitle != null) ...[
-                  const SizedBox(height: 2),
+                if (subtitle != null)
                   Text(
                     subtitle!,
                     style: TextStyle(
-                      fontSize: context.rf(11.5),
-                      color: scheme.onSurface.withValues(alpha: 0.55),
+                      fontSize: context.rf(TypeScale.small),
+                      height: 1.5,
+                      color: scheme.onSurfaceVariant,
                     ),
                   ),
-                ],
               ],
-            ),
-          ),
-          if (actionLabel != null)
-            // Reference style: "See All ›" in brand color with a chevron.
-            GestureDetector(
-              onTap: onAction,
-              behavior: HitTestBehavior.opaque,
-              child: Padding(
-                padding: EdgeInsets.symmetric(vertical: context.rs(4)),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text(
-                    actionLabel!,
-                    style: TextStyle(
-                      fontSize: context.rf(12),
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.2,
-                      color: scheme.primary,
+            );
+    final action = actionLabel == null ? null : Semantics(
+              container: true,
+              button: true,
+              child: InkWell(
+                onTap: onAction,
+                borderRadius: Corners.thumb,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: 44,
+                    minHeight: 44,
+                  ),
+                  child: Align(
+                    widthFactor: 1,
+                    heightFactor: 1,
+                    alignment: AlignmentDirectional.bottomEnd,
+                    child: Padding(
+                      padding: EdgeInsets.only(bottom: context.rs(2)),
+                      child: Text(
+                        actionLabel!,
+                        style: TextStyle(
+                          // The body role (15): one size fewer per screen.
+                          fontSize: context.rf(TypeScale.bodyLarge),
+                          fontWeight: FontWeight.w700,
+                          // Links are ink (owner rule), never brand red.
+                          color: AppPalette.of(context).link,
+                        ),
+                      ),
                     ),
                   ),
-                  SizedBox(width: context.rs(2)),
-                  Icon(
-                    // Auto-mirrors in RTL — no manual flip.
-                    Icons.chevron_right_rounded,
-                    size: 16,
-                    color: scheme.primary,
-                  ),
-                ]),
+                ),
               ),
-            ),
+            );
+    return Padding(
+      // Board system: 16 pt page gutter, 22 pt between sections, 12 pt
+      // between the header and its content.
+      // Title-only headers centre the title on the 44 pt link row and trim
+      // the padding so the title lands where the board puts it.
+      padding: EdgeInsets.fromLTRB(
+        context.rs(16),
+        context.rs(subtitle == null ? 13 : 22),
+        context.rs(16),
+        context.rs(subtitle == null ? 3 : 12),
+      ),
+      // Large text: the link runs beside the title while both fit, else
+      // under it (beside a long title «عروض لسيارتك» broke at 2×).
+      child: context.largeText
+          ? Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.end,
+              spacing: context.rs(12),
+              children: [
+                titleBlock,
+                ?action,
+              ],
+            )
+          : Row(
+        crossAxisAlignment: subtitle == null
+            ? CrossAxisAlignment.center
+            : CrossAxisAlignment.end,
+        children: [
+          Expanded(child: titleBlock),
+          // A gap so the link never touches a long subtitle.
+          if (action != null) SizedBox(width: context.rs(Space.m)),
+          ?action,
         ],
       ),
     );
@@ -166,62 +152,32 @@ final class FilterChipsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return SizedBox(
-      height: context.rs(40),
+      // 44pt floor, and the row grows with the text size so large text
+      // never clips inside the pills.
+      height: math.max(
+        TapTarget.min,
+        MediaQuery.textScalerOf(context).scale(context.rs(TapTarget.min)),
+      ),
       child: ListView.separated(
-        padding: EdgeInsets.symmetric(horizontal: context.rs(20)),
+        // The page gutter on both ends: the row starts exactly at the
+        // reading-start edge (right in Arabic) and ends at the gutter.
+        padding: EdgeInsetsDirectional.symmetric(horizontal: context.rs(16)),
         scrollDirection: Axis.horizontal,
         clipBehavior: Clip.none,
         itemCount: labels.length,
         separatorBuilder: (_, _) => SizedBox(width: context.rs(8)),
-        itemBuilder: (context, i) {
-          final selected = i == selectedIndex;
-          final isDark = Theme.of(context).brightness == Brightness.dark;
-          // Reference-kit pills: selected = brand gradient pill, gently
-          // TRANSLATED up out of the row; unselected = flat surface pill.
-          return GestureDetector(
-            onTap: () => onSelected(i),
-            child: AnimatedSlide(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              offset: Offset(0, selected ? -0.07 : 0),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOut,
-                padding: EdgeInsets.symmetric(horizontal: context.rs(18)),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  gradient: selected
-                      ? LinearGradient(colors: [
-                          scheme.primary,
-                          scheme.primary.withValues(alpha: 0.78),
-                        ])
-                      : null,
-                  color: selected
-                      ? null
-                      : (isDark ? const Color(0xFF1C1F26) : scheme.surface),
-                  borderRadius: BorderRadius.circular(999),
-                  border: !selected
-                      ? Border.all(
-                          color: scheme.outline
-                              .withValues(alpha: isDark ? 0.6 : 0.5))
-                      : null,
-                ),
-                child: Text(
-                  labels[i],
-                  style: TextStyle(
-                    fontSize: context.rf(12.5),
-                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                    color: selected
-                        ? scheme.onPrimary
-                        : scheme.onSurface.withValues(alpha: 0.75),
-                  ),
-                ),
-              ),
-            ),
-          );
-        },
+        // The shared choice chip (raised pill + check + bold when picked,
+        // `selected` semantics). Tabs never wrap («التعليق و / التوجيه»):
+        // one line, the row scrolls sideways.
+        itemBuilder: (context, i) => SegmentOption(
+          label: labels[i],
+          selected: i == selectedIndex,
+          onTrack: false,
+          radius: Corners.pill,
+          hPadding: context.rs(14),
+          onTap: () => onSelected(i),
+        ),
       ),
     );
   }
@@ -252,19 +208,16 @@ final class CardRail extends StatelessWidget {
         itemCount: itemCount,
         cacheExtent: 600,
         separatorBuilder: (_, _) => SizedBox(width: context.rs(12)),
-        // The house entrance: quick staggered fade+slide as items appear —
-        // matches the list pattern used on store/offers/favorites screens.
+        // The house entrance (StaggerIn, flutter_animate): each card fades
+        // in and rises (slideY .2), 80 ms after the previous one; once per
+        // card — scrolling back never replays it; Reduce Motion skips it.
         itemBuilder: (context, i) => RepaintBoundary(
-          child: (itemWidth == null
-                  ? itemBuilder(context, i)
-                  : SizedBox(width: itemWidth, child: itemBuilder(context, i)))
-              .animate(delay: (30 * (i % 6)).ms)
-              .fadeIn(duration: 240.ms, curve: Curves.easeOut)
-              .slideX(
-                  begin: 0.04,
-                  end: 0,
-                  duration: 240.ms,
-                  curve: Curves.easeOutCubic),
+          child: StaggerIn(
+            index: i,
+            child: itemWidth == null
+                ? itemBuilder(context, i)
+                : SizedBox(width: itemWidth, child: itemBuilder(context, i)),
+          ),
         ),
       ),
     );
@@ -288,22 +241,16 @@ BoxDecoration softCardDecoration(
   final scheme = Theme.of(context).colorScheme;
   final isDark = Theme.of(context).brightness == Brightness.dark;
   return BoxDecoration(
-    color: isDark ? const Color(0xFF181B21) : scheme.surface,
-    gradient: tint == null
-        ? null
-        : LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: isDark
-                ? [tint.withValues(alpha: 0.16), const Color(0xFF15171C)]
-                : [tint.withValues(alpha: 0.10), Colors.white],
-          ),
+    color: scheme.surface,
+    // Mockup: no tinted washes — [tint] is accepted for old call sites.
     borderRadius: BorderRadius.circular(radius),
     // Hairline border for structure + the soft ambient shadow for depth
     // (light mode only — see kSoftShadows).
-    border: Border.all(
-      color: scheme.outline.withValues(alpha: isDark ? 0.5 : 0.35),
-    ),
+    // Mockup: white cards sit on the grey page with no border in light
+    // mode; a hairline keeps them apart in dark.
+    border: isDark
+        ? Border.all(color: scheme.outline.withValues(alpha: 0.5))
+        : null,
     boxShadow: kSoftShadows(context),
   );
 }
@@ -324,15 +271,15 @@ final class HomeCard extends StatelessWidget {
     // Flat card — hairline border only, NO drop shadow: reads as a card on
     // any background and paints in a single cheap layer.
     final card = Material(
-      color: isDark ? const Color(0xFF181B21) : scheme.surface,
-      borderRadius: BorderRadius.circular(20),
+      color: scheme.surface,
+      borderRadius: Corners.card,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Container(
           padding: padding,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: Corners.card,
             border: Border.all(
               color: scheme.outline.withValues(alpha: isDark ? 0.5 : 0.35),
             ),
@@ -386,118 +333,7 @@ final class GlassBottomFade extends StatelessWidget {
 /// the brand color for unknown tiers). `color` drives CTAs + overlay
 /// washes, `deep` icons/text on tinted surfaces.
 ({Color color, Color deep}) packageTierColors(String name, ColorScheme scheme) {
-  final n = name.toLowerCase();
-  if (n.contains('ذهب') || n.contains('gold')) {
-    return (color: const Color(0xFFC9A227), deep: const Color(0xFF8A6D1B));
-  }
-  if (n.contains('فض') || n.contains('silver')) {
-    return (color: const Color(0xFF8E99A8), deep: const Color(0xFF5B6470));
-  }
-  if (n.contains('برونز') || n.contains('bronze')) {
-    return (color: const Color(0xFFB0793F), deep: const Color(0xFF7F5527));
-  }
-  // Platinum gets its own graphite-steel tone — checked BEFORE diamond so
-  // it never falls into the ice-blue diamond palette.
-  if (n.contains('بلاتين') || n.contains('platinum')) {
-    return (color: const Color(0xFF64748B), deep: const Color(0xFF364152));
-  }
-  if (n.contains('ماس') || n.contains('diamond')) {
-    return (color: const Color(0xFF3FA9CE), deep: const Color(0xFF1F7A99));
-  }
-  return (
-    color: scheme.primary,
-    deep: Color.lerp(scheme.primary, Colors.black, 0.25)!,
-  );
-}
-
-/// Tier icon matched to [packageTierColors] — a premium glyph per tier
-/// (medal, ribbon, diamond…) instead of one generic shield everywhere.
-IconData packageTierIcon(String name) {
-  final n = name.toLowerCase();
-  if (n.contains('ذهب') || n.contains('gold')) {
-    return Icons.workspace_premium_rounded;
-  }
-  if (n.contains('فض') || n.contains('silver')) {
-    return Icons.military_tech_rounded;
-  }
-  if (n.contains('برونز') || n.contains('bronze')) {
-    return Icons.shield_rounded;
-  }
-  if (n.contains('بلاتين') || n.contains('platinum')) {
-    return Icons.stars_rounded;
-  }
-  if (n.contains('ماس') || n.contains('diamond')) {
-    return Icons.diamond_rounded;
-  }
-  return Icons.auto_awesome_rounded;
-}
-
-/// The Saudi Riyal symbol from the website's icomoon font (U+E900) — the
-/// exact glyph the website CurrencyCode component renders before prices.
-const String kRiyalGlyph = '\uE900';
-
-TextSpan riyalSpan({required double fontSize, Color? color}) => TextSpan(
-      text: '$kRiyalGlyph ',
-      style: TextStyle(
-        fontFamily: 'icomoon',
-        fontStyle: FontStyle.normal,
-        fontSize: fontSize * 0.82,
-        color: color,
-        height: 1,
-      ),
-    );
-
-String formatPrice(double v) => v
-    .toStringAsFixed(v % 1 == 0 ? 0 : 2)
-    .replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ',');
-
-/// "⃀ 128,280" price text (riyal glyph + number) with graceful fallback.
-final class PriceText extends StatelessWidget {
-  const PriceText({
-    super.key,
-    required this.price,
-    required this.currency,
-    required this.contactForPrice,
-    this.fontSize,
-    this.color,
-  });
-
-  final double? price;
-  final String currency; // kept for call-site compatibility; glyph is used
-  final String contactForPrice;
-  final double? fontSize;
-
-  /// Overrides both glyph and number color (else primary + onSurface).
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    if (price == null || price! <= 0) {
-      return Text(
-        contactForPrice,
-        style: TextStyle(
-          fontSize: (fontSize ?? 14) - 1,
-          fontWeight: FontWeight.w700,
-          color: color ?? scheme.onSurface.withValues(alpha: 0.6),
-        ),
-      );
-    }
-    final size = fontSize ?? 14;
-    return Text.rich(
-      TextSpan(children: [
-        riyalSpan(fontSize: size, color: color ?? scheme.primary),
-        TextSpan(
-          text: formatPrice(price!),
-          style: TextStyle(
-            fontSize: size,
-            fontWeight: FontWeight.w800,
-            fontStyle: FontStyle.italic,
-            color: color,
-          ),
-        ),
-      ]),
-      textDirection: TextDirection.ltr,
-    );
-  }
+  // Mockup: packages are plain white cards with ink accents — no metal
+  // tints. Kept as a function so every card follows one rule.
+  return (color: scheme.onSurface, deep: scheme.onSurface);
 }

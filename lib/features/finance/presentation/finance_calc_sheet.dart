@@ -1,5 +1,12 @@
-﻿import 'package:flutter/material.dart';
+import '../../../shared/widgets/segment_style.dart';
+import '../../../shared/layout/text_lines.dart';
+import 'widgets/bank_logo.dart';
+import 'widgets/down_payment_slider.dart';
+import 'widgets/offer_rate_badge.dart';
+import '../../../shared/motion/haptic_theme.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../core/theme/theme_factory.dart' show kAppFontFamily;
 
 import '../../../core/di/injector.dart';
 import '../../../core/network/api_client.dart';
@@ -16,6 +23,8 @@ import '../bloc/finance_calc_cubit.dart';
 import '../data/finance_repository.dart';
 import '../domain/finance_models.dart';
 import 'finance_lead_sheet.dart';
+import '../../../shared/widgets/value_crossfade.dart';
+import '../../../core/design/tokens.dart';
 
 /// "احسب التمويل" — the website home-hero Finance tab as a bottom sheet:
 /// two dropdowns (car → model), the price, then the per-bank benefit report.
@@ -46,8 +55,9 @@ final class _CalcView extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: switch (state.status) {
-          FinanceCalcStatus.loading =>
-            const Center(child: CircularProgressIndicator()),
+          FinanceCalcStatus.loading => const Center(
+            child: CircularProgressIndicator(),
+          ),
           FinanceCalcStatus.error => Center(child: Text(t.homeErrorRetry)),
           FinanceCalcStatus.ready => const _CalcBody(),
         },
@@ -72,7 +82,9 @@ final class _CalcBody extends StatelessWidget {
     final groups = state.groupsFor(wantedDbId);
     final trims = state.trimsFor(wantedDbId);
     final selected = state.selected(wantedDbId);
-    final report = state.showReport ? state.report(wantedDbId) : const <BankEstimate>[];
+    final report = state.showReport
+        ? state.report(wantedDbId)
+        : const <BankEstimate>[];
     final best = report.firstOrNull;
 
     String groupLabel(OnlineVehicle v) =>
@@ -88,18 +100,29 @@ final class _CalcBody extends StatelessWidget {
 
     return ListView(
       padding: EdgeInsets.fromLTRB(
-          context.rs(20), context.rs(10), context.rs(20), context.rs(28)),
+        context.rs(20),
+        context.rs(10),
+        context.rs(20),
+        context.rs(28),
+      ),
       children: [
         const Center(child: SheetHandle()),
         SizedBox(height: context.rs(14)),
-        Text(t.ghCalcFinance,
-            style: TextStyle(
-                fontSize: context.rf(20), fontWeight: FontWeight.w800)),
+        Text(
+          t.ghCalcFinance,
+          style: TextStyle(
+            fontSize: context.rf(TypeScale.headline),
+            fontWeight: FontWeight.w700,
+          ),
+        ),
         SizedBox(height: context.rs(4)),
-        Text(t.finCalcSub,
-            style: TextStyle(
-                fontSize: context.rf(12),
-                color: scheme.onSurface.withValues(alpha: 0.55))),
+        Text(
+          t.finCalcSub,
+          style: TextStyle(
+            fontSize: context.rf(TypeScale.small),
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
         SizedBox(height: context.rs(18)),
 
         // ── Car / Model dropdowns (hero FinanceBar) ──
@@ -136,25 +159,31 @@ final class _CalcBody extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(t.finCashPrice,
-                  style: TextStyle(
-                      fontSize: context.rf(12.5),
-                      fontWeight: FontWeight.w700,
-                      color: scheme.onSurface.withValues(alpha: 0.65))),
+              Text(
+                t.finCashPrice,
+                style: TextStyle(
+                  fontSize: context.rf(12.5),
+                  fontWeight: FontWeight.w700,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
               PriceText(
-                  price: selected.minPrice,
-                  currency: '',
-                  contactForPrice: t.homeContactForPrice,
-                  fontSize: context.rf(17)),
+                price: selected.minPrice,
+                currency: '',
+                contactForPrice: t.homeContactForPrice,
+                fontSize: context.rf(TypeScale.title),
+              ),
             ],
           ),
         SizedBox(height: context.rs(14)),
         FilledButton.icon(
           style: FilledButton.styleFrom(
             minimumSize: const Size.fromHeight(44),
-            shape: const StadiumBorder(),
             textStyle: TextStyle(
-                fontSize: context.rf(14), fontWeight: FontWeight.w800),
+              fontFamily: kAppFontFamily,
+              fontSize: context.rf(TypeScale.body),
+              fontWeight: FontWeight.w700,
+            ),
           ),
           onPressed: selected == null || (selected.minPrice ?? 0) <= 0
               ? null
@@ -163,111 +192,176 @@ final class _CalcBody extends StatelessWidget {
           label: Text(t.finCalculate),
         ),
 
-        // ── Benefit report ──
+        // ── Benefit report (mockup FinanceCalc order: monthly hero card,
+        // down payment, tenure segments, then the banks) ──
         if (state.showReport && report.isNotEmpty) ...[
           SizedBox(height: context.rs(22)),
-          Text(t.finBestOffer,
-              style: TextStyle(
-                  fontSize: context.rf(15), fontWeight: FontWeight.w800)),
-          SizedBox(height: context.rs(10)),
-
-          // Tenure chips + down-payment % slider (0–50 step 5).
-          Wrap(
-            spacing: 8,
-            children: [
-              for (final p in [12, 24, 36, 48, 60])
-                ChoiceChip(
-                  label: Text('$p ${t.finMo}'),
-                  selected: state.period == p,
-                  onSelected: (_) => cubit.selectPeriod(p),
+          if (best != null)
+            Semantics(
+              container: true,
+              child: Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: context.rs(16),
+                  vertical: context.rs(18),
                 ),
-            ],
-          ),
-          SizedBox(height: context.rs(6)),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Column(
+                  children: [
+                    Text(
+                      t.finMonthlyPayment,
+                      style: TextStyle(
+                        fontSize: context.rf(12.5),
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    SizedBox(height: context.rs(4)),
+                    // Crossfades to the new monthly after a down-payment /
+                    // tenure / car change.
+                    FadeNumber(
+                      value: best.estimate.monthly.roundToDouble(),
+                      builder: (context, v) => PriceText(
+                        price: v,
+                        currency: '',
+                        contactForPrice: '',
+                        fontSize: context.rf(32),
+                      ),
+                    ),
+                    SizedBox(height: context.rs(4)),
+                    Text(
+                      '${state.period} ${t.finMo} · '
+                      '${best.bank.financeRate.toStringAsFixed(2)}% · '
+                      '${best.bank.name(lang)}',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: context.rf(TypeScale.small),
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    // the rate above is a bank offer for this car
+                    if (best.bank.isCarOffer) ...[
+                      SizedBox(height: context.rs(6)),
+                      CarOfferChip(bank: best.bank),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          SizedBox(height: context.rs(18)),
+
+          // Down payment: label + value row, then the slider (0–50 step 5).
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(t.finDownPct,
+              Expanded(
+                child: Text(
+                  t.finDownPct,
                   style: TextStyle(
-                      fontSize: context.rf(11.5),
-                      fontWeight: FontWeight.w700,
-                      color: scheme.onSurface.withValues(alpha: 0.6))),
+                    fontSize: context.rf(TypeScale.label),
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
               Text(
                 state.downPct == null
                     ? t.finBankDefault
-                    : '${state.downPct!.round()}%',
+                    : best == null
+                    ? '${state.downPct!.round()}%'
+                    : '(${state.downPct!.round()}%)',
                 style: TextStyle(
-                    fontSize: context.rf(12.5),
-                    fontWeight: FontWeight.w800,
-                    color: scheme.primary),
+                  fontSize: context.rf(TypeScale.label),
+                  fontWeight: FontWeight.w700,
+                  color: scheme.onSurface,
+                ),
               ),
+              if (state.downPct != null && best != null) ...[
+                SizedBox(width: context.rs(6)),
+                PriceText(
+                  price: best.estimate.firstPay.roundToDouble(),
+                  currency: '',
+                  contactForPrice: '',
+                  fontSize: context.rf(13.5),
+                  color: scheme.onSurface,
+                ),
+              ],
             ],
           ),
           Directionality(
             textDirection: TextDirection.ltr,
-            child: Slider(
+            // MOTION_V49 #14: live % label above the thumb, 5 % detents,
+            // one light selection haptic per detent.
+            child: DownPaymentSlider(
               value: state.downPct ?? 0,
-              min: 0,
-              max: 50,
-              divisions: 10,
+              color: scheme.primary,
+              labelColor: scheme.onSurface,
               onChanged: (v) => cubit.setDownPct(v == 0 ? null : v),
             ),
           ),
-          SizedBox(height: context.rs(6)),
+          SizedBox(height: context.rs(8)),
 
-          // Best deal highlight.
+          // Tenure as a segmented control (mockup), ≥44px segments.
+          Text(
+            t.finPeriodMonths,
+            style: TextStyle(
+              fontSize: context.rf(TypeScale.label),
+              fontWeight: FontWeight.w700,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          SizedBox(height: context.rs(8)),
+          _TenureSegments(
+            values: const [12, 24, 36, 48, 60],
+            selected: state.period,
+            onSelected: cubit.selectPeriod,
+          ),
+          SizedBox(height: context.rs(18)),
+          Text(
+            t.finBestOffer,
+            style: TextStyle(
+              fontSize: context.rf(TypeScale.label),
+              fontWeight: FontWeight.w700,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          SizedBox(height: context.rs(8)),
+
+          // Best bank first (selected look), then the others.
           if (best != null)
             Container(
-              padding: EdgeInsets.all(context.rs(14)),
+              padding: EdgeInsets.symmetric(
+                horizontal: context.rs(12),
+                vertical: context.rs(10),
+              ),
               decoration: BoxDecoration(
-                color: scheme.primary.withValues(alpha: 0.07),
-                borderRadius: BorderRadius.circular(16),
-                border:
-                    Border.all(color: scheme.primary.withValues(alpha: 0.3)),
+                borderRadius: Corners.media,
+                border: Border.all(color: scheme.onSurface, width: 1.5),
               ),
               child: Row(
                 children: [
-                  SizedBox(
-                    width: context.rs(46),
-                    height: context.rs(46),
-                    child: HomeImage(
-                        url: best.bank.logo,
-                        fit: BoxFit.contain,
-                        logicalWidth: 46),
+                  BankLogo(
+                    url: best.bank.logo,
+                    name: best.bank.name(lang),
+                    height: context.rs(32),
+                    width: context.rs(50),
+                    radius: 8,
                   ),
-                  SizedBox(width: context.rs(12)),
+                  SizedBox(width: context.rs(10)),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(best.bank.name(lang),
-                            style: TextStyle(
-                                fontSize: context.rf(13),
-                                fontWeight: FontWeight.w800)),
-                        Text(
-                          '${best.bank.financeRate.toStringAsFixed(2)}%',
-                          style: TextStyle(
-                              fontSize: context.rf(11),
-                              color:
-                                  scheme.onSurface.withValues(alpha: 0.55)),
-                        ),
-                      ],
+                    child: Text(
+                      best.bank.name(lang),
+                      style: TextStyle(
+                        fontSize: context.rf(TypeScale.label),
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      PriceText(
-                          price: best.estimate.monthly.roundToDouble(),
-                          currency: '',
-                          contactForPrice: '',
-                          fontSize: context.rf(18)),
-                      Text(t.finPerMonth,
-                          style: TextStyle(
-                              fontSize: context.rf(10),
-                              color:
-                                  scheme.onSurface.withValues(alpha: 0.5))),
-                    ],
+                  Icon(
+                    Icons.check_circle_rounded,
+                    size: IconSizes.m,
+                    color: scheme.onSurface,
+                    semanticLabel: t.finBestOffer,
                   ),
                 ],
               ),
@@ -280,36 +374,42 @@ final class _CalcBody extends StatelessWidget {
               padding: EdgeInsets.only(bottom: context.rs(8)),
               child: Container(
                 padding: EdgeInsets.symmetric(
-                    horizontal: context.rs(12), vertical: context.rs(10)),
+                  horizontal: context.rs(12),
+                  vertical: context.rs(10),
+                ),
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: Corners.media,
                   border: Border.all(
-                      color: scheme.outline.withValues(alpha: 0.6)),
+                    color: scheme.outline.withValues(alpha: 0.6),
+                  ),
                 ),
                 child: Row(
                   children: [
-                    SizedBox(
-                      width: context.rs(34),
-                      height: context.rs(34),
-                      child: HomeImage(
-                          url: row.bank.logo,
-                          fit: BoxFit.contain,
-                          logicalWidth: 34),
+                    BankLogo(
+                      url: row.bank.logo,
+                      name: row.bank.name(lang),
+                      height: context.rs(32),
+                      width: context.rs(50),
+                      radius: 8,
                     ),
                     SizedBox(width: context.rs(10)),
                     Expanded(
-                      child: Text(row.bank.name(lang),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              fontSize: context.rf(11.5),
-                              fontWeight: FontWeight.w700)),
+                      child: Text(
+                        row.bank.name(lang),
+                        maxLines: context.lines(1),
+                        overflow: context.clip,
+                        style: TextStyle(
+                          fontSize: context.rf(11.5),
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
                     PriceText(
-                        price: row.estimate.monthly.roundToDouble(),
-                        currency: '',
-                        contactForPrice: '',
-                        fontSize: context.rf(13)),
+                      price: row.estimate.monthly.roundToDouble(),
+                      currency: '',
+                      contactForPrice: '',
+                      fontSize: context.rf(TypeScale.label),
+                    ),
                   ],
                 ),
               ),
@@ -321,9 +421,10 @@ final class _CalcBody extends StatelessWidget {
             Container(
               padding: EdgeInsets.all(context.rs(14)),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                border:
-                    Border.all(color: scheme.outline.withValues(alpha: 0.6)),
+                borderRadius: Corners.tile,
+                border: Border.all(
+                  color: scheme.outline.withValues(alpha: 0.6),
+                ),
               ),
               child: Column(
                 children: [
@@ -339,30 +440,43 @@ final class _CalcBody extends StatelessWidget {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(label,
-                              style: TextStyle(
-                                  fontSize: context.rf(11.5),
-                                  color: scheme.onSurface
-                                      .withValues(alpha: 0.65))),
+                          Text(
+                            label,
+                            style: TextStyle(
+                              fontSize: context.rf(11.5),
+                              color: scheme.onSurface.withValues(alpha: 0.65),
+                            ),
+                          ),
                           PriceText(
-                              price: value.roundToDouble(),
-                              currency: '',
-                              contactForPrice: '',
-                              fontSize: context.rf(12.5),
-                              color: scheme.onSurface),
+                            price: value.roundToDouble(),
+                            currency: '',
+                            contactForPrice: '',
+                            fontSize: context.rf(12.5),
+                            color: scheme.onSurface,
+                          ),
                         ],
                       ),
                     ),
                 ],
               ),
             ),
-            SizedBox(height: context.rs(16)),
+            SizedBox(height: context.rs(8)),
+            Text(
+              t.finEstimateNote,
+              style: TextStyle(
+                fontSize: context.rf(11.5),
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            SizedBox(height: context.rs(14)),
             FilledButton(
               style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(44),
-                shape: const StadiumBorder(),
+                minimumSize: const Size.fromHeight(50),
                 textStyle: TextStyle(
-                    fontSize: context.rf(14), fontWeight: FontWeight.w800),
+                  fontFamily: kAppFontFamily,
+                  fontSize: context.rf(TypeScale.body),
+                  fontWeight: FontWeight.w700,
+                ),
               ),
               onPressed: () => showFinanceLeadSheet(
                 context,
@@ -386,6 +500,39 @@ final class _CalcBody extends StatelessWidget {
           ],
         ],
       ],
+    );
+  }
+}
+
+/// Tenure picker styled as the mockup's segmented control: a tinted track
+/// with the selected month count raised on a surface pill.
+final class _TenureSegments extends StatelessWidget {
+  const _TenureSegments({
+    required this.values,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final List<int> values;
+  final int selected;
+  final ValueChanged<int> onSelected;
+
+  /// The shared segmented control (raised thumb + check + bold,
+  /// `selected`), each count announced with its unit.
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    return SegmentTrack(
+      labels: [for (final v in values) '$v'],
+      semanticsLabels: [for (final v in values) '$v ${t.finMo}'],
+      selected: values.indexOf(selected),
+      radius: Corners.media,
+      hPadding: 4,
+      onSelected: (i) {
+        // MOTION_V49 #13: the term control fires selection.
+        HapticTheme.fire(MotionEvent.trimOrTerm);
+        onSelected(values[i]);
+      },
     );
   }
 }

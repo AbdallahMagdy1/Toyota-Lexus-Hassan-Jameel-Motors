@@ -1,0 +1,22 @@
+{
+  "toyota": {
+    "schemaVersion": 1,
+    "configVersion": "bundled",
+    "flags": {},
+    "themes": [],
+    "popupSettings": { "maxPerSession": 1 },
+    "popups": [],
+    "home": { "sections": [] },
+    "content": {}
+  },
+  "lexus": {
+    "schemaVersion": 1,
+    "configVersion": "bundled",
+    "flags": {},
+    "themes": [],
+    "popupSettings": { "maxPerSession": 1 },
+    "popups": [],
+    "home": { "sections": [] },
+    "content": {}
+  }
+}

@@ -1,7 +1,8 @@
+import '../../../../core/utils/motion.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/utils/responsive.dart';
-import '../../../home/presentation/widgets/home_bits.dart';
+import '../../../../shared/widgets/app_media.dart';
 import '../../domain/vehicle_models.dart';
 
 /// All exterior colors laid out ALONG the slopey arc under the car — the
@@ -50,14 +51,14 @@ final class ColorArcPicker extends StatelessWidget {
                   final selected = i == index;
                   final d = context.rs(selected ? 40 : 30);
                   return AnimatedPositioned(
-                    duration: const Duration(milliseconds: 220),
+                    duration: context.motion(const Duration(milliseconds: 220)),
                     curve: Curves.easeOut,
                     left: p.dx - d / 2,
                     top: p.dy,
-                    child: GestureDetector(
+                    child: Semantics(button: true, child: GestureDetector(
                       onTap: () => onSelect(i),
                       child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 220),
+                        duration: context.motion(const Duration(milliseconds: 220)),
                         curve: Curves.easeOutBack,
                         width: d,
                         height: d,
@@ -73,13 +74,14 @@ final class ColorArcPicker extends StatelessWidget {
                           ),
                         ),
                         child: ClipOval(
-                          child: HomeImage(
+                          child: AppMedia(
+                            kind: MediaKind.carThumb,
                             url: colors[i].exteriorImage,
-                            logicalWidth: 40,
+                            decodeWidth: 40,
                           ),
                         ),
                       ),
-                    ),
+                    )),
                   );
                 }),
             ],

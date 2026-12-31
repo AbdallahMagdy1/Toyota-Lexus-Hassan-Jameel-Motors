@@ -1,3 +1,5 @@
+import '../domain/app_user.dart';
+import '../../../core/network/load_failure.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -24,6 +26,7 @@ final class SignInFlowState extends Equatable {
     this.error,
     this.goSignUpMobile,
     this.signedIn = false,
+    this.passwordMode = false,
   });
 
   final SignInStep step;
@@ -41,6 +44,11 @@ final class SignInFlowState extends Equatable {
   /// Set after a successful sign-in — screen raises AuthSessionRefreshed.
   final bool signedIn;
 
+  /// Mockup SignIn: the first step is phone-only («رقم الجوال» → «أرسل
+  /// الرمز»); «الدخول بكلمة المرور» switches it to the email / phone /
+  /// identity field. The request flow is the same either way.
+  final bool passwordMode;
+
   SignInFlowState copyWith({
     SignInStep? step,
     bool? busy,
@@ -51,6 +59,7 @@ final class SignInFlowState extends Equatable {
     SignInError? error,
     String? goSignUpMobile,
     bool? signedIn,
+    bool? passwordMode,
     bool clearError = false,
   }) =>
       SignInFlowState(
@@ -63,11 +72,12 @@ final class SignInFlowState extends Equatable {
         error: clearError ? null : (error ?? this.error),
         goSignUpMobile: goSignUpMobile ?? this.goSignUpMobile,
         signedIn: signedIn ?? this.signedIn,
+        passwordMode: passwordMode ?? this.passwordMode,
       );
 
   @override
   List<Object?> get props =>
-      [step, busy, accessType, access, maskedPhone, devOtp, error, goSignUpMobile, signedIn];
+      [step, busy, accessType, access, maskedPhone, devOtp, error, goSignUpMobile, signedIn, passwordMode];
 }
 
 final class SignInFlowCubit extends Cubit<SignInFlowState> {
@@ -104,6 +114,10 @@ final class SignInFlowCubit extends Cubit<SignInFlowState> {
     emit(state.copyWith(busy: true, accessType: detected.type, access: detected.normalized, clearError: true));
     final res = await _repo.requestOtp(accessType: detected.type, access: detected.normalized);
     if (isClosed) return;
+    if (res.failure != null) {
+      emit(state.copyWith(busy: false, error: SignInError.network));
+      return;
+    }
     if (!res.ok) {
       // No account for this phone / identity → sign-up, prefilled (website behavior).
       final mobile = detected.type == 'PhoneNumber'
@@ -124,11 +138,19 @@ final class SignInFlowCubit extends Cubit<SignInFlowState> {
   Future<void> submitPassword() async {
     if (password.text.isEmpty) return;
     emit(state.copyWith(busy: true, clearError: true));
-    final user = await _repo.signInWithPassword(
-      accessType: state.accessType,
-      access: state.access,
-      password: password.text,
-    );
+    final AppUser? user;
+    try {
+      user = await _repo.signInWithPassword(
+        accessType: state.accessType,
+        access: state.access,
+        password: password.text,
+      );
+    } on LoadFailure {
+      if (!isClosed) {
+        emit(state.copyWith(busy: false, error: SignInError.network));
+      }
+      return;
+    }
     if (isClosed) return;
     emit(user == null
         ? state.copyWith(busy: false, error: SignInError.invalidCredentials)
@@ -139,11 +161,19 @@ final class SignInFlowCubit extends Cubit<SignInFlowState> {
     final code = otp.text.trim();
     if (code.length < 4) return;
     emit(state.copyWith(busy: true, clearError: true));
-    final user = await _repo.verifyOtp(
-      accessType: state.accessType,
-      access: state.access,
-      otp: code,
-    );
+    final AppUser? user;
+    try {
+      user = await _repo.verifyOtp(
+        accessType: state.accessType,
+        access: state.access,
+        otp: code,
+      );
+    } on LoadFailure {
+      if (!isClosed) {
+        emit(state.copyWith(busy: false, error: SignInError.network));
+      }
+      return;
+    }
     if (isClosed) return;
     emit(user == null
         ? state.copyWith(busy: false, error: SignInError.invalidOtp)
@@ -154,10 +184,20 @@ final class SignInFlowCubit extends Cubit<SignInFlowState> {
     emit(state.copyWith(busy: true, clearError: true));
     final res = await _repo.requestOtp(accessType: state.accessType, access: state.access);
     if (isClosed) return;
+    if (res.failure != null) {
+      emit(state.copyWith(busy: false, error: SignInError.network));
+      return;
+    }
     emit(state.copyWith(busy: false, maskedPhone: res.maskedPhone, devOtp: res.devOtp));
   }
 
   void back() => emit(state.copyWith(step: SignInStep.input, clearError: true));
+
+  /// Phone-only ↔ email/phone/identity entry on the first step.
+  void setPasswordMode(bool on) {
+    if (on == state.passwordMode) return;
+    emit(state.copyWith(passwordMode: on, clearError: true));
+  }
 
   @override
   Future<void> close() {

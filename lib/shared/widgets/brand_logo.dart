@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../features/settings/bloc/theme_cubit.dart';
+import '../icons/hj_icons.dart';
+import 'skeleton.dart' show BreathingSkeleton;
 
 /// The active brand's bare EMBLEM — the Toyota ovals / Lexus "L", no
 /// wordmark. The assets are solid silhouettes on transparency, so [color]
@@ -27,7 +29,7 @@ final class BrandMark extends StatelessWidget {
     if (asset == null || asset.isEmpty) {
       // Never leave a hole in a nav bar if a custom dashboard brand has no
       // emblem bundled — fall back to a neutral glyph.
-      return Icon(Icons.directions_car_rounded, size: size, color: color);
+      return HjGlyphIcon(HjGlyph.store, size: size, color: color);
     }
     final image = Image.asset(
       asset,
@@ -39,6 +41,24 @@ final class BrandMark extends StatelessWidget {
       excludeFromSemantics: true,
     );
     return opacity >= 1 ? image : Opacity(opacity: opacity, child: image);
+  }
+}
+
+/// [BrandMark] as an icon: size and colour from the ambient [IconTheme],
+/// like [Icon] — for «cars / models» slots in rows of line icons.
+final class BrandMarkIcon extends StatelessWidget {
+  const BrandMarkIcon({super.key, this.size, this.color});
+
+  final double? size;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = IconTheme.of(context);
+    return BrandMark(
+      size: size ?? theme.size ?? 24,
+      color: color ?? theme.color,
+    );
   }
 }
 
@@ -60,4 +80,24 @@ final class BrandLogo extends StatelessWidget {
     if (asset.isEmpty) return SizedBox(height: height);
     return Image.asset(asset, height: height, fit: BoxFit.contain);
   }
+}
+
+/// The shared branded loader: the brand mark, breathing (after 200 ms, so
+/// a fast load never flashes it). Payment gateways and full-page waits use
+/// it instead of a raw spinner or a blank white page.
+final class BrandLoader extends StatelessWidget {
+  const BrandLoader({super.key, this.size = 56, this.label});
+
+  final double size;
+
+  /// Announced to screen readers (e.g. «دفع آمن»).
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Semantics(
+      label: label,
+      child: BreathingSkeleton(child: BrandMark(size: size)),
+    ),
+  );
 }

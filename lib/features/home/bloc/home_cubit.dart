@@ -1,3 +1,4 @@
+import '../../../core/utils/media_url.dart' show mediaIdentity;
 import 'dart:async';
 
 import 'package:equatable/equatable.dart';
@@ -14,11 +15,14 @@ part 'home_state.dart';
 /// category tabs and the protection model picker (both async).
 final class HomeCubit extends Cubit<HomeState> with WidgetsBindingObserver {
   HomeCubit(this._repo, {required String brandKey})
-      : _brandKey = brandKey,
-        super(const HomeState()) {
+    : _brandKey = brandKey,
+      super(const HomeState()) {
     WidgetsBinding.instance.addObserver(this);
     load();
-    _autoPlay = Timer.periodic(const Duration(seconds: 5), (_) => _advanceHero());
+    _autoPlay = Timer.periodic(
+      const Duration(seconds: 5),
+      (_) => _advanceHero(),
+    );
   }
 
   final HomeRepository _repo;
@@ -34,11 +38,13 @@ final class HomeCubit extends Cubit<HomeState> with WidgetsBindingObserver {
       emit(state.copyWith(status: HomeStatus.error));
       return;
     }
-    emit(state.copyWith(
-      status: HomeStatus.ready,
-      feed: feed,
-      parts: feed.spareParts,
-    ));
+    emit(
+      state.copyWith(
+        status: HomeStatus.ready,
+        feed: feed,
+        parts: feed.spareParts,
+      ),
+    );
   }
 
   /// Pull-to-refresh forces a network fetch (bypasses the SWR disk cache), so
@@ -56,12 +62,13 @@ final class HomeCubit extends Cubit<HomeState> with WidgetsBindingObserver {
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState lifecycleState) {
-    if (lifecycleState == AppLifecycleState.resumed) _refreshOnResume();
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refreshOnResume();
   }
 
   void _advanceHero() {
-    final count = state.feed.vehicleOffers.length + state.feed.maintenanceOffers.length;
+    final count =
+        state.feed.vehicleOffers.length + state.feed.maintenanceOffers.length;
     if (count < 2 || !heroController.hasClients) return;
     final next = (state.heroIndex + 1) % count;
     heroController.animateToPage(
@@ -73,17 +80,23 @@ final class HomeCubit extends Cubit<HomeState> with WidgetsBindingObserver {
 
   void onHeroChanged(int index) => emit(state.copyWith(heroIndex: index));
 
-  void selectVehicleCategory(String? category) =>
-      emit(state.copyWith(vehicleCategory: category, clearVehicleCategory: category == null));
+  void selectVehicleCategory(String? category) => emit(
+    state.copyWith(
+      vehicleCategory: category,
+      clearVehicleCategory: category == null,
+    ),
+  );
 
   Future<void> selectPartsCategory(String? categoryId) async {
     // Switching the main category resets the sub-category tab.
-    emit(state.copyWith(
-      partsCategoryId: categoryId,
-      clearPartsCategory: categoryId == null,
-      clearPartsSubCategory: true,
-      partsLoading: true,
-    ));
+    emit(
+      state.copyWith(
+        partsCategoryId: categoryId,
+        clearPartsCategory: categoryId == null,
+        clearPartsSubCategory: true,
+        partsLoading: true,
+      ),
+    );
     final parts = categoryId == null
         ? state.feed.spareParts
         : await _repo.partsByCategory(categoryId);
@@ -94,25 +107,31 @@ final class HomeCubit extends Cubit<HomeState> with WidgetsBindingObserver {
   Future<void> selectPartsSubCategory(String? subCategoryId) async {
     final catId = state.partsCategoryId;
     if (catId == null) return;
-    emit(state.copyWith(
-      partsSubCategoryId: subCategoryId,
-      clearPartsSubCategory: subCategoryId == null,
-      partsLoading: true,
-    ));
-    final parts =
-        await _repo.partsByCategory(catId, subCategoryId: subCategoryId);
+    emit(
+      state.copyWith(
+        partsSubCategoryId: subCategoryId,
+        clearPartsSubCategory: subCategoryId == null,
+        partsLoading: true,
+      ),
+    );
+    final parts = await _repo.partsByCategory(
+      catId,
+      subCategoryId: subCategoryId,
+    );
     if (isClosed) return;
     emit(state.copyWith(parts: parts, partsLoading: false));
   }
 
   /// Protection picker step 1 — a maintenance group (Camry 2026, LS 2025…).
   void selectProtectionGroup(ProtectionGroup group) {
-    emit(state.copyWith(
-      protectionGroup: group,
-      clearProtectionModel: true,
-      protectionServices: const [],
-      clearProtectionService: true,
-    ));
+    emit(
+      state.copyWith(
+        protectionGroup: group,
+        clearProtectionModel: true,
+        protectionServices: const [],
+        clearProtectionService: true,
+      ),
+    );
   }
 
   /// Protection picker step 2 — a trim; its Id (productTypeID) loads the
@@ -121,15 +140,19 @@ final class HomeCubit extends Cubit<HomeState> with WidgetsBindingObserver {
     final typeId = model.id;
     if (typeId == null || typeId.isEmpty) return;
     emit(state.copyWith(protectionModel: model, protectionLoading: true));
-    final services =
-        await _repo.protectionByModel(typeId, state.protectionGroup?.brandId);
+    final services = await _repo.protectionByModel(
+      typeId,
+      state.protectionGroup?.brandId,
+    );
     if (isClosed) return;
-    emit(state.copyWith(
-      protectionServices: services,
-      protectionService: services.isEmpty ? null : services.first,
-      clearProtectionService: services.isEmpty,
-      protectionLoading: false,
-    ));
+    emit(
+      state.copyWith(
+        protectionServices: services,
+        protectionService: services.isEmpty ? null : services.first,
+        clearProtectionService: services.isEmpty,
+        protectionLoading: false,
+      ),
+    );
   }
 
   void selectProtectionService(ProtectionService s) =>

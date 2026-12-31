@@ -36,6 +36,22 @@ final class OnboardingSlide extends Equatable {
       (lang == 'ar' ? subtitleAr : subtitleEn) ?? subtitleEn ?? subtitleAr ?? '';
   String badge(String lang) => (lang == 'ar' ? badgeAr : badgeEn) ?? badgeEn ?? badgeAr ?? '';
 
+  /// This slide's copy over [other]'s media (type, url, overlay).
+  OnboardingSlide withMediaOf(OnboardingSlide other) => OnboardingSlide(
+        id: id,
+        brandKey: brandKey,
+        titleAr: titleAr,
+        titleEn: titleEn,
+        subtitleAr: subtitleAr,
+        subtitleEn: subtitleEn,
+        badgeAr: badgeAr,
+        badgeEn: badgeEn,
+        mediaType: other.mediaType,
+        mediaUrl: other.mediaUrl,
+        overlay: other.overlay,
+        sortOrder: sortOrder,
+      );
+
   factory OnboardingSlide.fromJson(Map<String, dynamic> json) => OnboardingSlide(
         id: (json['id'] as num?)?.toInt() ?? 0,
         brandKey: json['brandKey'] as String?,
@@ -67,23 +83,23 @@ const kWelcomeFallback = [
     id: -10,
     titleEn: 'Find Your Perfect Car',
     titleAr: 'اعثر على سيارتك المثالية',
-    subtitleEn:
-        'The most trusted place to buy Toyota & Lexus vehicles in Saudi Arabia.',
-    subtitleAr: 'المنصة الأكثر موثوقية لشراء سيارات تويوتا ولكزس في المملكة.',
+    // Brand-neutral: the same fallback ships in both brand apps.
+    subtitleEn: 'The most trusted place to buy your car in Saudi Arabia.',
+    subtitleAr: 'المنصة الأكثر موثوقية لشراء سيارتك في المملكة.',
   ),
 ];
 
 /// Bundled slides shown until the dashboard table has content (or offline).
 const kDefaultSlides = [
   OnboardingSlide(
+    // Mockup Onboarding / L_Onboarding slide 1 — brand-neutral, since the
+    // same bundle ships in the Toyota and the Lexus app.
     id: -1,
-    titleEn: 'Drive the Future of Performance',
-    titleAr: 'انطلق نحو مستقبل الأداء',
+    titleEn: 'Your car and all its services in one place',
+    titleAr: 'سيارتك وكل خدماتها في مكان واحد',
     subtitleEn:
-        'Browse the latest Toyota & Lexus vehicles and reserve yours online in a few simple steps.',
-    subtitleAr: 'تصفح أحدث سيارات تويوتا ولكزس، واحجز سيارتك أونلاين بخطوات بسيطة.',
-    badgeEn: 'HASSAN JAMEEL • TOYOTA & LEXUS',
-    badgeAr: 'حسن جميل • تويوتا ولكزس',
+        'Book maintenance, follow your car in the workshop and pay your invoice from your phone.',
+    subtitleAr: 'احجز الصيانة، وتابع سيارتك في الورشة، وادفع فاتورتك من جوالك.',
     sortOrder: 1,
   ),
   OnboardingSlide(

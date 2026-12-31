@@ -1,9 +1,14 @@
+import '../../../../shared/layout/text_lines.dart';
+import '../../../../core/utils/motion.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/utils/responsive.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/car_benefits.dart';
 import '../../../home/domain/home_models.dart';
 import '../../../home/presentation/widgets/home_bits.dart';
+import '../../../../shared/widgets/app_media.dart';
+import '../../../../core/design/tokens.dart';
 
 /// The website's "Order details" panel (OrderSummary.tsx) as a compact
 /// COLLAPSIBLE card for the mobile form pages: car name + cash price
@@ -65,8 +70,8 @@ final class _OrderSummaryCardState extends State<OrderSummaryCard> {
           textDirection: TextDirection.ltr,
           style: TextStyle(
             fontSize: size ?? context.rf(12.5),
-            fontWeight: bold ? FontWeight.w800 : FontWeight.w700,
-            fontStyle: FontStyle.italic,
+            fontWeight: bold ? FontWeight.w700 : FontWeight.w700,
+            fontStyle: FontStyle.normal,
             color: color,
           ),
         );
@@ -86,9 +91,9 @@ final class _OrderSummaryCardState extends State<OrderSummaryCard> {
                     label,
                     style: TextStyle(
                       fontSize: context.rf(subtle ? 11 : 12),
-                      fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
+                      fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
                       color: subtle
-                          ? scheme.onSurface.withValues(alpha: 0.55)
+                          ? scheme.onSurfaceVariant
                           : scheme.onSurface,
                     ),
                   ),
@@ -97,7 +102,7 @@ final class _OrderSummaryCardState extends State<OrderSummaryCard> {
                       hint,
                       style: TextStyle(
                         fontSize: context.rf(9.5),
-                        color: scheme.onSurface.withValues(alpha: 0.5),
+                        color: scheme.onSurfaceVariant,
                       ),
                     ),
                 ],
@@ -107,7 +112,7 @@ final class _OrderSummaryCardState extends State<OrderSummaryCard> {
                 color: accent
                     ? scheme.primary
                     : subtle
-                        ? scheme.onSurface.withValues(alpha: 0.6)
+                        ? scheme.onSurfaceVariant
                         : scheme.onSurface,
                 size: context.rf(bold || accent ? 13.5 : 12),
                 bold: bold || accent),
@@ -116,57 +121,72 @@ final class _OrderSummaryCardState extends State<OrderSummaryCard> {
       );
     }
 
+    // Mockup: a white car card — name + colour · year on the start side,
+    // the car on a grey tile at the end; tap for the price breakdown.
     return Container(
-      margin: EdgeInsets.only(top: context.rs(4), bottom: context.rs(6)),
+      margin: EdgeInsets.only(top: context.rs(4), bottom: context.rs(10)),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: scheme.outline.withValues(alpha: 0.6)),
+        color: scheme.surface,
+        borderRadius: Corners.card,
       ),
       child: Column(
         children: [
-          // Collapsed header: title + amount required + chevron.
           InkWell(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: Corners.card,
             onTap: () => setState(() => _open = !_open),
             child: Padding(
-              padding: EdgeInsets.symmetric(
-                  horizontal: context.rs(14), vertical: context.rs(12)),
+              padding: EdgeInsets.all(context.rs(12)),
               child: Row(
                 children: [
-                  Icon(Icons.receipt_long_outlined,
-                      size: 18, color: scheme.primary),
-                  SizedBox(width: context.rs(8)),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(t.osOrderDetails,
+                        Text(title,
+                            maxLines: context.lines(1),
+                            overflow: context.clip,
                             style: TextStyle(
-                                fontSize: context.rf(12.5),
+                                fontSize: context.rf(TypeScale.subtitle),
                                 fontWeight: FontWeight.w800)),
+                        SizedBox(height: context.rs(2)),
                         Text(
-                          '${t.osAmountRequired}: ${formatPrice(widget.downPayment)}',
+                          [
+                            ?exterior,
+                            if ((v.year ?? '').isNotEmpty) v.year!,
+                          ].join(' · '),
                           style: TextStyle(
-                            fontSize: context.rf(10),
-                            color: scheme.onSurface.withValues(alpha: 0.55),
-                          ),
+                              fontSize: context.rf(TypeScale.small),
+                              color: scheme.onSurfaceVariant),
+                        ),
+                        // The benefits that come with this car (read-only).
+                        CarBenefitChips(
+                          type: v.type,
+                          groupId: v.carGroupId,
+                          brandId: v.brandId,
+                          slug: v.slug,
+                          lang: lang,
+                          padding: EdgeInsets.only(top: context.rs(6)),
                         ),
                       ],
                     ),
                   ),
-                  AnimatedRotation(
-                    turns: _open ? 0.5 : 0,
-                    duration: const Duration(milliseconds: 200),
-                    child: Icon(Icons.keyboard_arrow_down_rounded,
-                        size: 22,
-                        color: scheme.onSurface.withValues(alpha: 0.55)),
+                  SizedBox(width: context.rs(10)),
+                  Container(
+                    width: context.rs(96),
+                    height: context.rs(60),
+                    padding: EdgeInsets.all(context.rs(6)),
+                    decoration: BoxDecoration(
+                      borderRadius: Corners.media,
+                      gradient: photoStageGradient(context),
+                    ),
+                    child: AppMedia(kind: MediaKind.carThumb, url: v.image, decodeWidth: 96),
                   ),
                 ],
               ),
             ),
           ),
           AnimatedSize(
-            duration: const Duration(milliseconds: 220),
+            duration: context.motion(const Duration(milliseconds: 220)),
             curve: Curves.easeOutCubic,
             alignment: Alignment.topCenter,
             child: !_open
@@ -176,90 +196,17 @@ final class _OrderSummaryCardState extends State<OrderSummaryCard> {
                         context.rs(14), context.rs(12)),
                     child: Column(
                       children: [
-                        Divider(
-                            height: 1,
-                            color: scheme.outline.withValues(alpha: 0.5)),
+                        Divider(height: 1, color: scheme.outlineVariant),
                         SizedBox(height: context.rs(10)),
-                        row(title, cash, hint: t.osInclVat, accent: true),
-                        if (exterior != null)
-                          row('${t.osExteriorColor} : $exterior', 0,
-                              subtle: true),
+                        row(t.osTotal, cash, hint: t.osInclVat, bold: true),
                         if (interior != null)
                           row('${t.osInnerColor} : $interior', 0, subtle: true),
-                        Divider(
-                            height: 1,
-                            color: scheme.outline.withValues(alpha: 0.5)),
-                        SizedBox(height: context.rs(8)),
-                        row(t.osTotal, cash, bold: true),
                         row(t.sheetDownPayment, widget.downPayment,
                             subtle: true),
                         row(t.osAmountRequired, widget.downPayment, bold: true),
-                        if (widget.showPlatforms) _HowYouPay(),
                       ],
                     ),
                   ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// "How you pay" strip — VISA / MADA / SADAD chips + the website's hint that
-/// the down payment goes by card and the remaining amount via SADAD.
-final class _HowYouPay extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      width: double.infinity,
-      margin: EdgeInsets.only(top: context.rs(4)),
-      padding: EdgeInsets.all(context.rs(11)),
-      decoration: BoxDecoration(
-        color: scheme.primary.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: scheme.primary.withValues(alpha: 0.25)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(t.osHowYouPay,
-              style: TextStyle(
-                  fontSize: context.rf(11.5),
-                  fontWeight: FontWeight.w800,
-                  color: scheme.primary)),
-          SizedBox(height: context.rs(6)),
-          Wrap(
-            spacing: context.rs(6),
-            runSpacing: context.rs(6),
-            children: [
-              for (final p in const ['VISA', 'MADA', 'SADAD'])
-                Container(
-                  padding: EdgeInsets.symmetric(
-                      horizontal: context.rs(9), vertical: context.rs(4)),
-                  decoration: BoxDecoration(
-                    color: scheme.surface,
-                    borderRadius: BorderRadius.circular(8),
-                    border:
-                        Border.all(color: scheme.outline.withValues(alpha: 0.6)),
-                  ),
-                  child: Text(p,
-                      style: TextStyle(
-                          fontSize: context.rf(9.5),
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.8)),
-                ),
-            ],
-          ),
-          SizedBox(height: context.rs(6)),
-          Text(
-            t.osPayHint,
-            style: TextStyle(
-              fontSize: context.rf(10),
-              height: 1.5,
-              color: scheme.onSurface.withValues(alpha: 0.6),
-            ),
           ),
         ],
       ),

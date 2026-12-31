@@ -40,14 +40,14 @@ final class CouponVehicle extends Equatable {
   }
 
   factory CouponVehicle.fromJson(Map<String, dynamic> j) => CouponVehicle(
-        brandAr: _s(j['brandAr']),
-        brandEn: _s(j['brandEn']),
-        groupAr: _s(j['groupAr']),
-        groupEn: _s(j['groupEn']),
-        fromYear: _i(j['fromYear']),
-        toYear: _i(j['toYear']),
-        image: _s(j['image']),
-      );
+    brandAr: _s(j['brandAr']),
+    brandEn: _s(j['brandEn']),
+    groupAr: _s(j['groupAr']),
+    groupEn: _s(j['groupEn']),
+    fromYear: _i(j['fromYear']),
+    toYear: _i(j['toYear']),
+    image: _s(j['image']),
+  );
 
   @override
   List<Object?> get props => [brandEn, groupEn, fromYear, toYear];
@@ -91,7 +91,10 @@ final class CouponBanner extends Equatable {
   String title(String lang) =>
       (lang == 'ar' ? titleAr : titleEn) ?? titleEn ?? titleAr ?? '';
   String subtitle(String lang) =>
-      (lang == 'ar' ? subtitleAr : subtitleEn) ?? subtitleEn ?? subtitleAr ?? '';
+      (lang == 'ar' ? subtitleAr : subtitleEn) ??
+      subtitleEn ??
+      subtitleAr ??
+      '';
   String details(String lang) =>
       (lang == 'ar' ? detailsAr : detailsEn) ?? detailsEn ?? detailsAr ?? '';
 
@@ -102,24 +105,24 @@ final class CouponBanner extends Equatable {
       (code ?? '').isNotEmpty;
 
   factory CouponBanner.fromJson(Map<String, dynamic> j) => CouponBanner(
-        couponId: _i(j['couponId']) ?? 0,
-        guid: _s(j['guid']),
-        code: _s(j['code']),
-        couponType: _s(j['couponType']),
-        discountType: _s(j['discountType']),
-        discountValue: _d(j['discountValue']),
-        titleAr: _s(j['titleAr']),
-        titleEn: _s(j['titleEn']),
-        subtitleAr: _s(j['subtitleAr']),
-        subtitleEn: _s(j['subtitleEn']),
-        detailsAr: _s(j['detailsAr']),
-        detailsEn: _s(j['detailsEn']),
-        bannerImageUrl: _s(j['bannerImageUrl']),
-        vehicles: (j['vehicles'] as List<dynamic>? ?? [])
-            .whereType<Map<String, dynamic>>()
-            .map(CouponVehicle.fromJson)
-            .toList(),
-      );
+    couponId: _i(j['couponId']) ?? 0,
+    guid: _s(j['guid']),
+    code: _s(j['code']),
+    couponType: _s(j['couponType']),
+    discountType: _s(j['discountType']),
+    discountValue: _d(j['discountValue']),
+    titleAr: _s(j['titleAr']),
+    titleEn: _s(j['titleEn']),
+    subtitleAr: _s(j['subtitleAr']),
+    subtitleEn: _s(j['subtitleEn']),
+    detailsAr: _s(j['detailsAr']),
+    detailsEn: _s(j['detailsEn']),
+    bannerImageUrl: _s(j['bannerImageUrl']),
+    vehicles: (j['vehicles'] as List<dynamic>? ?? [])
+        .whereType<Map<String, dynamic>>()
+        .map(CouponVehicle.fromJson)
+        .toList(),
+  );
 
   @override
   List<Object?> get props => [couponId];
@@ -160,19 +163,25 @@ final class CouponResult extends Equatable {
   bool get unavailable => reason == 'unavailable';
 
   factory CouponResult.fromJson(Map<String, dynamic> j) => CouponResult(
-        available: j['available'] == true,
-        valid: j['valid'] == true,
-        couponId: _i(j['couponId']),
-        code: _s(j['code']),
-        discountType: _s(j['discountType']),
-        discountAmount: _d(j['discountAmount']) ?? 0,
-        discountRate: _d(j['discountRate']) ?? 0,
-        eligibleSubtotal: _d(j['eligibleSubtotal']) ?? 0,
-        reason: _s(j['reason']),
-        message: _s(j['message']),
-      );
+    available: j['available'] == true,
+    valid: j['valid'] == true,
+    couponId: _i(j['couponId']),
+    code: _s(j['code']),
+    discountType: _s(j['discountType']),
+    discountAmount: _d(j['discountAmount']) ?? 0,
+    discountRate: _d(j['discountRate']) ?? 0,
+    eligibleSubtotal: _d(j['eligibleSubtotal']) ?? 0,
+    reason: _s(j['reason']),
+    message: _s(j['message']),
+  );
 
   @override
-  List<Object?> get props =>
-      [available, valid, couponId, code, discountAmount, reason];
+  List<Object?> get props => [
+    available,
+    valid,
+    couponId,
+    code,
+    discountAmount,
+    reason,
+  ];
 }

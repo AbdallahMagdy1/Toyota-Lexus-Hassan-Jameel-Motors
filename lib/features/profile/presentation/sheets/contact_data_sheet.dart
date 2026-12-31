@@ -3,9 +3,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/utils/responsive.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/widgets/ltr_input.dart';
 import '../../../settings/bloc/locale_cubit.dart';
 import '../../bloc/profile_cubit.dart';
 import '../widgets/profile_bits.dart';
+import '../../../../core/design/tokens.dart';
 
 /// بيانات الاتصال — phone and email, each with its own save
 /// (Site_User_UpdatePhone / Site_User_UpdateEmail; *_exists errors map to
@@ -26,7 +28,7 @@ final class _ContactDataSheet extends StatefulWidget {
 }
 
 final class _ContactDataSheetState extends State<_ContactDataSheet> {
-  final _phone = TextEditingController();
+  final _phone = SaudiPhoneController();
   final _email = TextEditingController();
 
   String? _phoneError;
@@ -38,7 +40,7 @@ final class _ContactDataSheetState extends State<_ContactDataSheet> {
   void initState() {
     super.initState();
     final state = context.read<ProfileCubit>().state;
-    _phone.text = state.user?.phone ?? '';
+    _phone.setRaw(state.user?.phone);
     _email.text = state.user?.email ?? '';
   }
 
@@ -53,7 +55,7 @@ final class _ContactDataSheetState extends State<_ContactDataSheet> {
     final t = AppLocalizations.of(context);
     final cubit = context.read<ProfileCubit>();
     final guid = cubit.state.user?.guid;
-    final phone = _phone.text.trim();
+    final phone = _phone.payload;
     if (guid == null) return;
     if (phone.isEmpty) {
       final lang = context.read<LocaleCubit>().state.languageCode;
@@ -123,21 +125,34 @@ final class _ContactDataSheetState extends State<_ContactDataSheet> {
       title: t.pfContactData,
       icon: Icons.alternate_email_rounded,
       children: [
+        Text(
+          t.pfContactIntro,
+          style: TextStyle(
+            fontSize: context.rf(TypeScale.small),
+            height: 1.5,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+        SizedBox(height: context.rs(14)),
         ProfileField(
-          label: t.pfPhone,
+          label: t.pfMobileLabel,
           controller: _phone,
           errorText: _phoneError,
           keyboardType: TextInputType.phone,
           textDirection: TextDirection.ltr,
+          inputFormatters: const [SaudiPhoneFormatter()],
           autofillHints: const [AutofillHints.telephoneNumber],
           textInputAction: TextInputAction.done,
         ),
-        SizedBox(height: context.rs(12)),
+        SizedBox(height: context.rs(14)),
         ProfileSaveButton(
-            label: t.pfSave, busy: _phoneBusy, onPressed: _savePhone),
-        SizedBox(height: context.rs(20)),
-        const Divider(),
-        SizedBox(height: context.rs(20)),
+            label: t.pfSavePhone,
+            secondary: true,
+            busy: _phoneBusy,
+            onPressed: _savePhone),
+        SizedBox(height: context.rs(18)),
+        const Divider(height: 1),
+        SizedBox(height: context.rs(18)),
         ProfileField(
           label: t.pfEmail,
           controller: _email,
@@ -147,9 +162,12 @@ final class _ContactDataSheetState extends State<_ContactDataSheet> {
           autofillHints: const [AutofillHints.email],
           textInputAction: TextInputAction.done,
         ),
-        SizedBox(height: context.rs(12)),
+        SizedBox(height: context.rs(14)),
         ProfileSaveButton(
-            label: t.pfSave, busy: _emailBusy, onPressed: _saveEmail),
+            label: t.pfSaveEmail,
+            secondary: true,
+            busy: _emailBusy,
+            onPressed: _saveEmail),
       ],
     );
   }

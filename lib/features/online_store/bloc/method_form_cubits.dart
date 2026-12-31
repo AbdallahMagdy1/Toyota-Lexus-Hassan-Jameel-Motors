@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:equatable/equatable.dart';
@@ -5,18 +6,86 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/analytics/analytics.dart';
+import '../../../core/geo/nearest_city.dart';
+import '../../../core/utils/in_flight.dart';
+import '../../../shared/widgets/ltr_input.dart' show GroupedDigitsController;
 import '../../auth/domain/app_user.dart';
 import '../../home/domain/home_models.dart';
 import '../data/online_store_repository.dart';
 import '../domain/online_store_models.dart';
+import '../domain/pending_car_order.dart';
+import '../../../shared/payments/payment_callbacks.dart';
 
 /// Shared bits for the three purchase forms — validation rules are a 1:1
 /// port of the website's OnlineConfirm.tsx.
 
-bool _phone9(String v) => RegExp(r'^\d{9}$').hasMatch(v.trim());
+bool _phone9(String v) => RegExp(r'^\d{9}$').hasMatch(_ungroup(v));
 bool _identity10(String v) => RegExp(r'^\d{10}$').hasMatch(v.trim());
 bool _email(String v) => RegExp(r'^\S+@\S+\.\S+$').hasMatch(v.trim());
-String _fullPhone(String v) => '+966${v.trim()}';
+String _fullPhone(String v) => '+966${_ungroup(v)}';
+
+/// The mobile fields show «50 987 6543» (BuyReserve / BuyCallback boards);
+/// validation and payloads use the bare digits as before.
+String _ungroup(String v) => v.replaceAll(' ', '').trim();
+
+/// The account's city when the form offers it, else the form default.
+String? _prefillCity(AppUser? u, FormSettings settings) {
+  final c = u?.cityId;
+  if (c == null || c.isEmpty) return null;
+  return settings.cities.any((x) => x.id == c) ? c : null;
+}
+
+/// A purchase form that can take the purchase settings (cities, buyer
+/// types) when they arrive AFTER it opened, and default its city from the
+/// phone's location. The car sheet loads the settings in the background;
+/// a form opened before they landed used to keep empty city / buyer-type
+/// pickers until the customer went back and re-entered (2026-11-14).
+abstract interface class LateFormSettings {
+  /// Bumped when [useSettings] swaps settings in: the form re-reads them.
+  /// A `ValueNotifier`, not `ValueListenable`: the cubits declare it untyped
+  /// (`final settingsVersion = ValueNotifier<int>(0)`), which infers this
+  /// type, and they bump and dispose it.
+  ValueNotifier<int> get settingsVersion;
+
+  /// Takes [s] when it differs from what the form has (keeps the buyer's
+  /// own picks when still offered).
+  void useSettings(FormSettings s);
+
+  /// Defaults the city to the one nearest the phone — only when neither the
+  /// customer nor their account chose one (website nearestCity.ts).
+  Future<void> suggestCity(String brand);
+}
+
+/// The buyer type + city an open form keeps once [s] arrives: its current
+/// picks when [s] still offers them, else the usual defaults.
+({String custGroupId, String? cityId}) _settle(
+        FormSettings s, AppUser? u, String group, String? city) =>
+    (
+      custGroupId: s.custGroups.any((g) => g.id == group)
+          ? group
+          : defaultCustGroup(s.custGroups, u?.custGroupId),
+      cityId: city != null && s.cities.any((c) => c.id == city)
+          ? city
+          : (_prefillCity(u, s) ?? _defaultCity(s)),
+    );
+
+/// The city when nothing better is known: the website's default (Dammam),
+/// else the first offered one.
+String? _defaultCity(FormSettings s) => defaultCityId(s.cities.map((c) => c.id));
+
+/// The website's two steps (OnlineConfirm): an instant guess from the IP,
+/// then the device's position (the one-time location prompt). Each result
+/// is applied unless [chosen] (the customer picked a city meanwhile).
+Future<void> _suggestCity(String brand, FormSettings s,
+    {required bool Function() chosen, required void Function(String) apply}) async {
+  final ids = [for (final c in s.cities) if (c.id != null) c.id!];
+  if (ids.isEmpty) return;
+  final guess = await detectCityId(brand, ids);
+  if (guess != null && !chosen()) apply(guess);
+  final exact = await detectCityIdByDevice(ids);
+  if (exact != null && !chosen()) apply(exact);
+}
 
 String? _prefillPhone(AppUser? u) {
   final p = u?.phone?.replaceFirst('+966', '').replaceFirst(RegExp(r'^0'), '');
@@ -64,32 +133,66 @@ final class ContactFormState extends Equatable {
   List<Object?> get props => [custGroupId, cityId, quantity, busy, errors, serverError];
 }
 
-final class ContactFormCubit extends Cubit<ContactFormState> {
+final class ContactFormCubit extends Cubit<ContactFormState>
+    implements LateFormSettings {
+  /// Shared by every submit of this form: a pay and a plain request
+  /// never run together either.
+  final InFlightLock _lock = InFlightLock();
+
   ContactFormCubit(this._repo, this.vehicle, this.settings,
       {required this.lang, AppUser? user, CarColor? color})
       : _color = color,
+        _user = user,
         super(ContactFormState(
-          custGroupId: settings.custGroups.isEmpty
-              ? 'G4'
-              : (settings.custGroups.first.id ?? 'G4'),
-          cityId: settings.cities.isEmpty ? null : settings.cities.first.id,
+          custGroupId: defaultCustGroup(settings.custGroups, user?.custGroupId),
+          cityId: _prefillCity(user, settings) ??
+              _defaultCity(settings),
         )) {
     if (user != null) {
       name.text = user.displayName(lang);
       email.text = user.email ?? '';
+      emailFromProfile = _email(email.text);
       final p = _prefillPhone(user);
       if (p != null) phone.text = p;
+      final idNo = (user.identity ?? '').trim();
+      if (RegExp(r'^\d{10}$').hasMatch(idNo)) identity.text = idNo;
     }
   }
 
   final OnlineStoreRepository _repo;
   final OnlineVehicle vehicle;
-  final FormSettings settings;
+  FormSettings settings;
   final String lang;
   final CarColor? _color;
+  final AppUser? _user;
+
+  @override
+  final settingsVersion = ValueNotifier<int>(0);
+  bool _cityChosen = false;
+
+  @override
+  void useSettings(FormSettings s) {
+    if (isClosed || s == settings) return;
+    settings = s;
+    final next = _settle(s, _user, state.custGroupId, state.cityId);
+    emit(state.copyWith(custGroupId: next.custGroupId, cityId: next.cityId));
+    settingsVersion.value++;
+  }
+
+  @override
+  Future<void> suggestCity(String brand) async {
+    if (_cityChosen || _prefillCity(_user, settings) != null) return;
+    await _suggestCity(brand, settings,
+        chosen: () => isClosed || _cityChosen,
+        apply: (id) => emit(state.copyWith(cityId: id)));
+  }
+
+  /// The signed-in account already has a valid email (BuyCallback board:
+  /// the form then hides the email field; it is still sent).
+  bool emailFromProfile = false;
 
   final name = TextEditingController();
-  final phone = TextEditingController();
+  final phone = GroupedDigitsController.saudiNational();
   final email = TextEditingController();
   final identity = TextEditingController();
   final note = TextEditingController();
@@ -100,7 +203,11 @@ final class ContactFormCubit extends Cubit<ContactFormState> {
   bool get needIdentity => custGroup?.needIdentity ?? true;
 
   void setCustGroup(String id) => emit(state.copyWith(custGroupId: id));
-  void setCity(String? id) => emit(state.copyWith(cityId: id));
+  void setCity(String? id) {
+    _cityChosen = true;
+    emit(state.copyWith(cityId: id));
+  }
+
   void setQuantity(int q) => emit(state.copyWith(quantity: q.clamp(1, 20)));
 
   /// Absher/Yakeen autofill (website applyAbsher on the callback form).
@@ -124,7 +231,11 @@ final class ContactFormCubit extends Cubit<ContactFormState> {
     return e.isEmpty;
   }
 
-  Future<SubmissionResult?> submit() async {
+  /// One tap = one request (see [InFlightLock]).
+  Future<SubmissionResult?> submit() =>
+      _lock.run<SubmissionResult?>(_submitOnce);
+
+  Future<SubmissionResult?> _submitOnce() async {
     if (!_validate()) return null;
     emit(state.copyWith(busy: true));
     final city = settings.cities.where((c) => c.id == state.cityId).firstOrNull;
@@ -143,6 +254,11 @@ final class ContactFormCubit extends Cubit<ContactFormState> {
       'addtionalNo': identity.text.trim(), // (sic) — backend DTO spelling
       'note': note.text.trim().isEmpty ? null : note.text.trim(),
     });
+    Analytics.track('quote_request', {
+      'model': vehicle.groupEn,
+      'year': vehicle.year,
+      'result': res.ok ? 'ok' : 'failed',
+    });
     if (isClosed) return null;
     emit(state.copyWith(busy: false, serverError: res.ok ? null : res.error ?? 'failed'));
     return res.ok ? res : null;
@@ -153,6 +269,7 @@ final class ContactFormCubit extends Cubit<ContactFormState> {
     for (final c in [name, phone, email, identity, note]) {
       c.dispose();
     }
+    settingsVersion.dispose();
     return super.close();
   }
 }
@@ -166,6 +283,7 @@ final class ReserveFormState extends Equatable {
     this.busy = false,
     this.errors = const {},
     this.serverError,
+    this.pendingOrder,
   });
 
   final String custGroupId;
@@ -174,6 +292,10 @@ final class ReserveFormState extends Equatable {
   final Map<String, String> errors;
   final String? serverError;
 
+  /// Orders_PendingPay: an unpaid earlier order for this same stock car.
+  /// When set, paying resumes it instead of creating a new order.
+  final PendingCarOrder? pendingOrder;
+
   ReserveFormState copyWith({
     String? custGroupId,
     String? cityId,
@@ -181,6 +303,7 @@ final class ReserveFormState extends Equatable {
     Map<String, String>? errors,
     String? serverError,
     bool clearServerError = false,
+    PendingCarOrder? pendingOrder,
   }) =>
       ReserveFormState(
         custGroupId: custGroupId ?? this.custGroupId,
@@ -188,46 +311,131 @@ final class ReserveFormState extends Equatable {
         busy: busy ?? this.busy,
         errors: errors ?? this.errors,
         serverError: clearServerError ? null : (serverError ?? this.serverError),
+        pendingOrder: pendingOrder ?? this.pendingOrder,
       );
 
   @override
-  List<Object?> get props => [custGroupId, cityId, busy, errors, serverError];
+  List<Object?> get props =>
+      [custGroupId, cityId, busy, errors, serverError, pendingOrder];
 }
 
-final class ReserveFormCubit extends Cubit<ReserveFormState> {
+final class ReserveFormCubit extends Cubit<ReserveFormState>
+    implements LateFormSettings {
+  /// Shared by every submit of this form: a pay and a plain request
+  /// never run together either.
+  final InFlightLock _lock = InFlightLock();
+
   ReserveFormCubit(this._repo, this.vehicle, this.settings,
       {required this.lang,
       required this.downPayment,
-      this.sn,
+      String? sn,
+      ValueGetter<String?>? snOf,
       AppUser? user,
-      CarColor? color})
-      : _user = user,
+      CarColor? color,
+      bool lookUpPending = true,
+      ValueGetter<bool>? termsAccepted})
+      : _sn = sn,
+        _snOf = snOf,
+        _user = user,
         _color = color,
+        _termsAccepted = termsAccepted,
         super(ReserveFormState(
-          custGroupId: settings.custGroups.isEmpty
-              ? 'G4'
-              : (settings.custGroups.first.id ?? 'G4'),
-          cityId: settings.cities.isEmpty ? null : settings.cities.first.id,
+          custGroupId: defaultCustGroup(settings.custGroups, user?.custGroupId),
+          cityId: _prefillCity(user, settings) ??
+              _defaultCity(settings),
         )) {
     if (user != null) {
       name.text = user.displayName(lang);
       email.text = user.email ?? '';
       final p = _prefillPhone(user);
       if (p != null) phone.text = p;
+      final idNo = (user.identity ?? '').trim();
+      if (RegExp(r'^\d{10}$').hasMatch(idNo)) identity.text = idNo;
     }
+    if (lookUpPending) unawaited(findPendingOrder());
+    Analytics.track('reserve_start', {
+      'model': vehicle.groupEn,
+      'year': vehicle.year,
+      'guest': isGuest,
+    });
   }
+
+  /// Orders_PendingPay: looks for an unpaid earlier order for this stock
+  /// car (signed-in buyer with an SN only) and keeps it in the state.
+  Future<PendingCarOrder?> findPendingOrder() async {
+    final user = _user;
+    final s = (sn ?? '').trim();
+    if (user == null || s.isEmpty) return null;
+    if (state.pendingOrder != null) return state.pendingOrder;
+    final found = await _repo.pendingCarOrder(userId: user.userId, sn: s);
+    if (found != null && !isClosed) emit(state.copyWith(pendingOrder: found));
+    return found;
+  }
+
+  /// «أكمل الدفع»: the existing unpaid order for this car, or a new
+  /// down-payment order when none is pending. Never creates a second
+  /// order for a car that already has one awaiting payment.
+  /// The buyer's acceptance of the booking terms (step 2 of the wizard).
+  /// Every payment path — the CTA, the pending-order banner, the deposit
+  /// step — is gated here, not only in the UI. Null = no gate (legacy
+  /// callers that accepted on an earlier page).
+  final ValueGetter<bool>? _termsAccepted;
+
+  bool get termsAccepted => _termsAccepted?.call() ?? true;
+
+  Future<Map<String, dynamic>?> resumeOrPay() =>
+      _lock.run<Map<String, dynamic>?>(() async {
+        if (!termsAccepted) return null;
+        final pending = await findPendingOrder();
+        if (isClosed) return null;
+        if (pending != null) return pending.toPaymentResult();
+        return _payAndReserveOnce();
+      });
 
   final OnlineStoreRepository _repo;
   final OnlineVehicle vehicle;
-  final FormSettings settings;
+  FormSettings settings;
   final String lang;
   final double downPayment;
-  final String? sn;
+
+  /// The stock car's VIN, read LIVE ([snOf], the sheet's stock detail): the
+  /// form can open before that detail lands, and a snapshot taken then was
+  /// empty, which sent «ادفع وأكّد» to the no-payment reservation request
+  /// (Site_Online_CreateReservation → "Transaction count after EXECUTE…",
+  /// 2026-11-14) instead of the deposit payment.
+  String? get sn {
+    final live = _snOf?.call();
+    return (live ?? '').trim().isNotEmpty ? live : _sn;
+  }
+
+  final String? _sn;
+  final ValueGetter<String?>? _snOf;
   final AppUser? _user;
   final CarColor? _color;
 
+  @override
+  final settingsVersion = ValueNotifier<int>(0);
+  bool _cityChosen = false;
+
+  @override
+  void useSettings(FormSettings s) {
+    if (isClosed || s == settings) return;
+    settings = s;
+    final next = _settle(s, _user, state.custGroupId, state.cityId);
+    emit(state.copyWith(custGroupId: next.custGroupId, cityId: next.cityId));
+    settingsVersion.value++;
+  }
+
+  @override
+  Future<void> suggestCity(String brand) async {
+    if (_cityChosen || _prefillCity(_user, settings) != null) return;
+    await _suggestCity(brand, settings,
+        chosen: () => isClosed || _cityChosen,
+        apply: (id) => emit(state.copyWith(cityId: id)));
+  }
+
   final name = TextEditingController();
-  final phone = TextEditingController();
+  final phone = GroupedDigitsController.saudiNational();
   final email = TextEditingController();
   final identity = TextEditingController();
 
@@ -237,8 +445,28 @@ final class ReserveFormCubit extends Cubit<ReserveFormState> {
           ?.needIdentity ??
       true;
 
+  /// BuyReserve → BuyDeposit step (details validated, now paying).
+  final paying = ValueNotifier<bool>(false);
+
+  /// Validates the details step (BuyReserve «متابعة إلى الدفع»).
+  bool validate() => _validate();
+
+  /// No signed-in buyer — the guest reservation (BuyReserve board).
+  bool get isGuest => _user == null;
+
+  /// Absher/Yakeen autofill (BuyReserve "fill from Absher").
+  void applyAbsher({String? fullName, String? mobile9, String? identityNo}) {
+    if ((fullName ?? '').trim().isNotEmpty) name.text = fullName!.trim();
+    final m = (mobile9 ?? '').replaceAll(RegExp(r'\D'), '');
+    if (m.isNotEmpty) phone.text = m.length > 9 ? m.substring(m.length - 9) : m;
+    if ((identityNo ?? '').trim().isNotEmpty) identity.text = identityNo!.trim();
+  }
+
   void setCustGroup(String id) => emit(state.copyWith(custGroupId: id));
-  void setCity(String? id) => emit(state.copyWith(cityId: id));
+  void setCity(String? id) {
+    _cityChosen = true;
+    emit(state.copyWith(cityId: id));
+  }
 
   /// Website ReserveForm validation: name≥2, phone 9 digits, city, identity.
   bool _validate() {
@@ -254,10 +482,21 @@ final class ReserveFormCubit extends Cubit<ReserveFormState> {
   /// The old store's BUY cycle, faithful to the website's OnlineConfirm:
   /// down-payment reservation via Site_Reservation_Car_Payment. Returns the
   /// raw result map on success (urlPayment / sadadNumber / orderId).
-  Future<Map<String, dynamic>?> payAndReserve() async {
+  /// The CTA's spinner while the form waits on something (e.g. the VIN).
+  void setWaiting(bool waiting) => emit(state.copyWith(busy: waiting));
+
+  /// Shows [message] under the form (e.g. the car can't be reserved online).
+  void failWith(String message) =>
+      emit(state.copyWith(busy: false, serverError: message));
+
+  /// One tap = one request (see [InFlightLock]).
+  Future<Map<String, dynamic>?> payAndReserve() =>
+      _lock.run<Map<String, dynamic>?>(_payAndReserveOnce);
+
+  Future<Map<String, dynamic>?> _payAndReserveOnce() async {
     if (!_validate()) return null;
     emit(state.copyWith(busy: true));
-    final res = await _repo.reservationPay({
+    final body = <String, dynamic>{
       'userId': '${_user?.userId ?? ''}',
       'productId': vehicle.productId,
       'sn': sn,
@@ -269,8 +508,22 @@ final class ReserveFormCubit extends Cubit<ReserveFormState> {
       'finalTotal': vehicle.minPrice ?? 0,
       'notificationWhatsApp': 0,
       'lang': lang,
-      'callbackUrl': 'https://hjapp.payment/online?PaymentType=full',
-    });
+      // No query of its own: the server appends «?OrderGUID=…».
+      'callbackUrl': PaymentCallbacks.of(lang).deposit,
+    };
+    // Signed-in buyers keep the existing call byte-for-byte; a guest
+    // (FeatureFlags.guestReservation) goes to the planned guest endpoint.
+    final res = isGuest
+        ? await _repo.guestReservationPay({
+            ...body,
+            'name': name.text.trim(),
+            'phone': _fullPhone(phone.text),
+            'identityNo': identity.text.trim(),
+            'email': email.text.trim().isEmpty ? null : email.text.trim(),
+            'custGroupID': state.custGroupId,
+          })
+        : await _repo.reservationPay(body);
+    final reached = res != null;
     if (isClosed) return null;
     final url = '${res?['urlPayment'] ?? ''}';
     final sadad = '${res?['sadadNumber'] ?? ''}';
@@ -281,6 +534,11 @@ final class ReserveFormCubit extends Cubit<ReserveFormState> {
         ((url.isNotEmpty && url != 'null') ||
             (sadad.isNotEmpty && sadad != 'null') ||
             status == 'success');
+    Analytics.track('reserve_submit', {
+      'kind': 'deposit',
+      'result': ok ? 'ok' : (reached ? 'rejected' : 'failed'),
+      'guest': isGuest,
+    });
     emit(state.copyWith(
         busy: false,
         serverError:
@@ -288,7 +546,12 @@ final class ReserveFormCubit extends Cubit<ReserveFormState> {
     return ok ? res : null;
   }
 
-  Future<SubmissionResult?> submit() async {
+  /// One tap = one request (see [InFlightLock]).
+  Future<SubmissionResult?> submit() =>
+      _lock.run<SubmissionResult?>(_submitOnce);
+
+  Future<SubmissionResult?> _submitOnce() async {
+    if (!termsAccepted) return null;
     if (!_validate()) return null;
     emit(state.copyWith(busy: true));
     final res = await _repo.submitReservation({
@@ -310,6 +573,10 @@ final class ReserveFormCubit extends Cubit<ReserveFormState> {
       'paymentAmount': downPayment,
       'paymentPlatform': 'MobileApp',
     });
+    Analytics.track('reserve_submit', {
+      'kind': 'request',
+      'result': res.ok ? 'ok' : 'failed',
+    });
     if (isClosed) return null;
     emit(state.copyWith(busy: false, serverError: res.ok ? null : res.error ?? 'failed'));
     return res.ok ? res : null;
@@ -317,6 +584,8 @@ final class ReserveFormCubit extends Cubit<ReserveFormState> {
 
   @override
   Future<void> close() {
+    paying.dispose();
+    settingsVersion.dispose();
     for (final c in [name, phone, email, identity]) {
       c.dispose();
     }
@@ -405,7 +674,12 @@ final class FinanceFormState extends Equatable {
       ];
 }
 
-final class FinanceFormCubit extends Cubit<FinanceFormState> {
+final class FinanceFormCubit extends Cubit<FinanceFormState>
+    implements LateFormSettings {
+  /// Shared by every submit of this form: a pay and a plain request
+  /// never run together either.
+  final InFlightLock _lock = InFlightLock();
+
   FinanceFormCubit(this._repo, this.vehicle, this.settings,
       {required this.lang,
       this.user,
@@ -413,10 +687,9 @@ final class FinanceFormCubit extends Cubit<FinanceFormState> {
       String? initialBankId})
       : _color = color,
         super(FinanceFormState(
-          custGroupId: settings.custGroups.isEmpty
-              ? 'G4'
-              : (settings.custGroups.first.id ?? 'G4'),
-          cityId: settings.cities.isEmpty ? null : settings.cities.first.id,
+          custGroupId: defaultCustGroup(settings.custGroups, user?.custGroupId),
+          cityId: _prefillCity(user, settings) ??
+              _defaultCity(settings),
           financeBankId: initialBankId,
         )) {
     if (user != null) {
@@ -426,21 +699,44 @@ final class FinanceFormCubit extends Cubit<FinanceFormState> {
       email.text = u.email ?? '';
       final p = _prefillPhone(u);
       if (p != null) phone.text = p;
+      final idNo = (user?.identity ?? '').trim();
+      if (RegExp(r'^\d{10}$').hasMatch(idNo)) identity.text = idNo;
     }
     period.text = '60'; // website default
   }
 
   final OnlineStoreRepository _repo;
   final OnlineVehicle vehicle;
-  final FormSettings settings;
+  FormSettings settings;
   final String lang;
   final AppUser? user;
   final CarColor? _color;
 
+  @override
+  final settingsVersion = ValueNotifier<int>(0);
+  bool _cityChosen = false;
+
+  @override
+  void useSettings(FormSettings s) {
+    if (isClosed || s == settings) return;
+    settings = s;
+    final next = _settle(s, user, state.custGroupId, state.cityId);
+    emit(state.copyWith(custGroupId: next.custGroupId, cityId: next.cityId));
+    settingsVersion.value++;
+  }
+
+  @override
+  Future<void> suggestCity(String brand) async {
+    if (_cityChosen || _prefillCity(user, settings) != null) return;
+    await _suggestCity(brand, settings,
+        chosen: () => isClosed || _cityChosen,
+        apply: (id) => emit(state.copyWith(cityId: id)));
+  }
+
   // Personal
   final fullNameAr = TextEditingController();
   final fullNameEn = TextEditingController();
-  final phone = TextEditingController();
+  final phone = GroupedDigitsController.saudiNational();
   final email = TextEditingController();
   final identity = TextEditingController();
   // Work
@@ -460,7 +756,11 @@ final class FinanceFormCubit extends Cubit<FinanceFormState> {
       true;
 
   void setCustGroup(String id) => emit(state.copyWith(custGroupId: id));
-  void setCity(String? id) => emit(state.copyWith(cityId: id));
+  void setCity(String? id) {
+    _cityChosen = true;
+    emit(state.copyWith(cityId: id));
+  }
+
   void setGender(int g) => emit(state.copyWith(gender: g));
   void setWhatsapp(bool v) => emit(state.copyWith(whatsapp: v));
   void setWorkType(String v) => emit(state.copyWith(workType: v));
@@ -553,7 +853,11 @@ final class FinanceFormCubit extends Cubit<FinanceFormState> {
     if (s < state.step) emit(state.copyWith(step: s));
   }
 
-  Future<SubmissionResult?> submit() async {
+  /// One tap = one request (see [InFlightLock]).
+  Future<SubmissionResult?> submit() =>
+      _lock.run<SubmissionResult?>(_submitOnce);
+
+  Future<SubmissionResult?> _submitOnce() async {
     if (!_validateStep(2)) return null;
     emit(state.copyWith(busy: true));
     final res = await _repo.submitFinance({
@@ -610,6 +914,20 @@ final class FinanceFormCubit extends Cubit<FinanceFormState> {
     ]) {
       c.dispose();
     }
+    settingsVersion.dispose();
     return super.close();
   }
 }
+
+/// Individual first: G4 when the API lists it, else the first group that
+/// asks for a national ID — never a company type by accident (the API's
+/// first row is a company group).
+/// The buyer type a form starts on: the profile's صفة الحساب when it is one
+/// of the offered types (BUYER_TYPES_SPEC), else فرد (G4). The user can still
+/// switch it on the form.
+String defaultCustGroup(List<CustGroup> groups, [String? profileGroup]) =>
+    groups.where((g) => g.id == profileGroup).firstOrNull?.id ??
+    groups.where((g) => g.id == 'G4').firstOrNull?.id ??
+    groups.where((g) => g.needIdentity).firstOrNull?.id ??
+    groups.firstOrNull?.id ??
+    'G4';

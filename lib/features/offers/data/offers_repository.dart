@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 
 import '../../../core/constants/api_paths.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/network/load_failure.dart';
 import '../domain/offer_models.dart';
 
 /// Offers cycle — same endpoints/DTOs as the website's /offers page.
@@ -12,9 +13,13 @@ final class OffersRepository {
 
   /// GET /api/app/offers → { offers[], types[] } (the whole page in one call,
   /// grouped client-side by typeId exactly like the website).
+  /// A failed load throws [LoadFailure] (the screen's error + retry); an
+  /// answer with no offers is an empty page, not an error (r31 #28).
   Future<(List<SiteOffer>, List<OfferType>)> all() async {
     try {
       final res = await _api.get<Map<String, dynamic>>(ApiPaths.offers);
+      final failure = LoadFailure.fromStatus(res.statusCode);
+      if (failure != null) throw failure;
       final j = res.data ?? const {};
       List<T> parse<T>(dynamic node, T Function(Map<String, dynamic>) f) =>
           (node as List<dynamic>? ?? [])
@@ -25,8 +30,8 @@ final class OffersRepository {
         parse(j['offers'], SiteOffer.fromJson),
         parse(j['types'], OfferType.fromJson),
       );
-    } on DioException {
-      return (const <SiteOffer>[], const <OfferType>[]);
+    } on DioException catch (e) {
+      throw LoadFailure.fromDio(e);
     }
   }
 
@@ -55,13 +60,26 @@ final class OffersRepository {
 
   /// POST /api/app/offers/reserve — website payload + preferred slot +
   /// my-vehicle line (App_Offers_Reserve sends the full staff email).
-  Future<bool> reserve(Map<String, dynamic> body) async {
+  /// [id] is the reservation GUID (its «حجوزاتي» tracking key); null when
+  /// the server answered before the booking was saved (`pending`) or sent
+  /// no GUID.
+  Future<({bool ok, String? id})> reserve(Map<String, dynamic> body) async {
     try {
       final res =
           await _api.post<Map<String, dynamic>>(ApiPaths.offersReserve, body: body);
-      return res.data?['ok'] == true;
+      final ok = res.data?['ok'] == true;
+      final id = '${res.data?['id'] ?? ''}'.trim().toLowerCase();
+      return (
+        ok: ok,
+        id: ok && _guid.hasMatch(id) && id != _emptyGuid ? id : null,
+      );
     } on DioException {
-      return false;
+      return (ok: false, id: null);
     }
   }
+
+  static final _guid = RegExp(
+    r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+  );
+  static const _emptyGuid = '00000000-0000-0000-0000-000000000000';
 }

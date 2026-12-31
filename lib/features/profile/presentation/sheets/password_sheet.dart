@@ -6,6 +6,7 @@ import '../../../../core/utils/responsive.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../bloc/profile_cubit.dart';
 import '../widgets/profile_bits.dart';
+import '../../../../core/design/tokens.dart';
 
 /// كلمة المرور — old (optional: OTP-only accounts have none) + new +
 /// confirm. Passwords are MD5'd client-side, matching the sign-in cycle.
@@ -84,6 +85,7 @@ final class _PasswordSheetState extends State<_PasswordSheet> {
   }
 
   Widget _eye(bool visible, VoidCallback onTap) => IconButton(
+ tooltip: (visible ? AppLocalizations.of(context).a11yHidePassword : AppLocalizations.of(context).a11yShowPassword),
         onPressed: onTap,
         iconSize: 19,
         icon: Icon(
@@ -98,8 +100,19 @@ final class _PasswordSheetState extends State<_PasswordSheet> {
       title: t.pfChangePassword,
       icon: Icons.lock_outline_rounded,
       children: [
+        Text(
+          t.pfPasswordIntro(6),
+          style: TextStyle(
+            fontSize: context.rf(TypeScale.small),
+            height: 1.5,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+        SizedBox(height: context.rs(14)),
         ProfileField(
-          label: t.pfOldPassword,
+          label: t.pfOldPasswordLabel,
+          labelNote: t.pfOptional,
+          helper: t.pfOldPasswordHelper,
           controller: _old,
           errorText: _oldError,
           obscure: !_showOld,
@@ -126,7 +139,7 @@ final class _PasswordSheetState extends State<_PasswordSheet> {
           suffix: _eye(
               _showConfirm, () => setState(() => _showConfirm = !_showConfirm)),
         ),
-        SizedBox(height: context.rs(22)),
+        SizedBox(height: context.rs(14)),
         ProfileSaveButton(
             label: t.pfChangePassword, busy: _busy, onPressed: _save),
       ],

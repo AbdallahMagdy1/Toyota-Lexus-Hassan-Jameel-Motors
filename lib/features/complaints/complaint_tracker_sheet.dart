@@ -1,33 +1,40 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import '../profile/presentation/widgets/profile_bits.dart' show showPhotoViewer;
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:intl/intl.dart' hide TextDirection;
 
+import '../../core/config/feature_switches.dart';
 import '../../core/di/injector.dart';
 import '../../core/network/api_client.dart';
+import '../../core/theme/theme_factory.dart' show kAppFontFamily;
 import '../../core/utils/responsive.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/navigation/sheet_routes.dart';
 import '../../shared/widgets/app_states.dart';
-import '../account/presentation/registered_home_view.dart' show StageBar;
+import '../../shared/widgets/back_header.dart';
 import '../auth/bloc/auth_bloc.dart';
 import '../home/presentation/widgets/home_bits.dart';
 import '../settings/bloc/locale_cubit.dart';
 import 'complaints_models.dart';
 import 'complaints_repository.dart';
+import '../../shared/widgets/copyable_value.dart';
+import '../../shared/widgets/app_media.dart';
+import '../../core/format/app_dates.dart';
+import '../../core/design/tokens.dart';
 
 /// Opens the "متابعة الشكاوى" sheet — the website's complaint tracker
 /// (status, stage timeline, conversation and customer replies) on mobile.
 Future<void> showComplaintTrackerSheet(BuildContext context) {
   return showAppModalSheet<void>(
     context,
-    backgroundColor: Theme.of(context).colorScheme.surface,
+    backgroundColor: Theme.of(context).scaffoldBackgroundColor,
     builder: (_) => const FractionallySizedBox(
         heightFactor: 0.92, child: _TrackerSheetBody()),
   );
 }
 
-const _kSolvedGreen = Color(0xFF1E9E5A);
 
 final class _TrackerSheetBody extends StatefulWidget {
   const _TrackerSheetBody();
@@ -41,9 +48,6 @@ final class _TrackerSheetBodyState extends State<_TrackerSheetBody> {
   bool _loading = true;
   bool _failed = false;
 
-  final Map<String, TextEditingController> _replies = {};
-  String? _replyBusyGuid;
-
   int? _userId;
   String? _phone;
 
@@ -52,17 +56,6 @@ final class _TrackerSheetBodyState extends State<_TrackerSheetBody> {
     super.initState();
     _load();
   }
-
-  @override
-  void dispose() {
-    for (final c in _replies.values) {
-      c.dispose();
-    }
-    super.dispose();
-  }
-
-  TextEditingController _replyCtrl(String guid) =>
-      _replies.putIfAbsent(guid, TextEditingController.new);
 
   /// Signed-in users track by userId; guests track by the phone remembered
   /// at submit time (the app's counterpart of the website cookie).
@@ -88,29 +81,6 @@ final class _TrackerSheetBodyState extends State<_TrackerSheetBody> {
     });
   }
 
-  Future<void> _sendReply(Complaint c) async {
-    final t = AppLocalizations.of(context);
-    final ctrl = _replyCtrl(c.guid);
-    final message = ctrl.text.trim();
-    if (message.isEmpty || _replyBusyGuid != null) return;
-    setState(() => _replyBusyGuid = c.guid);
-    final ok = await ComplaintsRepository(sl<ApiClient>()).reply(
-      guid: c.guid,
-      webUserId: _userId,
-      phone: _phone,
-      message: message,
-    );
-    if (!mounted) return;
-    setState(() => _replyBusyGuid = null);
-    if (ok) {
-      ctrl.clear();
-      await _load(silent: true);
-    } else {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(t.offersSubmitFailed)));
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
@@ -126,19 +96,25 @@ final class _TrackerSheetBodyState extends State<_TrackerSheetBody> {
           Expanded(
             child: Text(t.cmpTrack,
                 style: TextStyle(
-                    fontSize: context.rf(17), fontWeight: FontWeight.w800)),
+                    fontSize: context.rf(TypeScale.title), fontWeight: FontWeight.w700)),
           ),
           InkWell(
             customBorder: const CircleBorder(),
             onTap: () => Navigator.of(context).pop(),
             child: Container(
-              width: 30,
-              height: 30,
+              // 44px target, the board's grey close disc.
+              width: 44,
+              height: 44,
               decoration: BoxDecoration(
-                color: scheme.onSurface.withValues(alpha: 0.06),
+                color: scheme.surfaceContainerHighest,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.close_rounded, size: 16),
+              child: Icon(
+                Icons.close_rounded,
+                size: IconSizes.m,
+                semanticLabel:
+                    MaterialLocalizations.of(context).closeButtonTooltip,
+              ),
             ),
           ),
         ]),
@@ -157,7 +133,7 @@ final class _TrackerSheetBodyState extends State<_TrackerSheetBody> {
       // Error + retry — tappable, comfortably above the 44pt target.
       return Center(
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: Corners.tile,
           onTap: _load,
           child: Padding(
             padding: EdgeInsets.all(context.rs(24)),
@@ -169,7 +145,7 @@ final class _TrackerSheetBodyState extends State<_TrackerSheetBody> {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                       fontSize: context.rf(12.5),
-                      color: scheme.onSurface.withValues(alpha: 0.55))),
+                      color: scheme.onSurfaceVariant)),
             ]),
           ),
         ),
@@ -185,8 +161,8 @@ final class _TrackerSheetBodyState extends State<_TrackerSheetBody> {
           SizedBox(height: context.rs(10)),
           Text(t.cmpEmpty,
               style: TextStyle(
-                  fontSize: context.rf(13),
-                  color: scheme.onSurface.withValues(alpha: 0.55))),
+                  fontSize: context.rf(TypeScale.label),
+                  color: scheme.onSurfaceVariant)),
         ]),
       );
     }
@@ -199,16 +175,24 @@ final class _TrackerSheetBodyState extends State<_TrackerSheetBody> {
             context.rs(16),
             context.rs(8),
             context.rs(16),
-            context.rs(24) + MediaQuery.of(context).viewInsets.bottom),
+            context.rs(24) + MediaQuery.viewInsetsOf(context).bottom),
         itemCount: items.length,
         itemBuilder: (context, i) => Padding(
           padding: EdgeInsets.only(bottom: context.rs(14)),
-          child: _ComplaintCard(
+          child: _ComplaintRow(
             complaint: items[i],
             lang: lang,
-            replyController: _replyCtrl(items[i].guid),
-            replyBusy: _replyBusyGuid == items[i].guid,
-            onReply: () => _sendReply(items[i]),
+            onTap: () => Navigator.of(context, rootNavigator: true).push<void>(
+              MaterialPageRoute<void>(
+                builder: (_) => ComplaintTicketPage(
+                  complaint: items[i],
+                  userId: _userId,
+                  phone: _phone,
+                ),
+              ),
+            ).then((_) {
+              if (mounted) _load(silent: true);
+            }),
           ),
         ).animate(delay: (35 * (i % 5)).ms).fadeIn(duration: 240.ms),
       ),
@@ -216,220 +200,669 @@ final class _TrackerSheetBodyState extends State<_TrackerSheetBody> {
   }
 }
 
-final class _ComplaintCard extends StatelessWidget {
-  const _ComplaintCard({
+String _typeLabel(AppLocalizations t, String type) => switch (type) {
+  'Sales' => t.cmpTypeSales,
+  'SpareParts' => t.cmpTypeParts,
+  'Maintenance' => t.cmpTypeMaintenance,
+  _ => t.cmpTypeOther,
+};
+
+/// «الأحد 18 أكتوبر، 9:12 ص» — Western digits like the rest of the app
+/// (intl's `ar` would print Arabic-Indic ones).
+String complaintStamp(DateTime d, String lang) {
+  final l = d.toLocal();
+  if (lang != 'ar') return formatDate(l, DatePatterns.stamp, lang);
+  final h = l.hour % 12 == 0 ? 12 : l.hour % 12;
+  final m = l.minute.toString().padLeft(2, '0');
+  return '${formatDate(l, DatePatterns.weekday, 'ar')} ${l.day} '
+      '${formatDate(l, DatePatterns.month, 'ar')}، $h:$m ${l.hour < 12 ? 'ص' : 'م'}';
+}
+
+/// Whether the ticket page shows «المحادثة»: only when the thread holds a
+/// message beyond the latest staff reply (already in «رد الفرع») — the
+/// complaint text alone is not repeated as a conversation.
+bool complaintHasThread(List<ComplaintEvent> events, ComplaintEvent? lastReply) =>
+    events.any((e) => !identical(e, lastReply));
+
+/// The pending-resolution caption (FeatureFlags.complaintEscalation):
+/// «متوقع قبل الإثنين 19 أكتوبر، 5:00 م» from `expectedResolutionAt`, else
+/// «متوقع خلال يوم عمل» from `slaBusinessDays`; null when neither is sent.
+String? complaintExpectation(AppLocalizations t, Complaint c, String lang) {
+  if (c.expectedResolutionAt != null) {
+    return t.cmpExpectedBy(complaintStamp(c.expectedResolutionAt!, lang));
+  }
+  final d = c.slaBusinessDays;
+  return d != null && d > 0 ? t.cmpExpectedWithin(d) : null;
+}
+
+/// One ticket in the tracker list (board Complaints → ComplaintTracker):
+/// ticket number, title, status chip; opens [ComplaintTicketPage].
+final class _ComplaintRow extends StatelessWidget {
+  const _ComplaintRow({
     required this.complaint,
     required this.lang,
-    required this.replyController,
-    required this.replyBusy,
-    required this.onReply,
+    required this.onTap,
   });
 
   final Complaint complaint;
   final String lang;
-  final TextEditingController replyController;
-  final bool replyBusy;
-  final VoidCallback onReply;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final c = complaint;
-
     final statusLabel = switch (c.status) {
       'Solved' => t.cmpStatusSolved,
       'Updated' => t.cmpStatusUpdated,
       _ => t.cmpStatusNew,
     };
-    // New = neutral, Updated = brand/progress, Solved = green.
     final statusColor = switch (c.status) {
-      'Solved' => _kSolvedGreen,
+      'Solved' => scheme.onSurface,
       'Updated' => scheme.primary,
-      _ => scheme.onSurface.withValues(alpha: 0.6),
+      _ => scheme.onSurfaceVariant,
     };
-    final typeIcon = switch (c.complaintType) {
-      'Sales' => Icons.directions_car_filled_outlined,
-      'SpareParts' => Icons.settings_suggest_outlined,
-      'Maintenance' => Icons.build_outlined,
-      _ => Icons.support_agent_rounded,
-    };
-    final created = c.createdDate == null
-        ? ''
-        : DateFormat('d MMM yyyy', lang).format(c.createdDate!.toLocal());
+    return Semantics(
+      button: true,
+      hint: t.cmpOpenTicket,
+      child: DecoratedBox(
+        decoration: softCardDecoration(context, radius: 20),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: Corners.card,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _TicketNo(no: c.ticketNo),
+                        const SizedBox(height: 4),
+                        Text(
+                          (c.subject ?? '').trim().isNotEmpty
+                              ? c.subject!.trim()
+                              : _typeLabel(t, c.complaintType),
+                          style: const TextStyle(
+                            fontSize: TypeScale.bodyLarge,
+                            height: 1.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        if (c.createdDate != null)
+                          Text(
+                            complaintStamp(c.createdDate!, lang),
+                            style: TextStyle(
+                              fontSize: TypeScale.small,
+                              height: 1.5,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  // Status: text in a tinted capsule (never colour alone).
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: statusColor.withValues(alpha: 0.1),
+                      borderRadius: Corners.pill,
+                    ),
+                    child: Text(
+                      statusLabel,
+                      style: TextStyle(
+                        fontSize: TypeScale.small,
+                        fontWeight: FontWeight.w700,
+                        color: statusColor,
+                      ),
+                    ),
+                  ),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
-    // Belt and braces with the backend dedupe: hide the customer's first
-    // event when it just repeats the complaint body.
+/// «رقم التذكرة C-20418» — the label in Arabic, the number isolated LTR.
+final class _TicketNo extends StatelessWidget {
+  const _TicketNo({required this.no, this.copyable = false});
+
+  final String no;
+
+  /// The ticket page: the shared copy button; the list card (whose tap
+  /// opens the ticket) copies on long-press.
+  final bool copyable;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    if (copyable && no.trim().isNotEmpty) {
+      return CopyableValue(
+        label: t.cpyTicketNo,
+        value: no,
+        showLabel: false,
+        leading: t.cmpTicketLabel,
+        style: TextStyle(
+          fontSize: TypeScale.small,
+          height: 1.5,
+          fontWeight: FontWeight.w400,
+          color: muted,
+        ),
+      );
+    }
+    return LongPressCopy(
+      label: t.cpyTicketNo,
+      value: no,
+      child: Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(text: '${t.cmpTicketLabel} '),
+            TextSpan(text: '\u2066$no\u2069'),
+          ],
+        ),
+        style: TextStyle(fontSize: TypeScale.small, height: 1.5, color: muted),
+      ),
+    );
+  }
+}
+
+/// One step of the ticket timeline.
+enum _StepState { done, current, pending }
+
+/// Board ComplaintTracker: one ticket as a page — the ticket card (number,
+/// title, context line), a vertical timeline built only from what the
+/// backend sends (created → staff reply/updated → solved; the board's
+/// «مع مدير الفرع» assignee step has no field yet and is not shown), the
+/// latest branch reply, the message thread, and a sticky «رد على الفرع»
+/// while the ticket is waiting for the customer.
+final class ComplaintTicketPage extends StatefulWidget {
+  const ComplaintTicketPage({
+    super.key,
+    required this.complaint,
+    this.userId,
+    this.phone,
+  });
+
+  final Complaint complaint;
+  final int? userId;
+  final String? phone;
+
+  @override
+  State<ComplaintTicketPage> createState() => _ComplaintTicketPageState();
+}
+
+final class _ComplaintTicketPageState extends State<ComplaintTicketPage> {
+  late Complaint _c = widget.complaint;
+  final _reply = TextEditingController();
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _reply.dispose();
+    super.dispose();
+  }
+
+  Future<void> _refresh() async {
+    final list = await ComplaintsRepository(
+      sl<ApiClient>(),
+    ).myComplaints(userId: widget.userId, phone: widget.phone);
+    if (!mounted || list == null) return;
+    final fresh = list.where((x) => x.guid == _c.guid);
+    if (fresh.isNotEmpty) setState(() => _c = fresh.first);
+  }
+
+  Future<bool> _send() async {
+    final t = AppLocalizations.of(context);
+    final message = _reply.text.trim();
+    if (message.isEmpty || _busy) return false;
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await ComplaintsRepository(sl<ApiClient>()).reply(
+      guid: _c.guid,
+      webUserId: widget.userId,
+      phone: widget.phone,
+      message: message,
+    );
+    if (!mounted) return false;
+    setState(() => _busy = false);
+    if (ok) {
+      _reply.clear();
+      await _refresh();
+    } else {
+      messenger.showSnackBar(SnackBar(content: Text(t.offersSubmitFailed)));
+    }
+    return ok;
+  }
+
+  /// «رد على الفرع» → a small composer sheet over the ticket.
+  Future<void> _compose() async {
+    final t = AppLocalizations.of(context);
+    await showAppModalSheet<void>(
+      context,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      builder: (sheet) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          0,
+          20,
+          20 + MediaQuery.viewInsetsOf(sheet).bottom,
+        ),
+        child: StatefulBuilder(
+          builder: (sheet, setSheet) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SheetHandle(),
+              const SizedBox(height: 8),
+              Text(
+                t.cmpReplyToBranch,
+                style: const TextStyle(
+                  fontSize: TypeScale.title,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _reply,
+                autofocus: true,
+                minLines: 3,
+                maxLines: 6,
+                decoration: InputDecoration(hintText: t.cmpReplyHint),
+              ),
+              const SizedBox(height: 14),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                ),
+                onPressed: _busy
+                    ? null
+                    : () async {
+                        setSheet(() {});
+                        final nav = Navigator.of(sheet);
+                        final ok = await _send();
+                        if (ok && nav.mounted) nav.pop();
+                      },
+                child: Text(t.cmpReplySend),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final lang = context.watch<LocaleCubit>().state.languageCode;
+    final c = _c;
+    final muted = scheme.onSurfaceVariant;
+
+    // Hide the customer's first event when it just repeats the body.
     final events = <ComplaintEvent>[];
     var skippedEcho = false;
     for (final e in c.events) {
-      if (!skippedEcho &&
-          !e.isStaff &&
-          (e.note ?? '').trim() == c.body.trim()) {
+      if (!skippedEcho && !e.isStaff && (e.note ?? '').trim() == c.body.trim()) {
         skippedEcho = true;
         continue;
       }
       events.add(e);
     }
+    final staff = [
+      for (final e in events)
+        if (e.isStaff && (e.note ?? '').trim().isNotEmpty) e,
+    ];
+    final lastReply = staff.isEmpty ? null : staff.last;
+    // Board ComplaintTracker: no thread when it would only repeat the
+    // complaint and the reply already shown in «رد الفرع»; the complaint's
+    // photos then sit on the ticket card.
+    final showThread = complaintHasThread(events, lastReply);
+    final firstReplyAt = staff.isEmpty ? null : staff.first.createdAt;
 
-    return Container(
-      padding: EdgeInsets.all(context.rs(14)),
-      decoration: softCardDecoration(context, radius: 18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // ── Header: type icon, ticket + department • date, status chip ──
-          Row(children: [
-            Container(
-              width: context.rs(34),
-              height: context.rs(34),
-              decoration: BoxDecoration(
-                color: scheme.primary.withValues(alpha: 0.09),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(typeIcon, size: 16, color: scheme.primary),
+    // FeatureFlags.complaintEscalation: the board's «مع مدير الفرع» step
+    // (only once the ticket carries `assignedAt`) and the expected-
+    // resolution caption. Off → exactly the three backend steps.
+    final escalated =
+        FeatureSwitches.complaintEscalation && c.assignedAt != null;
+    final expectation =
+        FeatureSwitches.complaintEscalation && c.status != 'Solved'
+        ? complaintExpectation(t, c, lang)
+        : null;
+
+    // Timeline from the backend statuses: New → Updated → Solved.
+    final steps = <(String, String?, _StepState)>[
+      (
+        t.cmpTlReceived,
+        c.createdDate == null ? null : complaintStamp(c.createdDate!, lang),
+        c.status == 'New' && !escalated
+            ? _StepState.current
+            : _StepState.done,
+      ),
+      if (escalated)
+        (
+          t.cmpTlWith(c.assigneeRole(lang) ?? t.cmpBranchManager),
+          complaintStamp(c.assignedAt!, lang),
+          c.status == 'New' ? _StepState.current : _StepState.done,
+        ),
+      (
+        t.cmpTlResolve,
+        expectation ??
+        switch (c.status) {
+          'Updated' || 'Solved' =>
+            (firstReplyAt ?? c.updatedDate) == null
+                ? null
+                : complaintStamp((firstReplyAt ?? c.updatedDate)!, lang),
+          _ => null,
+        },
+        switch (c.status) {
+          'Updated' => _StepState.current,
+          'Solved' => _StepState.done,
+          _ => _StepState.pending,
+        },
+      ),
+      (
+        t.cmpTlClose,
+        c.status == 'Solved' && c.solvedDate != null
+            ? complaintStamp(c.solvedDate!, lang)
+            : null,
+        c.status == 'Solved' ? _StepState.done : _StepState.pending,
+      ),
+    ];
+
+    Widget dot(_StepState s) => Container(
+      width: 14,
+      height: 14,
+      margin: const EdgeInsets.only(top: 4),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: switch (s) {
+          _StepState.done => scheme.onSurface,
+          _StepState.current => scheme.primary,
+          _StepState.pending => Colors.transparent,
+        },
+        border: s == _StepState.pending
+            ? Border.all(color: scheme.outline, width: 2)
+            : null,
+        boxShadow: s == _StepState.current
+            ? [
+                BoxShadow(
+                  color: scheme.primary.withValues(alpha: 0.12),
+                  spreadRadius: 4,
+                ),
+              ]
+            : null,
+      ),
+    );
+
+    Widget card(Widget child, {EdgeInsets? padding}) => Container(
+      padding: padding ?? const EdgeInsets.all(16),
+      decoration: softCardDecoration(context, radius: 20),
+      child: child,
+    );
+
+    final context2 = [
+      _typeLabel(t, c.complaintType),
+      c.department.trim(),
+    ].where((s) => s.isNotEmpty).join(' · ');
+
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            BackHeader(
+              title: t.cmpTrackOne,
+              onBack: () => Navigator.of(context).maybePop(),
             ),
-            SizedBox(width: context.rs(10)),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(c.ticketNo,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textDirection: TextDirection.ltr,
-                      textAlign: TextAlign.start,
-                      style: TextStyle(
-                          fontSize: context.rf(12.5),
-                          fontWeight: FontWeight.w800)),
-                  SizedBox(height: context.rs(2)),
-                  Text(
-                    [c.department, created]
-                        .where((s) => s.isNotEmpty)
-                        .join(' • '),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontSize: context.rf(9.5),
-                        color: scheme.onSurface.withValues(alpha: 0.5)),
-                  ),
-                ],
-              ),
-            ),
-            SizedBox(width: context.rs(8)),
-            Container(
-              padding: EdgeInsets.symmetric(
-                  horizontal: context.rs(9), vertical: context.rs(4)),
-              decoration: BoxDecoration(
-                color: statusColor.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Text(statusLabel,
-                  style: TextStyle(
-                      fontSize: context.rf(9),
-                      fontWeight: FontWeight.w800,
-                      color: statusColor)),
-            ),
-          ]),
-          SizedBox(height: context.rs(14)),
-
-          // ── 3-step stage timeline (same visual as service tracking) ──
-          StageBar(
-            labels: [t.cmpStageReceived, t.cmpStageUpdated, t.cmpStageSolved],
-            activeIndex: c.stageIndex,
-          ),
-          SizedBox(height: context.rs(14)),
-
-          // ── Complaint text ──
-          if ((c.subject ?? '').isNotEmpty) ...[
-            Text(c.subject!,
-                style: TextStyle(
-                    fontSize: context.rf(12.5), fontWeight: FontWeight.w800)),
-            SizedBox(height: context.rs(4)),
-          ],
-          Text(t.cmpBodyText,
-              style: TextStyle(
-                  fontSize: context.rf(10),
-                  fontWeight: FontWeight.w700,
-                  color: scheme.onSurface.withValues(alpha: 0.5))),
-          SizedBox(height: context.rs(3)),
-          Text(c.body,
-              style: TextStyle(fontSize: context.rf(12), height: 1.55)),
-
-          // ── Complaint attachments ──
-          if (c.attachments.isNotEmpty) ...[
-            SizedBox(height: context.rs(10)),
-            _ThumbRow(urls: c.attachments, size: 56),
-          ],
-
-          // ── Conversation thread ──
-          if (events.isNotEmpty) ...[
-            SizedBox(height: context.rs(14)),
-            Text(t.cmpConversation,
-                style: TextStyle(
-                    fontSize: context.rf(12.5), fontWeight: FontWeight.w800)),
-            SizedBox(height: context.rs(8)),
-            for (final e in events)
-              Padding(
-                padding: EdgeInsets.only(bottom: context.rs(8)),
-                child: _EventBubble(event: e, lang: lang),
-              ),
-          ],
-
-          // ── Reply — only while the staff asked for customer input ──
-          if (c.canReply) ...[
-            SizedBox(height: context.rs(10)),
-            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Expanded(
-                child: TextField(
-                  controller: replyController,
-                  minLines: 1,
-                  maxLines: 3,
-                  enabled: !replyBusy,
-                  decoration: InputDecoration(
-                    hintText: t.cmpReplyHint,
-                    isDense: true,
-                    filled: true,
-                    fillColor: scheme.onSurface.withValues(alpha: 0.05),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide.none,
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 12),
-                  ),
-                ),
-              ),
-              SizedBox(width: context.rs(8)),
-              SizedBox(
-                width: 44,
-                height: 44,
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    shape: const CircleBorder(),
-                  ),
-                  onPressed: replyBusy ? null : onReply,
-                  child: replyBusy
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2.2))
-                      : Tooltip(
-                          message: t.cmpReplySend,
-                          // The send glyph points "forward" — mirror it in RTL.
-                          child: Transform.flip(
-                            flipX: Directionality.of(context) ==
-                                TextDirection.rtl,
-                            child:
-                                const Icon(Icons.send_rounded, size: 18),
+              child: RefreshIndicator(
+                onRefresh: _refresh,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
+                  children: [
+                    // Ticket: number, title, context line (8px apart).
+                    card(
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _TicketNo(no: c.ticketNo, copyable: true),
+                          const SizedBox(height: 8),
+                          Text(
+                            (c.subject ?? '').trim().isNotEmpty
+                                ? c.subject!.trim()
+                                : _typeLabel(t, c.complaintType),
+                            style: const TextStyle(
+                              fontSize: TypeScale.title,
+                              height: 1.45,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
+                          if (context2.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              context2,
+                              style: TextStyle(
+                                fontSize: TypeScale.small,
+                                height: 1.5,
+                                color: muted,
+                              ),
+                            ),
+                          ],
+                          // Without the «المحادثة» thread the customer's own
+                          // text would be nowhere on the page: keep it here.
+                          if (!showThread && c.body.trim().isNotEmpty) ...[
+                            const SizedBox(height: 10),
+                            Text(
+                              c.body.trim(),
+                              style: const TextStyle(fontSize: TypeScale.body, height: 1.6),
+                            ),
+                          ],
+                          if (!showThread && c.attachments.isNotEmpty) ...[
+                            const SizedBox(height: 10),
+                            _ThumbRow(urls: c.attachments, size: 56),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    // Timeline: 14px dots (ink done, brand + ring current,
+                    // hollow pending) — state also in the label weight.
+                    card(
+                      Column(
+                        children: [
+                          for (final (label, stamp, state) in steps)
+                            Semantics(
+                              container: true,
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minHeight: 52,
+                                ),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    dot(state),
+                                    const SizedBox(width: 14),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            label,
+                                            style: TextStyle(
+                                              fontSize: TypeScale.label,
+                                              height: 1.5,
+                                              fontWeight: FontWeight.w700,
+                                              color:
+                                                  state == _StepState.pending
+                                                  ? muted
+                                                  : scheme.onSurface,
+                                            ),
+                                          ),
+                                          if (stamp != null)
+                                            Text(
+                                              stamp,
+                                              style: TextStyle(
+                                                fontSize: TypeScale.small,
+                                                height: 1.5,
+                                                color: muted,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                    ),
+                    if (lastReply != null) ...[
+                      const SizedBox(height: 14),
+                      card(
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              t.cmpBranchReply,
+                              style: const TextStyle(
+                                fontSize: TypeScale.label,
+                                height: 1.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              lastReply.note!.trim(),
+                              style: const TextStyle(
+                                fontSize: TypeScale.bodyLarge,
+                                height: 1.65,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              // FeatureFlags.complaintEscalation: the
+                              // author «سلطان · مدير فرع الخبر» when sent.
+                              (FeatureSwitches.complaintEscalation
+                                      ? lastReply.author(lang)
+                                      : null) ??
+                                  [
+                                    t.cmpStaff,
+                                    if (lastReply.createdAt != null)
+                                      complaintStamp(
+                                        lastReply.createdAt!,
+                                        lang,
+                                      ),
+                                  ].join(' · '),
+                              style: TextStyle(
+                                fontSize: TypeScale.small,
+                                height: 1.5,
+                                color: muted,
+                              ),
+                            ),
+                            if (lastReply.attachments.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              _ThumbRow(
+                                urls: lastReply.attachments,
+                                size: 56,
+                              ),
+                            ],
+                          ],
                         ),
+                      ),
+                    ],
+                    // The whole thread: the complaint itself, then every
+                    // message.
+                    if (showThread) ...[
+                    const SizedBox(height: 22),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Text(
+                        t.cmpConversation,
+                        style: const TextStyle(
+                          fontSize: TypeScale.title,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    _EventBubble(
+                      event: ComplaintEvent(
+                        authorType: 'Customer',
+                        note: c.body,
+                        createdAt: c.createdDate,
+                        attachments: c.attachments,
+                      ),
+                      lang: lang,
+                    ),
+                    for (final e in events) ...[
+                      const SizedBox(height: 8),
+                      _EventBubble(event: e, lang: lang),
+                    ],
+                    ],
+                  ],
                 ),
               ),
-            ]),
+            ),
+            if (c.canReply)
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: scheme.surface.withValues(alpha: 0.86),
+                  border: Border(top: BorderSide(color: scheme.outline)),
+                ),
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    12,
+                    16,
+                    math.max(MediaQuery.viewPaddingOf(context).bottom, 34),
+                  ),
+                  // Board `.btn.btn-s`: white, line border, 17px bold.
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52),
+                      backgroundColor: scheme.surface,
+                      foregroundColor: scheme.onSurface,
+                      side: BorderSide(color: scheme.outline),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: Corners.control,
+                      ),
+                      textStyle: const TextStyle(
+                        fontFamily: kAppFontFamily,
+                        fontSize: TypeScale.title,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    onPressed: _busy ? null : _compose,
+                    child: Text(t.cmpReplyToBranch),
+                  ),
+                ),
+              ),
           ],
-        ],
+        ),
       ),
     );
   }
@@ -447,9 +880,8 @@ final class _EventBubble extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final e = event;
     final staff = e.isStaff;
-    final when = e.createdAt == null
-        ? ''
-        : DateFormat('d MMM yyyy • HH:mm', lang).format(e.createdAt!.toLocal());
+    // Western digits like the rest of the tracker («الأحد 18 أكتوبر، 9:12 ص»).
+    final when = e.createdAt == null ? '' : complaintStamp(e.createdAt!, lang);
 
     return Align(
       // Staff start-aligned, customer end-aligned — RTL flips naturally.
@@ -463,7 +895,7 @@ final class _EventBubble extends StatelessWidget {
           decoration: BoxDecoration(
             color: staff
                 ? scheme.onSurface.withValues(alpha: 0.05)
-                : scheme.primary.withValues(alpha: 0.08),
+                : scheme.surfaceContainerHighest,
             borderRadius: BorderRadiusDirectional.only(
               topStart: const Radius.circular(14),
               topEnd: const Radius.circular(14),
@@ -474,32 +906,40 @@ final class _EventBubble extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(
-                  staff ? Icons.headset_mic_rounded : Icons.person_rounded,
-                  size: 13,
-                  color: staff
-                      ? scheme.onSurface.withValues(alpha: 0.55)
-                      : scheme.primary,
-                ),
-                SizedBox(width: context.rs(5)),
-                Text(
-                  staff ? t.cmpStaff : t.cmpYou,
-                  style: TextStyle(
-                      fontSize: context.rf(9.5),
-                      fontWeight: FontWeight.w800,
+              // Author + stamp; the stamp wraps under the author when the
+              // bubble is narrow (large text) instead of overflowing.
+              Wrap(
+                spacing: context.rs(7),
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(
+                      staff ? Icons.headset_mic_rounded : Icons.person_rounded,
+                      size: 13,
                       color: staff
-                          ? scheme.onSurface.withValues(alpha: 0.65)
-                          : scheme.primary),
-                ),
-                if (when.isNotEmpty) ...[
-                  SizedBox(width: context.rs(7)),
-                  Text(when,
-                      style: TextStyle(
-                          fontSize: context.rf(8.5),
-                          color: scheme.onSurface.withValues(alpha: 0.4))),
+                          ? scheme.onSurfaceVariant
+                          : scheme.primary,
+                    ),
+                    SizedBox(width: context.rs(5)),
+                    Flexible(
+                      child: Text(
+                        staff ? t.cmpStaff : t.cmpYou,
+                        style: TextStyle(
+                            fontSize: context.rf(9.5),
+                            fontWeight: FontWeight.w700,
+                            color: staff
+                                ? scheme.onSurfaceVariant
+                                : scheme.primary),
+                      ),
+                    ),
+                  ]),
+                  if (when.isNotEmpty)
+                    Text(when,
+                        style: TextStyle(
+                            fontSize: context.rf(8.5),
+                            color: scheme.onSurfaceVariant)),
                 ],
-              ]),
+              ),
               if ((e.note ?? '').trim().isNotEmpty) ...[
                 SizedBox(height: context.rs(5)),
                 Text(e.note!.trim(),
@@ -527,78 +967,45 @@ final class _ThumbRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Wrap(
       spacing: context.rs(7),
       runSpacing: context.rs(7),
       children: [
-        for (final url in urls)
-          InkWell(
-            borderRadius: BorderRadius.circular(12),
+        for (final (i, url) in urls.indexed)
+          Semantics(
+            button: true,
+            label: urls.length > 1
+                ? AppLocalizations.of(context).cmpPhotoOf(i + 1, urls.length)
+                : AppLocalizations.of(context).cmpPhoto,
+            excludeSemantics: true,
+            child: InkWell(
+            borderRadius: Corners.control,
             onTap: () => _openViewer(context, url),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Image.network(
-                url,
-                width: context.rs(size),
-                height: context.rs(size),
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => Container(
-                  width: context.rs(size),
-                  height: context.rs(size),
-                  color: scheme.onSurface.withValues(alpha: 0.06),
-                  child: Icon(Icons.broken_image_outlined,
-                      size: 16,
-                      color: scheme.onSurface.withValues(alpha: 0.35)),
-                ),
+            child: SizedBox.square(
+              dimension: context.rs(size),
+              child: AppMedia(
+                kind: MediaKind.photo,
+                url: url,
+                framed: true,
+                decodeWidth: context.rs(size),
               ),
             ),
+          ),
           ),
       ],
     );
   }
 
-  static void _openViewer(BuildContext context, String url) {
-    showDialog<void>(
-      context: context,
-      useRootNavigator: true,
-      barrierColor: Colors.black.withValues(alpha: 0.94),
-      builder: (context) => Stack(children: [
-        Positioned.fill(
-          child: GestureDetector(
-            onTap: () => Navigator.of(context).pop(),
-            child: InteractiveViewer(
-              maxScale: 4,
-              child: Center(
-                child: Image.network(url, fit: BoxFit.contain),
-              ),
-            ),
-          ),
-        ),
-        PositionedDirectional(
-          top: 0,
-          end: 0,
-          child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Material(
-                color: Colors.white.withValues(alpha: 0.14),
-                shape: const CircleBorder(),
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: () => Navigator.of(context).pop(),
-                  child: const SizedBox(
-                    width: 44,
-                    height: 44,
-                    child: Icon(Icons.close_rounded,
-                        size: 20, color: Colors.white),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ]),
+  /// Mockup ComplaintPhoto: shared dark viewer with «صورة مرفقة · n من m»
+  /// and the pinch / tap-to-close hint.
+  void _openViewer(BuildContext context, String url) {
+    final t = AppLocalizations.of(context);
+    showPhotoViewer(
+      context,
+      mediaProvider(url, optimize: false)!,
+      caption: urls.length > 1
+          ? t.cmpPhotoOf(urls.indexOf(url) + 1, urls.length)
+          : t.cmpPhoto,
     );
   }
 }

@@ -1,4 +1,31 @@
+import 'key_specs.dart' show splitSpecLine;
 import 'vehicle_models.dart';
+
+/// Display tidy-up of a spec text as the server sends it (no figure is
+/// changed): «اسطوانات» → «أسطوانات», «4-اسطوانات» / «3 -اسطوانات» →
+/// «4 أسطوانات», the RPM abbreviation «د.د» → «دورة/دقيقة», and with
+/// [isolate] a numeric range («6500 - 6600») kept left-to-right so it
+/// never reads reversed in an Arabic line.
+String tidySpecText(String v, {bool isolate = true}) {
+  var s = v.replaceAll('اسطوان', 'أسطوان');
+  s = s.replaceAllMapped(
+    RegExp(r'(\d)\s*-\s*(أسطوان)'),
+    (m) => '${m[1]}\u00A0${m[2]}',
+  );
+  s = s.replaceAll(RegExp(r'(?<!\S)د\.د(?!\S)'), 'دورة/دقيقة');
+  // «2.5لتر» → «2.5 لتر»: a figure glued to its Arabic unit gets a space.
+  s = s.replaceAllMapped(
+    RegExp(r'(\d)([\u0621-\u064A])'),
+    (m) => '${m[1]} ${m[2]}',
+  );
+  if (isolate) {
+    s = s.replaceAllMapped(
+      RegExp(r'\d[\d,.]*\s*[-–]\s*\d[\d,.]*'),
+      (m) => '\u2066${m[0]}\u2069',
+    );
+  }
+  return s;
+}
 
 /// One spec line: label + value per trim slug ('✓' = plain checkmark row).
 final class SpecRow {
@@ -6,6 +33,12 @@ final class SpecRow {
 
   final String label;
   final Map<String, String> values; // trimSlug -> value
+
+  /// True when at least one of [trimSlugs] has this spec.
+  bool inAny(Iterable<String> trimSlugs) => trimSlugs.any((s) {
+    final v = values[s]?.trim();
+    return v != null && v.isNotEmpty && v != '—';
+  });
 
   /// True when the selected trims don't all share the same value.
   bool differsAcross(Iterable<String> trimSlugs) {
@@ -43,16 +76,13 @@ List<SpecSection> buildSpecsMatrix(List<EquipmentRow> equipments, String lang) {
       line = line.trim();
       if (line.isEmpty) continue;
 
-      final ci = line.indexOf(':');
-      String label;
-      String value;
-      if (ci > 0 && ci < line.length - 1) {
-        label = line.substring(0, ci).trim();
-        value = line.substring(ci + 1).trim();
-      } else {
-        label = line.replaceAll(':', '').trim();
-        value = '✓';
-      }
+      // «label: value», «label figure» (torque, power — the server's own
+      // figure, shown as written) or a feature line (✓).
+      final split = splitSpecLine(line);
+      final label = split.value.isEmpty
+          ? split.label
+          : tidySpecText(split.label);
+      final value = split.value.isEmpty ? '✓' : tidySpecText(split.value);
       if (label.isEmpty || label.length > 80) continue;
 
       final bucket = sections.putIfAbsent(sec, () {

@@ -1,10 +1,13 @@
 import 'package:dio/dio.dart';
 
+import '../../../core/config/debug_shortcuts.dart';
 import '../../../core/constants/api_paths.dart';
-import '../../../core/di/injector.dart' show appBrandId;
+import '../../../core/di/injector.dart' show appBrandId, sl;
 import '../../../core/network/api_client.dart';
+import '../../../core/network/load_failure.dart';
 import '../../../core/storage/local_store.dart';
 import '../../../core/utils/crypto.dart';
+import '../../settings/bloc/locale_cubit.dart';
 import '../domain/app_user.dart';
 
 /// Access-type detection — a 1:1 port of the website AuthPopup's
@@ -37,8 +40,17 @@ DetectedAccess? detectAccessType(String raw) {
 }
 
 final class OtpSent {
-  const OtpSent({required this.ok, this.maskedPhone, this.devOtp});
+  const OtpSent({
+    required this.ok,
+    this.maskedPhone,
+    this.devOtp,
+    this.failure,
+  });
   final bool ok;
+
+  /// The request never got an answer (r31 #28): «no connection», never
+  /// «no account — sign up».
+  final LoadFailure? failure;
   final String? maskedPhone;
   final String? devOtp; // echoed by the backend in Development only
 }
@@ -85,9 +97,11 @@ final class AuthRepository {
         await _store.setUser(user.toJson());
         return user;
       }
+      // A 4xx answer: wrong credentials.
       return null;
-    } on DioException {
-      return null;
+    } on DioException catch (e) {
+      // No answer / 5xx: «no connection», never «wrong password» (r31 #28).
+      throw LoadFailure.fromDio(e);
     }
   }
 
@@ -95,20 +109,27 @@ final class AuthRepository {
     try {
       final res = await _api.post<Map<String, dynamic>>(
         ApiPaths.otpRequest,
-        // brand picks the SMS sender name server-side (1 Toyota, 2 Lexus).
-        body: {'accessType': accessType, 'access': access, 'brand': appBrandId},
+        // brand picks the SMS sender name server-side (1 Toyota, 2 Lexus);
+        // lang writes the SMS in the app's language (34_App_OtpSmsLang).
+        body: {
+          'accessType': accessType,
+          'access': access,
+          'brand': appBrandId,
+          'lang': sl<LocaleCubit>().state.languageCode,
+        },
       );
       final data = res.data;
       if (res.statusCode == 200 && data != null) {
         return OtpSent(
           ok: data['ok'] == true,
           maskedPhone: data['phone'] as String?,
-          devOtp: data['devOtp'] as String?,
+          // Development servers echo the code; release builds drop it.
+          devOtp: DebugShortcuts.debugOnly(data['devOtp'] as String?),
         );
       }
       return const OtpSent(ok: false);
-    } on DioException {
-      return const OtpSent(ok: false);
+    } on DioException catch (e) {
+      return OtpSent(ok: false, failure: LoadFailure.fromDio(e));
     }
   }
 
@@ -127,9 +148,11 @@ final class AuthRepository {
         await _store.setUser(user.toJson());
         return user;
       }
+      // A 4xx answer: wrong / expired code.
       return null;
-    } on DioException {
-      return null;
+    } on DioException catch (e) {
+      // No answer / 5xx: «no connection», never «wrong code» (r31 #28).
+      throw LoadFailure.fromDio(e);
     }
   }
 

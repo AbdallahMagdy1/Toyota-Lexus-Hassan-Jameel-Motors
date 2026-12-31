@@ -6,6 +6,8 @@ import '../../l10n/app_localizations.dart';
 import '../home/presentation/widgets/home_bits.dart';
 import 'complaint_submit_sheet.dart';
 import 'complaint_tracker_sheet.dart';
+import '../../shared/widgets/chat_bubble_icon.dart';
+import '../../core/design/tokens.dart';
 
 /// The complaints entry card embedded in the contact screen — the same
 /// cycle as the website's contact-page complaints: submit a complaint,
@@ -18,42 +20,28 @@ final class ComplaintsSection extends StatelessWidget {
     final t = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
 
+    // Mockup Contact: no section title — two single-line rows in one
+    // group («قدّم ملاحظة أو شكوى» / «تابع ملاحظاتك السابقة»).
     return Container(
-      padding: EdgeInsets.all(context.rs(16)),
+      clipBehavior: Clip.antiAlias,
       decoration: softCardDecoration(context, radius: 20),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(children: [
-            Container(
-              width: context.rs(42),
-              height: context.rs(42),
-              decoration: BoxDecoration(
-                color: scheme.primary.withValues(alpha: 0.08),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Icons.support_agent_rounded,
-                  size: 20, color: scheme.primary),
-            ),
-            SizedBox(width: context.rs(11)),
-            Expanded(
-              child: Text(t.cmpTitle,
-                  style: TextStyle(
-                      fontSize: context.rf(16), fontWeight: FontWeight.w800)),
-            ),
-          ]),
-          SizedBox(height: context.rs(12)),
           _ActionTile(
-            icon: Icons.edit_note_rounded,
-            title: t.cmpSubmit,
-            subtitle: t.cmpSubmitSub,
+            icon: HjIcons.chat,
+            title: t.cmpSubmitShort,
             onTap: () => showComplaintSubmitSheet(context),
           ),
-          SizedBox(height: context.rs(8)),
+          // The hairline starts under the text, past the icon tile.
+          Divider(
+            height: 1,
+            indent: context.rs(16) + 40 + context.rs(12),
+            endIndent: context.rs(16),
+            color: scheme.outlineVariant,
+          ),
           _ActionTile(
-            icon: Icons.fact_check_outlined,
-            title: t.cmpTrack,
-            subtitle: t.cmpTrackSub,
+            icon: Icons.format_list_bulleted_rounded,
+            title: t.cmpTrackShort,
             onTap: () => showComplaintTrackerSheet(context),
           ),
         ],
@@ -66,13 +54,11 @@ final class _ActionTile extends StatelessWidget {
   const _ActionTile({
     required this.icon,
     required this.title,
-    required this.subtitle,
     required this.onTap,
   });
 
   final IconData icon;
   final String title;
-  final String subtitle;
   final VoidCallback onTap;
 
   @override
@@ -82,52 +68,48 @@ final class _ActionTile extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
         onTap: onTap,
-        child: Ink(
-          padding: EdgeInsets.all(context.rs(12)),
-          decoration: BoxDecoration(
-            color: scheme.onSurface.withValues(alpha: 0.03),
-            borderRadius: BorderRadius.circular(14),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 60),
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: context.rs(16),
+              vertical: context.rs(10),
+            ),
+            child: Row(
+              children: [
+                // The Contact rows' soft icon tile (40 pt, 12 radius).
+                Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerHighest,
+                    borderRadius: Corners.control,
+                  ),
+                  child: HjIcon(icon, size: 20, color: scheme.onSurface),
+                ),
+                SizedBox(width: context.rs(12)),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: context.rf(TypeScale.body),
+                      height: 1.4,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                SizedBox(width: context.rs(6)),
+                Icon(
+                  // Auto-mirrors in RTL — no manual flip.
+                  Icons.chevron_right_rounded,
+                  size: IconSizes.m,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ],
+            ),
           ),
-          child: Row(children: [
-            Container(
-              width: context.rs(36),
-              height: context.rs(36),
-              decoration: BoxDecoration(
-                color: scheme.primary.withValues(alpha: 0.09),
-                borderRadius: BorderRadius.circular(11),
-              ),
-              child: Icon(icon, size: 18, color: scheme.primary),
-            ),
-            SizedBox(width: context.rs(11)),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title,
-                      style: TextStyle(
-                          fontSize: context.rf(13),
-                          fontWeight: FontWeight.w800)),
-                  SizedBox(height: context.rs(2)),
-                  Text(subtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontSize: context.rf(10.5),
-                          height: 1.4,
-                          color: scheme.onSurface.withValues(alpha: 0.55))),
-                ],
-              ),
-            ),
-            SizedBox(width: context.rs(6)),
-            Icon(
-              // Auto-mirrors in RTL — no manual flip.
-              Icons.chevron_right_rounded,
-              size: 20,
-              color: scheme.onSurface.withValues(alpha: 0.4),
-            ),
-          ]),
         ),
       ),
     );

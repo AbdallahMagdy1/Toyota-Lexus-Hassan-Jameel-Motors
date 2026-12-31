@@ -1,7 +1,9 @@
+import '../../../core/brand/brand_scope.dart';
 import 'package:dio/dio.dart';
 
 import '../../../core/constants/api_paths.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/network/load_failure.dart';
 import '../domain/coupon_models.dart';
 
 /// Coupon cycle — same endpoints/DTOs as the website's coupon components.
@@ -15,16 +17,32 @@ final class CouponsRepository {
   /// coupons for the brand (1 = Toyota, 2 = Lexus).
   Future<List<CouponBanner>> homeBanners({int? brand}) async {
     try {
-      final res = await _api.get<List<dynamic>>(
+      return await homeBannersOrThrow(brand: brand);
+    } on LoadFailure {
+      return const [];
+    }
+  }
+
+  /// [homeBanners] for «قسائمي»: a failed load throws [LoadFailure] so the
+  /// wallet shows error + retry, not «لا توجد قسائم» (r31 #28).
+  Future<List<CouponBanner>> homeBannersOrThrow({int? brand}) async {
+    try {
+      // dynamic: an error body is an object, not a list.
+      final res = await _api.get<dynamic>(
         ApiPaths.couponHomeBanners,
         query: {'brand': ?brand},
       );
-      return (res.data ?? [])
-          .whereType<Map<String, dynamic>>()
+      final failure = LoadFailure.fromStatus(res.statusCode);
+      if (failure != null) throw failure;
+      final data = res.data is List ? res.data as List<dynamic> : const [];
+      final rows = brand == null
+          ? data.whereType<Map<String, dynamic>>()
+          : scopeJsonList(data, brand == 2 ? 'lexus' : 'toyota');
+      return rows
           .map(CouponBanner.fromJson)
           .toList();
-    } on DioException {
-      return const [];
+    } on DioException catch (e) {
+      throw LoadFailure.fromDio(e);
     }
   }
 

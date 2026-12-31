@@ -7,6 +7,7 @@ import '../../core/di/injector.dart';
 import '../../features/auth/bloc/auth_bloc.dart';
 import '../../features/profile/bloc/avatar_cubit.dart';
 import '../../features/settings/bloc/locale_cubit.dart';
+import 'app_media.dart';
 
 /// The signed-in user's photo wherever it appears outside the profile screen
 /// (side menu header, home app bar). Falls back to the first letter of the
@@ -72,18 +73,16 @@ class _UserAvatarState extends State<UserAvatar> {
                       initial,
                       style: TextStyle(
                         fontSize: widget.size * 0.4,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: widget.foreground,
                       ),
                     ))
-              : Image.memory(
-                  photo,
-                  width: widget.size,
-                  height: widget.size,
-                  fit: BoxFit.cover,
-                  gaplessPlayback: true,
+              : AppMedia.image(
+                  kind: MediaKind.avatar,
+                  image: MemoryImage(photo),
+                  decodeWidth: widget.size,
                   // A corrupt blob must not take the whole header down.
-                  errorBuilder: (_, _, _) => Icon(Icons.person_rounded,
+                  fallback: Icon(Icons.person_rounded,
                       size: widget.size * 0.5, color: widget.foreground),
                 ),
         );

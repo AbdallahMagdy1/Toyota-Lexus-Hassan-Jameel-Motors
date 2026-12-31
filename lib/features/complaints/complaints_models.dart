@@ -18,7 +18,33 @@ final class Complaint {
     this.solvedDate,
     this.attachments = const [],
     this.events = const [],
+    this.assignedAt,
+    this.assigneeRoleAr,
+    this.assigneeRoleEn,
+    this.expectedResolutionAt,
+    this.slaBusinessDays,
   });
+
+  /// Planned (FeatureFlags.complaintEscalation): when the ticket was
+  /// escalated to a branch owner — the «مع مدير الفرع» step and its time.
+  final DateTime? assignedAt;
+
+  /// The owner's role («مدير الفرع»); the step reads «مع {role}».
+  final String? assigneeRoleAr;
+  final String? assigneeRoleEn;
+
+  /// Pending-resolution caption: «متوقع قبل …» or «متوقع خلال يوم عمل».
+  final DateTime? expectedResolutionAt;
+  final int? slaBusinessDays;
+
+  String? assigneeRole(String lang) {
+    final r = ((lang == 'ar' ? assigneeRoleAr : assigneeRoleEn) ??
+            assigneeRoleAr ??
+            assigneeRoleEn ??
+            '')
+        .trim();
+    return r.isEmpty ? null : r;
+  }
 
   final String guid;
   final String ticketNo; // e.g. CMP-000001
@@ -63,6 +89,15 @@ final class Complaint {
             .whereType<Map<String, dynamic>>()
             .map(ComplaintEvent.fromJson)
             .toList(),
+        assignedAt: DateTime.tryParse(json['assignedAt']?.toString() ?? ''),
+        assigneeRoleAr: json['assigneeRoleAr']?.toString(),
+        assigneeRoleEn: json['assigneeRoleEn']?.toString(),
+        expectedResolutionAt: DateTime.tryParse(
+          json['expectedResolutionAt']?.toString() ?? '',
+        ),
+        slaBusinessDays: json['slaBusinessDays'] is num
+            ? (json['slaBusinessDays'] as num).toInt()
+            : int.tryParse('${json['slaBusinessDays']}'),
       );
 }
 
@@ -74,7 +109,31 @@ final class ComplaintEvent {
     this.statusAfter,
     this.createdAt,
     this.attachments = const [],
+    this.authorNameAr,
+    this.authorNameEn,
+    this.authorRoleAr,
+    this.authorRoleEn,
   });
+
+  /// Planned (FeatureFlags.complaintEscalation): the staff author under
+  /// «رد الفرع» («سلطان · مدير فرع الخبر»).
+  final String? authorNameAr;
+  final String? authorNameEn;
+  final String? authorRoleAr;
+  final String? authorRoleEn;
+
+  /// «سلطان · مدير فرع الخبر»; null without a name.
+  String? author(String lang) {
+    String? pick(String? a, String? e) {
+      final v = ((lang == 'ar' ? a : e) ?? a ?? e ?? '').trim();
+      return v.isEmpty ? null : v;
+    }
+
+    final name = pick(authorNameAr, authorNameEn);
+    if (name == null) return null;
+    final role = pick(authorRoleAr, authorRoleEn);
+    return role == null ? name : '$name · $role';
+  }
 
   final String authorType; // Customer | Staff
   final String? note;
@@ -93,6 +152,10 @@ final class ComplaintEvent {
             .map((e) => e.toString())
             .where((s) => s.isNotEmpty)
             .toList(),
+        authorNameAr: json['authorNameAr']?.toString(),
+        authorNameEn: json['authorNameEn']?.toString(),
+        authorRoleAr: json['authorRoleAr']?.toString(),
+        authorRoleEn: json['authorRoleEn']?.toString(),
       );
 }
 

@@ -8,12 +8,21 @@ import '../../../settings/bloc/locale_cubit.dart';
 import '../../bloc/profile_cubit.dart';
 import '../../domain/profile_models.dart';
 import '../widgets/profile_bits.dart';
+import 'contact_data_sheet.dart';
 import 'delete_account_sheet.dart';
+import 'password_sheet.dart';
+import '../my_data_page.dart';
+import '../../../../core/design/tokens.dart';
 
-/// بياناتي — the website profile's personal-data tab as one sheet:
-/// Arabic/English names, gender, country → city, address, then account
-/// type + identity/CR. Save = update-profile then update-identity.
-void showMyDataSheet(BuildContext context, ProfileCubit cubit) {
+/// بياناتي — the board's simple page (see my_data_page.dart). The full
+/// website form below stays reachable from it («كل البيانات»).
+void showMyDataSheet(BuildContext context, ProfileCubit cubit) =>
+    showMyDataPage(context, cubit);
+
+/// The website profile's personal-data tab as one sheet: Arabic/English
+/// names, gender, country → city, address, then account type +
+/// identity/CR. Save = update-profile then update-identity.
+void showMyDataFullForm(BuildContext context, ProfileCubit cubit) {
   cubit.ensureLookups();
   showProfileSheet<void>(
     context,
@@ -199,6 +208,40 @@ final class _MyDataSheetState extends State<_MyDataSheet> {
           )
         else
           ..._form(t, lang, state),
+        // Mockup (بياناتي): contact details + password live here too.
+        SizedBox(height: context.rs(14)),
+        Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surface,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Column(children: [
+            for (final (i, (label, sub, open)) in [
+              (
+                t.pfContactData,
+                state.user?.phone ?? '',
+                () => showContactDataSheet(context, context.read<ProfileCubit>()),
+              ),
+              (
+                t.pfPassword,
+                '',
+                () => showPasswordSheet(context, context.read<ProfileCubit>()),
+              ),
+            ].indexed) ...[
+              if (i > 0) const Divider(height: 1),
+              ListTile(
+                title: Text(label,
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: sub.isEmpty
+                    ? null
+                    : Text(sub, textDirection: TextDirection.ltr),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: open,
+              ),
+            ],
+          ]),
+        ),
       ],
     );
   }
@@ -216,7 +259,7 @@ final class _MyDataSheetState extends State<_MyDataSheet> {
               start: 2, bottom: context.rs(8), top: context.rs(6)),
           child: Text(label,
               style: TextStyle(
-                  fontSize: context.rf(13.5), fontWeight: FontWeight.w800)),
+                  fontSize: context.rf(13.5), fontWeight: FontWeight.w700)),
         );
 
     Widget nameRow({
@@ -368,7 +411,7 @@ final class _MyDataSheetState extends State<_MyDataSheet> {
       padding: EdgeInsets.all(context.rs(13)),
       decoration: BoxDecoration(
         color: scheme.error.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: Corners.tile,
         border: Border.all(color: scheme.error.withValues(alpha: 0.35)),
       ),
       child: Column(
@@ -382,7 +425,7 @@ final class _MyDataSheetState extends State<_MyDataSheet> {
                 t.pfDeleteAccount,
                 style: TextStyle(
                     fontSize: context.rf(13.5),
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: scheme.error),
               ),
             ),
@@ -405,7 +448,6 @@ final class _MyDataSheetState extends State<_MyDataSheet> {
                 foregroundColor: scheme.error,
                 side: BorderSide(
                     color: scheme.error.withValues(alpha: 0.55)),
-                shape: const StadiumBorder(),
                 minimumSize: const Size.fromHeight(44),
               ),
               onPressed: _confirmDelete,
@@ -413,7 +455,7 @@ final class _MyDataSheetState extends State<_MyDataSheet> {
               label: Text(
                 t.pfDeleteAccount,
                 style: TextStyle(
-                    fontSize: context.rf(12.5), fontWeight: FontWeight.w800),
+                    fontSize: context.rf(12.5), fontWeight: FontWeight.w700),
               ),
             ),
           ),
@@ -424,50 +466,18 @@ final class _MyDataSheetState extends State<_MyDataSheet> {
 
   Future<void> _confirmDelete() async {
     final t = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
     final cubit = context.read<ProfileCubit>();
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Row(children: [
-          Icon(Icons.warning_amber_rounded, color: scheme.error, size: 22),
-          SizedBox(width: context.rs(8)),
-          Expanded(
-            child: Text(t.pfDeleteDialogTitle,
-                style: TextStyle(
-                    fontSize: context.rf(15.5),
-                    fontWeight: FontWeight.w800)),
-          ),
-        ]),
-        content: Text(
-          t.pfDeleteDialogBody,
-          style: TextStyle(fontSize: context.rf(12.5), height: 1.6),
-        ),
-        actionsPadding:
-            EdgeInsets.fromLTRB(context.rs(14), 0, context.rs(14), context.rs(12)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(t.pfCancel,
-                style: const TextStyle(fontWeight: FontWeight.w700)),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: scheme.error,
-              foregroundColor: Colors.white,
-              shape: const StadiumBorder(),
-            ),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(t.pfDeleteAccount,
-                style: const TextStyle(fontWeight: FontWeight.w800)),
-          ),
-        ],
-      ),
+    final sure = await showBoardConfirm(
+      context,
+      icon: Icons.warning_amber_rounded,
+      title: t.pfDeleteDialogTitle,
+      body: t.pfDeleteDialogBody,
+      cancel: t.pfCancel,
+      confirm: t.pfDeleteAccount,
+      destructive: true,
     );
-    if (!mounted || sure != true) return;
-    // Final safety: the existing destructive flow (type "حذف" to confirm).
+    if (!mounted || !sure) return;
+    // Final step: the DeleteAccount page (consent + permanent delete).
     showDeleteAccountSheet(context, cubit);
   }
 }

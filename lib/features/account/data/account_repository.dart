@@ -3,10 +3,13 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/network/data_freshness.dart';
 import '../../../core/constants/api_paths.dart';
 import '../../../core/di/injector.dart' show appBrand;
 import '../../../core/network/api_client.dart';
+import '../../../core/network/load_failure.dart';
 import '../domain/account_models.dart';
+import '../domain/pm_schedule.dart';
 
 /// Brand pass over garage rows — mirrors the server's FilterGarageByBrand
 /// so pre-update caches and not-yet-redeployed servers can never surface a
@@ -56,6 +59,9 @@ final class AccountRepository {
 
   HomeState? cachedHome(int userId) => _memo[userId];
 
+  /// Sign-out: forget every in-memory home.
+  static void clearMemory() => _memo.clear();
+
   /// Disk copy of the last home payload — makes the very first paint after
   /// a cold app start instant (the network refresh continues behind it).
   Future<HomeState?> cachedHomeDisk(int userId) async {
@@ -65,6 +71,11 @@ final class AccountRepository {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString('home_state_$userId');
       if (raw == null) return null;
+      // «آخر تحديث» for the offline banner (r31 #29).
+      final at = DateTime.tryParse(
+        prefs.getString('home_state_at_$userId') ?? '',
+      );
+      if (at != null) DataFreshness.instance.markCached(DataFreshness.home, at);
       final state = HomeState.fromJson(
           _filterHomeStateJson(jsonDecode(raw) as Map<String, dynamic>));
       _memo[userId] = state;
@@ -74,6 +85,8 @@ final class AccountRepository {
     }
   }
 
+  /// Null = couldn't load: RegisteredHomeCubit keeps the cached home or
+  /// shows the error page with retry (typed by its status, r31 #28).
   Future<HomeState?> homeState({
     required int userId,
     String? custId,
@@ -98,8 +111,16 @@ final class AccountRepository {
         _memo[userId] = state;
         // Fire-and-forget disk copy for instant cold-start paint.
         final raw = jsonEncode(res.data);
+        final now = DateTime.now();
+        DataFreshness.instance.markFresh(DataFreshness.home, now);
         SharedPreferences.getInstance()
-            .then((p) => p.setString('home_state_$userId', raw))
+            .then((p) async {
+              await p.setString('home_state_$userId', raw);
+              await p.setString(
+                'home_state_at_$userId',
+                now.toIso8601String(),
+              );
+            })
             .ignore();
         return state;
       }
@@ -117,6 +138,7 @@ final class AccountRepository {
     required String custId,
     required String orderdate, // yyyy-MM-dd
     required String orderTime, // HH:mm:ss
+    String? serviceName, // the booking's service — the same-day rule
   }) async {
     try {
       final res = await _api.put<Map<String, dynamic>>(
@@ -126,6 +148,7 @@ final class AccountRepository {
           'custId': custId,
           'orderdate': orderdate,
           'orderTime': orderTime,
+          if ((serviceName ?? '').trim().isNotEmpty) 'serviceName': serviceName,
         },
       );
       if (res.data?['ok'] == true) return null;
@@ -159,37 +182,55 @@ final class AccountRepository {
 
   /// Unified tracking over the three cycles (maintenance reservations /
   /// protection & shading / parts orders) — App_Orders_TrackingSnapshot.
-  Future<List<TrackedOrder>> ordersTracking(
-      {required int userId, String? custId}) async {
-    try {
-      final res = await _api.get<List<dynamic>>(
+  /// «طلباتي». [strict] (the Orders tab): a failed load throws
+  /// [LoadFailure] — error + retry, never «لا توجد طلبات» (r31 #28).
+  Future<List<TrackedOrder>> ordersTracking({
+    required int userId,
+    String? custId,
+    bool strict = false,
+  }) => guardRead(
+    strict: strict,
+    fallback: const <TrackedOrder>[],
+    () async {
+      final res = await _api.get<dynamic>(
         '/api/app/account/orders-tracking',
         query: {
           'userId': userId,
           if ((custId ?? '').isNotEmpty) 'custId': custId,
         },
       );
-      return (res.data ?? [])
+      throwIfFailed(res.statusCode);
+      final d = res.data;
+      return (d is List ? d : const [])
           .whereType<Map<String, dynamic>>()
           .map(TrackedOrder.fromJson)
           .toList();
-    } on DioException {
-      return const [];
-    }
-  }
+    },
+  );
 
-  Future<List<GarageCar>> garage(int userId) async {
-    try {
-      final res = await _api.get<List<dynamic>>(ApiPaths.accountGarage,
-          query: {'userId': userId, 'brand': appBrand});
-      return filterGarageByBrand((res.data ?? [])
-          .whereType<Map<String, dynamic>>()
-          .map(GarageCar.fromJson)
-          .toList());
-    } on DioException {
-      return const [];
-    }
-  }
+  /// The signed-in user's cars. [strict]: a failed load throws
+  /// [LoadFailure] (a garage list that shows it can retry); lenient
+  /// callers use it as background enrichment (car names on order cards,
+  /// pickers) where an empty garage only hides an extra.
+  Future<List<GarageCar>> garage(int userId, {bool strict = false}) =>
+      guardRead(
+        strict: strict,
+        fallback: const <GarageCar>[],
+        () async {
+          final res = await _api.get<dynamic>(
+            ApiPaths.accountGarage,
+            query: {'userId': userId, 'brand': appBrand},
+          );
+          throwIfFailed(res.statusCode);
+          final d = res.data;
+          return filterGarageByBrand(
+            (d is List ? d : const [])
+                .whereType<Map<String, dynamic>>()
+                .map(GarageCar.fromJson)
+                .toList(),
+          );
+        },
+      );
 
   /// Add-car flow (pickers + manual VIN). Returns (ok, reason).
   Future<(bool, String?)> addCar(Map<String, dynamic> body) async {
@@ -246,6 +287,9 @@ final class AccountRepository {
     }
   }
 
+  /// Background enrichment (the due-service line, package suggestions):
+  /// null on any failure hides the line; the primary schedule screen uses
+  /// [pmSchedule], whose null means «couldn't load» (r31 #28).
   Future<NextPm?> nextPm({
     required String vin,
     required String modelCode,
@@ -264,6 +308,94 @@ final class AccountRepository {
     }
   }
 
+  /// The car's schedule: the NextPM summary + every plan step. Servers
+  /// without the endpoint (404) fall back to the bare NextPM summary, so
+  /// the screen still shows the due service (just no steps). Null on error.
+  Future<PmSchedule?> pmSchedule({
+    required String vin,
+    required String modelCode,
+    int? userId,
+  }) async {
+    try {
+      final res = await _api.get<Map<String, dynamic>>(
+        ApiPaths.accountPmSchedule,
+        query: {'vin': vin, 'modelCode': modelCode, 'userId': ?userId},
+      );
+      final d = res.data;
+      if (res.statusCode == 200 && d != null) return PmSchedule.fromJson(d);
+    } on DioException catch (e) {
+      if (e.response?.statusCode != 404) return null;
+    }
+    final pm = await nextPm(vin: vin, modelCode: modelCode, userId: userId);
+    return pm == null ? null : PmSchedule(summary: pm);
+  }
+
+  /// «سجل الصيانة»: the car's previous visits with us, newest first.
+  /// Null on error (the screen offers a retry); empty = none on record.
+  Future<List<ServiceVisit>?> serviceHistory({
+    required String vin,
+    required int userId,
+  }) async {
+    try {
+      final res = await _api.get<dynamic>(
+        ApiPaths.accountServiceHistory,
+        query: {'vin': vin, 'userId': userId},
+      );
+      final d = res.data;
+      if (res.statusCode != 200 || d is! List) return null;
+      return d
+          .whereType<Map<String, dynamic>>()
+          .map(ServiceVisit.fromJson)
+          .toList();
+    } on DioException {
+      return null;
+    }
+  }
+
+  /// Saves how the next service is worked out for this car (App_User_
+  /// SetPmBasis); App_Vehicle_NextPM then applies it on every screen.
+  Future<bool> setPmBasis({
+    required String vin,
+    required int userId,
+    required PmBasis basis,
+  }) async {
+    try {
+      final res = await _api.post<Map<String, dynamic>>(
+        ApiPaths.accountPmBasis,
+        body: {'vin': vin, 'userId': userId, 'basis': basis.wire},
+      );
+      return res.data?['ok'] == true;
+    } on DioException {
+      return false;
+    }
+  }
+
+  /// PLANNED (FeatureFlags.guestDueService): the due service for a model
+  /// at a typed odometer, for guests / cars outside the garage (no VIN).
+  /// Same NextPm shape as [nextPm]. Contract:
+  /// docs/integration/guest_odometer.md.
+  static const nextPmEstimatePath = '/api/app/maintenance/next-pm/estimate';
+
+  /// Background enrichment: null on failure hides the estimate (r31 #28).
+  Future<NextPm?> nextPmEstimate({
+    required String modelCode,
+    required int km,
+  }) async {
+    try {
+      final res = await _api.get<dynamic>(
+        nextPmEstimatePath,
+        query: {'modelCode': modelCode, 'km': km},
+      );
+      final d = res.data;
+      return res.statusCode == 200 && d is Map<String, dynamic>
+          ? NextPm.fromJson(d)
+          : null;
+    } on DioException {
+      return null;
+    }
+  }
+
+  /// Not called by a screen today; lenient (r31 #28) until one shows it.
   Future<List<OrderTrackingStep>> orderTracking(int cartId) async {
     try {
       final res = await _api

@@ -1,7 +1,10 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/platform/home_surfaces.dart';
+import '../../../shared/navigation/orders_badge.dart';
 import '../../auth/domain/app_user.dart';
+import '../../jobcard/data/jobcard_events.dart';
 import '../data/account_repository.dart';
 import '../domain/account_models.dart';
 
@@ -40,6 +43,19 @@ final class RegisteredHomeCubit extends Cubit<RegisteredHomeState> {
       : _user = user,
         super(const RegisteredHomeState()) {
     load();
+    // A job card paid in the app: drop «ادفع الآن» and move the Live
+    // Activity on, on every home layout (they all read this cubit).
+    JobCardEvents.paid.addListener(_onPaid);
+  }
+
+  void _onPaid() {
+    if (!isClosed) refresh();
+  }
+
+  @override
+  Future<void> close() {
+    JobCardEvents.paid.removeListener(_onPaid);
+    return super.close();
   }
 
   final AccountRepository _repo;
@@ -58,6 +74,7 @@ final class RegisteredHomeCubit extends Cubit<RegisteredHomeState> {
     if (isClosed) return;
     if (cached != null && state.status != RegisteredHomeStatus.ready) {
       emit(state.copyWith(status: RegisteredHomeStatus.ready, home: cached));
+      OrdersBadge.syncFrom(cached);
     } else if (cached == null) {
       emit(state.copyWith(status: RegisteredHomeStatus.loading));
     }
@@ -74,6 +91,11 @@ final class RegisteredHomeCubit extends Cubit<RegisteredHomeState> {
       }
     } else {
       emit(state.copyWith(status: RegisteredHomeStatus.ready, home: home));
+      // «طلباتي» badge (FeatureFlags.ordersBadge; stays 0 while off).
+      OrdersBadge.syncFrom(home);
+      // Widgets, Lock Screen, CarPlay and the workshop Live Activity all
+      // follow the freshest home.
+      HomeSurfaces.sync(home).ignore();
     }
   }
 
