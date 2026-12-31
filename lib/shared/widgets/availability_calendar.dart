@@ -48,6 +48,7 @@ Future<DateTime?> showAvailabilityCalendarSheet(
   DateTime? initialMonth,
   DateTime? selected,
   DateTime? minDate,
+  String? service,
 }) {
   return showAppModalSheet<DateTime>(
     context,
@@ -56,6 +57,7 @@ Future<DateTime?> showAvailabilityCalendarSheet(
       initialMonth: initialMonth,
       selected: selected,
       minDate: minDate,
+      service: service,
     ),
   );
 }
@@ -71,7 +73,13 @@ final class AvailabilityCalendar extends StatelessWidget {
     this.current,
     this.days,
     this.autoPickFirst = false,
+    this.service,
   });
+
+  /// The booking's service (dashboard mig 1134), sent with the month
+  /// request: periodic maintenance and the other services each have their
+  /// own last booking hour. Null = the later of the two, as before.
+  final String? service;
 
   /// Booking boards: with nothing picked yet, the first bookable day of the
   /// shown month comes picked (its hours load at once). Off → no pick.
@@ -97,6 +105,7 @@ final class AvailabilityCalendar extends StatelessWidget {
         current: current,
         days: days,
         autoPickFirst: autoPickFirst,
+        service: service,
       );
 }
 
@@ -123,6 +132,13 @@ DateTime? firstBookableDay(List<AvailabilityDay> days, DateTime minDay) {
   return best;
 }
 
+/// The `service` query of the maintenance days / hours requests (dashboard
+/// mig 1134): the chosen service, or nothing when none is known.
+Map<String, String> serviceQuery(String? service) {
+  final s = (service ?? '').trim();
+  return s.isEmpty ? const {} : {'service': s};
+}
+
 final class _AvailabilityCalendarSheet extends StatefulWidget {
   const _AvailabilityCalendarSheet({
     this.initialMonth,
@@ -132,10 +148,12 @@ final class _AvailabilityCalendarSheet extends StatefulWidget {
     this.current,
     this.days,
     this.autoPickFirst = false,
+    this.service,
   });
 
   final bool autoPickFirst;
   final List<AvailabilityDay>? days;
+  final String? service;
   final DateTime? current;
   final DateTime? initialMonth;
   final DateTime? selected;
@@ -196,7 +214,7 @@ final class _AvailabilityCalendarSheetState
     try {
       final res = await sl<ApiClient>().get<List<dynamic>>(
         ApiPaths.maintDays,
-        query: {'month': month.month},
+        query: {'month': month.month, ...serviceQuery(widget.service)},
       );
       if (!mounted) return;
       setState(() {
@@ -642,12 +660,19 @@ final class AvailabilityDayStrip extends StatefulWidget {
     this.selected,
     this.minDate,
     this.span = 14,
+    this.service,
   });
 
   final ValueChanged<DateTime> onPicked;
   final DateTime? selected;
   final DateTime? minDate;
   final int span;
+
+  /// The chosen service (dashboard mig 1134), sent with the month requests
+  /// so each day counts only the hours this service can take (periodic
+  /// maintenance and the other services stop at different hours). A new
+  /// service reloads the strip. Null = the later of the two, as before.
+  final String? service;
 
   @override
   State<AvailabilityDayStrip> createState() => _AvailabilityDayStripState();
@@ -671,7 +696,21 @@ final class _AvailabilityDayStripState extends State<AvailabilityDayStrip> {
     _load();
   }
 
+  @override
+  void didUpdateWidget(covariant AvailabilityDayStrip old) {
+    super.didUpdateWidget(old);
+    if ((old.service ?? '').trim() != (widget.service ?? '').trim()) {
+      setState(() => _loading = true);
+      _load();
+    }
+  }
+
+  /// Bumped per load: a slower answer for the previous service must not
+  /// paint over the current one.
+  int _loadSeq = 0;
+
   Future<void> _load() async {
+    final seq = ++_loadSeq;
     final first = _first;
     final last = first.add(Duration(days: widget.span - 1));
     final months = {
@@ -683,7 +722,7 @@ final class _AvailabilityDayStripState extends State<AvailabilityDayStrip> {
       try {
         final res = await sl<ApiClient>().get<List<dynamic>>(
           ApiPaths.maintDays,
-          query: {'month': m},
+          query: {'month': m, ...serviceQuery(widget.service)},
         );
         for (final j in (res.data ?? []).whereType<Map<String, dynamic>>()) {
           final d = DateTime.tryParse('${j['date']}');
@@ -698,7 +737,7 @@ final class _AvailabilityDayStripState extends State<AvailabilityDayStrip> {
         // A month that fails shows its days as unavailable.
       }
     }
-    if (!mounted) return;
+    if (!mounted || seq != _loadSeq) return;
     setState(() {
       _byDay = out;
       _loading = false;

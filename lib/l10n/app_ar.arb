@@ -1570,6 +1570,7 @@
   "acAddCarCardCta": "صوّر الاستمارة",
   "mbChange": "تغيير",
   "mbSlotTaken": "هذا الموعد حُجز للتو. اختر وقتًا آخر.",
+  "bookingHourNotAllowed": "الوقت المختار غير متاح لهذه الخدمة، اختر وقتًا أبكر أو يومًا آخر.",
   "mbStepOfTotal": "الخطوة {step} من {total}",
   "@mbStepOfTotal": {
     "placeholders": {

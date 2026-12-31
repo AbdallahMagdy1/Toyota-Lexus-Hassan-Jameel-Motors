@@ -4276,6 +4276,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get mbSlotTaken => 'هذا الموعد حُجز للتو. اختر وقتًا آخر.';
 
   @override
+  String get bookingHourNotAllowed =>
+      'الوقت المختار غير متاح لهذه الخدمة، اختر وقتًا أبكر أو يومًا آخر.';
+
+  @override
   String mbStepOfTotal(int step, int total) {
     return 'الخطوة $step من $total';
   }

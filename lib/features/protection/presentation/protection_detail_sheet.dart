@@ -931,6 +931,11 @@ final class _PayCubit extends Cubit<_PayState> {
 
   void editSchedule() => emit(state.copyWith(scheduled: false, error: false));
 
+  /// Dashboard mig 1134: sent with the days / hours, as the website's
+  /// protection page: installs follow the other services' last booking
+  /// hour («ساعات العمل والحجز»).
+  String get hoursService => ProtectionRepository.hoursServiceFor(package);
+
   bool get isTinting {
     final txt =
         '${package.nameEn} ${package.nameAr} '
@@ -1002,7 +1007,7 @@ final class _PayCubit extends Cubit<_PayState> {
       ),
     );
     try {
-      final hours = await _repo.hours(d);
+      final hours = await _repo.hours(d, service: hoursService);
       // Day A's late answer must not paint over day B's slots.
       if (isClosed || state.date != d) return;
       emit(state.copyWith(hours: hours, hoursLoading: false));
@@ -2262,6 +2267,7 @@ final class _ScheduleStep extends StatelessWidget {
               // (date + hour + branch) is unchanged.
               AvailabilityDayStrip(
                 selected: state.date,
+                service: cubit.hoursService,
                 onPicked: cubit.selectDate,
               ),
               const SizedBox(height: 14),

@@ -4290,6 +4290,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'This time was just booked. Please pick another time.';
 
   @override
+  String get bookingHourNotAllowed =>
+      'That time isn\'t available for this service. Pick an earlier time or another day.';
+
+  @override
   String mbStepOfTotal(int step, int total) {
     return 'Step $step of $total';
   }

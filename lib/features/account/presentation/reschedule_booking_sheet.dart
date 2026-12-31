@@ -67,6 +67,17 @@ final class _RescheduleSheetState extends State<_RescheduleSheet> {
   List<String?> get _serviceNames =>
       [widget.booking.descriptionAr, widget.booking.descriptionEn];
 
+  /// Dashboard mig 1134: the booking's service with the days / hours, so
+  /// a periodic booking moves within its own last hour and any other
+  /// service within its own (the server checks the same on save).
+  String get _hoursService => {
+        for (final n in [
+          widget.booking.descriptionEn,
+          widget.booking.descriptionAr,
+        ])
+          if ((n ?? '').trim().isNotEmpty) n!.trim(),
+      }.join(' / ');
+
   @override
   void initState() {
     super.initState();
@@ -91,7 +102,7 @@ final class _RescheduleSheetState extends State<_RescheduleSheet> {
     });
     List<String> hours;
     try {
-      hours = await _maint.hours(d);
+      hours = await _maint.hours(d, service: _hoursService);
     } on LoadFailure {
       if (!mounted || seq != _hoursSeq) return;
       setState(() {
@@ -153,6 +164,8 @@ final class _RescheduleSheetState extends State<_RescheduleSheet> {
         // Never the server's raw message: a known code, or the generic one.
         _error = err == 'same_day_not_allowed'
             ? t.rsSameDayNotAllowed
+            : ProtectionRepository.isHourNotAllowed(err)
+            ? t.bookingHourNotAllowed
             : t.rsFailed;
       });
     }
@@ -356,6 +369,7 @@ final class _RescheduleSheetState extends State<_RescheduleSheet> {
                       // Dashboard rule: today only for its same-day
                       // services, before the cut-off.
                       minDate: _rules.firstDay(_serviceNames),
+                      service: _hoursService,
                       onPicked: (d) {
                         if (_busy) return;
                         setState(() => _date = d);

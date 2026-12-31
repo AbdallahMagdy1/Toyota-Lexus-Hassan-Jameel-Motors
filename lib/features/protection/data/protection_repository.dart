@@ -186,13 +186,21 @@ final class ProtectionRepository {
   /// An empty list means the day is really full. A failed request throws
   /// [LoadFailure] so the sheet offers «إعادة المحاولة» instead of «لا
   /// توجد أوقات».
-  Future<List<String>> hours(DateTime date) async {
+  ///
+  /// [service] (dashboard mig 1134): the chosen service as a name trail
+  /// («Periodic Maintenance / SERVICE 5000 KM»), as the website sends it.
+  /// Periodic maintenance and every other service each stop at their own
+  /// last booking hour (dashboard «ساعات العمل والحجز»); none = the later
+  /// of the two, as before.
+  Future<List<String>> hours(DateTime date, {String? service}) async {
+    final svc = service?.trim() ?? '';
     try {
       final res = await _api.get<List<dynamic>>(
         ApiPaths.maintHours,
         query: {
           'date':
               '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
+          if (svc.isNotEmpty) 'service': svc,
         },
       );
       final failed = LoadFailure.fromStatus(res.statusCode);
@@ -235,9 +243,8 @@ final class ProtectionRepository {
   /// Same POST as [book], also keeping the reservation number the server
   /// returns (BookingResultDto.bookingId — App_ServiceRequestAdd's
   /// OrderId), shown on the confirmation as «رقم الحجز».
-  Future<({bool ok, String? bookingId, bool slotTaken})> submitBooking(
-    Map<String, dynamic> body,
-  ) async {
+  Future<({bool ok, String? bookingId, bool slotTaken, bool hourNotAllowed})>
+  submitBooking(Map<String, dynamic> body) async {
     try {
       final res = await _api.post<Map<String, dynamic>>(
         ApiPaths.maintBookings,
@@ -251,6 +258,7 @@ final class ProtectionRepository {
         ok: false,
         bookingId: null,
         slotTaken: r.slotTaken || e.response?.statusCode == 409,
+        hourNotAllowed: r.hourNotAllowed,
       );
     }
   }
@@ -258,11 +266,19 @@ final class ProtectionRepository {
   /// BookingResultDto {ok, error, bookingId}; the id only counts on a
   /// successful booking and when it is not blank.
   /// `error` «slot-taken» (any spelling with slot + taken / booked /
-  /// unavailable) marks the time as already booked.
-  static ({bool ok, String? bookingId, bool slotTaken}) parseBookingResult(
-    Object? data,
-  ) {
-    if (data is! Map) return (ok: false, bookingId: null, slotTaken: false);
+  /// unavailable) marks the time as already booked;
+  /// «booking_hour_not_allowed» ([isHourNotAllowed]) marks a time outside
+  /// the work hours or after the service's last booking hour.
+  static ({bool ok, String? bookingId, bool slotTaken, bool hourNotAllowed})
+  parseBookingResult(Object? data) {
+    if (data is! Map) {
+      return (
+        ok: false,
+        bookingId: null,
+        slotTaken: false,
+        hourNotAllowed: false,
+      );
+    }
     final ok = data['ok'] == true;
     final id = '${data['bookingId'] ?? ''}'.trim();
     final err = '${data['error'] ?? ''}'.toLowerCase();
@@ -274,6 +290,30 @@ final class ProtectionRepository {
       ok: ok,
       bookingId: ok && id.isNotEmpty && id != 'null' ? id : null,
       slotTaken: taken,
+      hourNotAllowed: !ok && isHourNotAllowed(err),
     );
+  }
+
+  /// The server refused the time (dashboard mig 1134): outside the work
+  /// hours, or after the last booking hour of the service type (periodic
+  /// maintenance / other services). The new booking and the reschedule
+  /// both answer with this code.
+  static bool isHourNotAllowed(String? error) =>
+      (error ?? '').toLowerCase().contains('booking_hour_not_allowed');
+
+  /// Dashboard mig 1134: the service sent with a protection / tint
+  /// package's days and hours, as the website's protection page sends it
+  /// («Tinting» / «Protection» + the package name). Neither is periodic
+  /// maintenance, so both follow the other services' last booking hour.
+  static String hoursServiceFor(ProtectionPackage p) {
+    final txt =
+        '${p.nameEn} ${p.nameAr} ${p.descriptionEn} ${p.descriptionAr}'
+            .toLowerCase();
+    final tint =
+        txt.contains('tint') || txt.contains('shad') || txt.contains('تظليل');
+    final en = (p.nameEn ?? '').trim();
+    final name = en.isNotEmpty ? en : (p.nameAr ?? '').trim();
+    return [tint ? 'Tinting' : 'Protection', if (name.isNotEmpty) name]
+        .join(' / ');
   }
 }

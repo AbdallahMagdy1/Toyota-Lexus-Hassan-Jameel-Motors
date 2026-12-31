@@ -1658,6 +1658,7 @@
   "acAddCarCardCta": "Scan registration",
   "mbChange": "Change",
   "mbSlotTaken": "This time was just booked. Please pick another time.",
+  "bookingHourNotAllowed": "That time isn't available for this service. Pick an earlier time or another day.",
   "mbStepOfTotal": "Step {step} of {total}",
   "@mbStepOfTotal": {
     "placeholders": {

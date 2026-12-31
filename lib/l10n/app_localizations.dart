@@ -8036,6 +8036,12 @@ abstract class AppLocalizations {
   /// **'This time was just booked. Please pick another time.'**
   String get mbSlotTaken;
 
+  /// No description provided for @bookingHourNotAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'That time isn\'t available for this service. Pick an earlier time or another day.'**
+  String get bookingHourNotAllowed;
+
   /// No description provided for @mbStepOfTotal.
   ///
   /// In en, this message translates to:

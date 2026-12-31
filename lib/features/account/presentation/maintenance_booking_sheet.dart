@@ -221,11 +221,18 @@ final class _BookingState extends Equatable {
     this.bookingId,
     this.nextPm,
     this.slotTaken = false,
+    this.hourNotAllowed = false,
   });
 
   /// The server refused the slot as already booked («slot-taken»): the
   /// failure names it and the time list reloads.
   final bool slotTaken;
+
+  /// The server refused the time as outside the work hours or after the
+  /// service's last booking hour (dashboard mig 1134,
+  /// «booking_hour_not_allowed»): the failure names it, the time is
+  /// cleared and the list reloads for the chosen service.
+  final bool hourNotAllowed;
 
   /// The preset car's next maintenance (App_Vehicle_NextPM) — names the
   /// periodic row («صيانة 45,000 كم · مستحقة الآن») when known.
@@ -304,8 +311,10 @@ final class _BookingState extends Equatable {
     String? Function()? bookingId,
     NextPm? Function()? nextPm,
     bool? slotTaken,
+    bool? hourNotAllowed,
   }) => _BookingState(
     slotTaken: slotTaken ?? this.slotTaken,
+    hourNotAllowed: hourNotAllowed ?? this.hourNotAllowed,
     step: step ?? this.step,
     phase: phase ?? this.phase,
     services: services ?? this.services,
@@ -369,6 +378,7 @@ final class _BookingState extends Equatable {
     error,
     bookingId,
     slotTaken,
+    hourNotAllowed,
   ];
 }
 
@@ -631,6 +641,7 @@ final class _BookingCubit extends Cubit<_BookingState> {
     if (state.date != null && state.date!.isBefore(first)) {
       emit(state.copyWith(date: () => null, hour: () => null, hours: const []));
     }
+    _pickedSub1 = null;
     emit(
       state.copyWith(
         serviceIndex: () => index,
@@ -641,6 +652,7 @@ final class _BookingCubit extends Cubit<_BookingState> {
         error: false,
       ),
     );
+    unawaited(_refreshHours());
 
     // Main service already IS periodic → straight to the km packages.
     if (_isPeriodic(_name(main))) {
@@ -688,6 +700,9 @@ final class _BookingCubit extends Cubit<_BookingState> {
 
   Future<void> selectSub1(String? id, {Map<String, dynamic>? sub}) async {
     sub ??= id == null ? null : _sub1ById(id);
+    // Kept apart: an auto-resolved sub hides the list (sub1 emptied), but
+    // its name still tells periodic from other services (mig 1134).
+    _pickedSub1 = id == null ? null : sub;
     emit(
       state.copyWith(
         sub1Id: () => id,
@@ -695,6 +710,7 @@ final class _BookingCubit extends Cubit<_BookingState> {
         packageId: () => null,
       ),
     );
+    unawaited(_refreshHours());
     if (id == null) return;
     if (_isPeriodic(_name(sub))) {
       // km catalog is keyed on the MAIN service id (website behavior).
@@ -771,6 +787,7 @@ final class _BookingCubit extends Cubit<_BookingState> {
   void selectPackage(String? id, {bool auto = false}) {
     autoPicked = auto;
     emit(state.copyWith(packageId: () => id));
+    unawaited(_refreshHours());
   }
 
   /* step 2 */
@@ -934,6 +951,8 @@ final class _BookingCubit extends Cubit<_BookingState> {
   Future<void> selectDate(DateTime d) async {
     // Never a day before the rule's first bookable day.
     if (d.isBefore(minBookingDate())) return;
+    final svc = hoursService;
+    _hoursLoadedFor = svc;
     emit(
       state.copyWith(
         date: () => d,
@@ -943,12 +962,69 @@ final class _BookingCubit extends Cubit<_BookingState> {
       ),
     );
     try {
-      final hours = await _repo.hours(d);
-      // Day A's late answer must not paint over day B's slots.
-      if (isClosed || state.date != d) return;
+      final hours = await _repo.hours(d, service: svc);
+      // Day A's late answer must not paint over day B's slots, nor the
+      // answer for the service picked before over the current one.
+      if (isClosed || state.date != d || hoursService != svc) return;
       emit(state.copyWith(hours: hours, hoursLoading: false));
     } on LoadFailure {
-      if (isClosed || state.date != d) return;
+      if (isClosed || state.date != d || hoursService != svc) return;
+      emit(state.copyWith(hours: const [], hoursLoading: false, hoursFailed: true));
+    }
+  }
+
+  /// The sub service picked last (also when it was auto-resolved and its
+  /// list hidden).
+  Map<String, dynamic>? _pickedSub1;
+
+  /// Dashboard mig 1134: the chosen service as a name trail, sent with the
+  /// days / hours requests as the website does («Periodic Maintenance /
+  /// SERVICE 5000 KM»). Periodic maintenance and every other service each
+  /// stop at their own last booking hour (dashboard «ساعات العمل والحجز»).
+  /// Both names of each level go along, so either language can tell
+  /// periodic apart. Empty before a service is picked (the later hour).
+  String get hoursService {
+    final pkg = state.packageId == null
+        ? null
+        : state.packages
+              .where((p) => packageKey(p) == state.packageId)
+              .firstOrNull;
+    final parts = <String>[];
+    for (final m in [state.mainService, _pickedSub1, pkg]) {
+      for (final k in const ['nameEn', 'nameAr']) {
+        final v = m?[k]?.toString().trim() ?? '';
+        if (v.isNotEmpty && !parts.contains(v)) parts.add(v);
+      }
+    }
+    final trail = parts.join(' / ');
+    return trail.length > 400 ? trail.substring(0, 400) : trail;
+  }
+
+  /// The service the shown hours were loaded for.
+  String? _hoursLoadedFor;
+
+  /// The service changed under a picked day (or the server refused the
+  /// time): the hours reload for the current service; the picked time
+  /// stays only while it is still offered.
+  Future<void> _refreshHours() async {
+    final d = state.date;
+    final svc = hoursService;
+    if (d == null || svc == _hoursLoadedFor) return;
+    _hoursLoadedFor = svc;
+    emit(state.copyWith(hoursLoading: true, hoursFailed: false));
+    try {
+      final hours = await _repo.hours(d, service: svc);
+      if (isClosed || state.date != d || hoursService != svc) return;
+      final keep = state.hour != null && hours.contains(state.hour);
+      emit(
+        state.copyWith(
+          hours: hours,
+          hoursLoading: false,
+          hour: keep ? null : () => null,
+        ),
+      );
+    } on LoadFailure {
+      if (isClosed || state.date != d || hoursService != svc) return;
       emit(state.copyWith(hours: const [], hoursLoading: false, hoursFailed: true));
     }
   }
@@ -1106,7 +1182,14 @@ final class _BookingCubit extends Cubit<_BookingState> {
       emit(state.copyWith(error: true));
       return;
     }
-    emit(state.copyWith(phase: _Phase.busy, error: false, slotTaken: false));
+    emit(
+      state.copyWith(
+        phase: _Phase.busy,
+        error: false,
+        slotTaken: false,
+        hourNotAllowed: false,
+      ),
+    );
 
     final svc = state.mainService;
     final sub = state.sub1
@@ -1188,10 +1271,18 @@ final class _BookingCubit extends Cubit<_BookingState> {
         step: booked ? 4 : state.step,
         bookingId: booked ? () => result.bookingId : null,
         slotTaken: !booked && result.slotTaken,
-        // A taken slot is no longer offered: clear it.
-        hour: !booked && result.slotTaken ? () => null : null,
+        hourNotAllowed: !booked && result.hourNotAllowed,
+        // A taken / refused slot is no longer offered: clear it.
+        hour: !booked && (result.slotTaken || result.hourNotAllowed)
+            ? () => null
+            : null,
       ),
     );
+    // Mig 1134: the refused time drops out once the hours reload.
+    if (!booked && result.hourNotAllowed) {
+      _hoursLoadedFor = null;
+      unawaited(_refreshHours());
+    }
   }
 
   @override
@@ -2502,6 +2593,8 @@ final class _Step3 extends StatelessWidget {
           // Dashboard rule: today only for the listed services (Body &
           // Paint) before the cut-off; everything else from tomorrow.
           minDate: cubit.minBookingDate(),
+          // Mig 1134: each day counts the hours of the chosen service.
+          service: cubit.hoursService,
           onPicked: cubit.selectDate,
         ),
         SizedBox(height: context.rs(12)),
@@ -2775,6 +2868,8 @@ final class _NavBar extends StatelessWidget {
                         ? t.formCheckFields
                         : state.slotTaken
                         ? t.mbSlotTaken
+                        : state.hourNotAllowed
+                        ? t.bookingHourNotAllowed
                         : t.offersSubmitFailed,
                     textAlign: TextAlign.center,
                     style: TextStyle(
@@ -3328,6 +3423,8 @@ final class _WideBooking extends StatelessWidget {
                         ? t.formCheckFields
                         : state.slotTaken
                         ? t.mbSlotTaken
+                        : state.hourNotAllowed
+                        ? t.bookingHourNotAllowed
                         : t.offersSubmitFailed,
             style: TextStyle(color: scheme.error, fontSize: context.rf(TypeScale.small)),
           )

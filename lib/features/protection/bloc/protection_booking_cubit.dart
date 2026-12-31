@@ -123,7 +123,11 @@ final class ProtectionBookingCubit extends Cubit<ProtectionBookingState> {
     emit(
       state.copyWith(date: () => date, hour: () => null, hoursLoading: true),
     );
-    final hours = await _repo.hours(date);
+    // Mig 1134: the package's own last booking hour (other services).
+    final hours = await _repo.hours(
+      date,
+      service: ProtectionRepository.hoursServiceFor(package),
+    );
     if (isClosed) return;
     emit(state.copyWith(hours: hours, hoursLoading: false));
   }
