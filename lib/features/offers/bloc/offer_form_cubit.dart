@@ -257,6 +257,11 @@ final class OfferFormCubit extends Cubit<OfferFormState> {
     return years.length > 1 ? years : const [];
   }
 
+  /// The `service` of the days / hours requests (dashboard mig 1146): this
+  /// offer's own booking hours («ساعات العمل والحجز» › «عروض الصيانة»). An
+  /// offer without hours of its own follows the offers' common setting.
+  String get hoursService => 'offer:${detail.offer.id}';
+
   final OffersRepository _offers;
   final OnlineStoreRepository _online;
   final ProtectionRepository _protection;
@@ -307,7 +312,7 @@ final class OfferFormCubit extends Cubit<OfferFormState> {
       hoursFailed: false,
     ));
     try {
-      final hours = await _protection.hours(d);
+      final hours = await _protection.hours(d, service: hoursService);
       // Day A's late answer must not paint over day B's slots.
       if (isClosed || state.prefDate != d) return;
       emit(state.copyWith(hours: hours, hoursLoading: false));

@@ -3493,6 +3493,9 @@ final class _OfferFormView extends StatelessWidget {
                                   now.month,
                                   now.day,
                                 ).add(const Duration(days: 1)),
+                                // Dashboard mig 1146: each day counts only
+                                // this offer's booking hours.
+                                service: cubit.hoursService,
                               );
                               if (d != null) cubit.pickPrefDate(d);
                             },
